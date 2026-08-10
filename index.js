@@ -875,6 +875,7 @@ class FlashcardPc extends Plugin {
                 var isPin = pinned.tags.indexOf(t.name) >= 0;
                 var item = document.createElement("div");
                 item.className = "fqa-tag-item" + (isPin ? " is-pinned" : "");
+                item.dataset.key = t.name;
                 var subtitle = (t.count || 0) > 0 ? t.count + " 卡" : "0 卡";
                 var extra = (t.due || 0) > 0 ? "到期 " + t.due : "";
                 item.innerHTML =
@@ -898,7 +899,13 @@ class FlashcardPc extends Plugin {
                 });
                 list.appendChild(item);
             });
-            foot.textContent = "共 " + tags.length + " 个标签（📌 可置顶）";
+            this._bindDragSort(list, pinned.tags, function(ordered) {
+                pinned.tags = ordered;
+                self._savePinned(pinned).then(function() {
+                    self._renderFilterTab(panel, "tag", nbs, tags, pinned);
+                });
+            });
+            foot.textContent = "共 " + tags.length + " 个标签（📌 可置顶，置顶项可拖动排序）";
             return;
         }
 
@@ -944,6 +951,7 @@ class FlashcardPc extends Plugin {
             var item = document.createElement("div");
             item.className = "fqa-tag-item" + (nb.pinned ? " is-pinned" : "");
             item.dataset.idx = nb._idx;
+            if (!nb.all) item.dataset.key = nb.id;
             item.innerHTML =
                 '<span class="fqa-tag-icon">' + (nb.icon || "📚") + '</span>' +
                 '<span class="fqa-tag-name">' + self._esc(nb.title) + '</span>' +
@@ -974,7 +982,99 @@ class FlashcardPc extends Plugin {
             }
             list.appendChild(item);
         });
-        foot.textContent = "共 " + items.length + " 项（📌 可置顶）";
+        this._bindDragSort(list, pinned.docs, function(ordered) {
+            pinned.docs = ordered;
+            self._savePinned(pinned).then(function() {
+                self._renderFilterTab(panel, "doc", nbs, tags, pinned);
+            });
+        });
+        foot.textContent = "共 " + items.length + " 项（📌 可置顶，置顶项可拖动排序）";
+    }
+
+    /**
+     * 置顶项拖动排序。
+     * keyList 为已置顶 key 数组（pinned.docs / pinned.tags，保持置顶顺序）。
+     * 仅置顶项可拖；拖到另一置顶项上/下方时，重排该 keyList 并回调 onOrdered(新顺序)。
+     */
+    _bindDragSort(list, keyList, onOrdered) {
+        var self = this;
+        var draggingKey = null;
+        var dragEl = null;
+
+        list.querySelectorAll(".fqa-tag-item.is-pinned").forEach(function(el) {
+            el.setAttribute("draggable", "true");
+            el.classList.add("is-draggable");
+        });
+
+        list.addEventListener("dragstart", function(e) {
+            var el = e.target.closest ? e.target.closest(".fqa-tag-item") : null;
+            if (!el || !el.dataset.key) return;
+            if (keyList.indexOf(el.dataset.key) < 0) return;   // 仅置顶项可拖
+            draggingKey = el.dataset.key;
+            dragEl = el;
+            try { e.dataTransfer.setData("text/plain", draggingKey); } catch (err) {}
+            if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
+            el.classList.add("is-dragging");
+        });
+
+        list.addEventListener("dragover", function(e) {
+            if (!draggingKey) return;
+            var el = e.target.closest ? e.target.closest(".fqa-tag-item") : null;
+            if (!el || !el.dataset.key) return;
+            if (keyList.indexOf(el.dataset.key) < 0) return;   // 只能落在置顶项上
+            e.preventDefault();
+            e.stopPropagation();
+            if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+            list.querySelectorAll(".fqa-tag-item.is-drop-target").forEach(function(x) {
+                x.classList.remove("is-drop-target");
+            });
+            el.classList.add("is-drop-target");
+        });
+
+        list.addEventListener("drop", function(e) {
+            if (!draggingKey || !dragEl) return;
+            var el = e.target.closest ? e.target.closest(".fqa-tag-item") : null;
+            if (!el || !el.dataset.key) return;
+            if (keyList.indexOf(el.dataset.key) < 0) return;
+            e.preventDefault();
+            e.stopPropagation();
+            var fromIdx = keyList.indexOf(draggingKey);
+            var toIdx = keyList.indexOf(el.dataset.key);
+            if (fromIdx < 0 || toIdx < 0 || fromIdx === toIdx) {
+                self._clearDragHints(list);
+                draggingKey = null; dragEl = null;
+                return;
+            }
+            var ordered = keyList.slice();
+            ordered.splice(fromIdx, 1);
+            var t = ordered.indexOf(el.dataset.key);
+            if (t < 0) t = ordered.length;
+            var rect = el.getBoundingClientRect();
+            var below = e.clientY > rect.top + rect.height / 2;
+            var insertIdx = below ? t + 1 : t;
+            if (insertIdx < 0) insertIdx = 0;
+            if (insertIdx > ordered.length) insertIdx = ordered.length;
+            ordered.splice(insertIdx, 0, draggingKey);
+            self._clearDragHints(list);
+            draggingKey = null; dragEl = null;
+            onOrdered(ordered);
+        });
+
+        list.addEventListener("dragend", function() {
+            self._clearDragHints(list);
+            draggingKey = null; dragEl = null;
+        });
+
+        list.addEventListener("dragleave", function(e) {
+            if (!e.target || !e.target.classList) return;
+            e.target.classList.remove("is-drop-target");
+        });
+    }
+
+    _clearDragHints(list) {
+        list.querySelectorAll(".fqa-tag-item.is-dragging, .fqa-tag-item.is-drop-target").forEach(function(x) {
+            x.classList.remove("is-dragging", "is-drop-target");
+        });
     }
 
     // ==================== v0.2.8：按标签筛选闪卡 ====================

@@ -203,6 +203,23 @@
     border-left: 3px solid var(--b3-theme-primary, #4285f4);
 }
 
+.fqa-tag-item.is-draggable {
+    cursor: grab;
+}
+.fqa-tag-item.is-draggable:active {
+    cursor: grabbing;
+}
+.fqa-tag-item.is-dragging {
+    opacity: 0.45;
+    background: var(--b3-theme-surface-lighter, rgba(0, 0, 0, 0.06));
+    border-left: 3px solid var(--b3-theme-surface-lighter, rgba(0, 0, 0, 0.1));
+}
+.fqa-tag-item.is-drop-target {
+    border-left: 3px solid var(--b3-theme-primary, #4285f4);
+    background: var(--b3-theme-primary-lightest, rgba(66, 133, 244, 0.18));
+    box-shadow: inset 0 0 0 1px var(--b3-theme-primary, #4285f4);
+}
+
 .fqa-pin-btn {
     flex-shrink: 0; width: 22px; height: 22px;
     display: flex; align-items: center; justify-content: center;
