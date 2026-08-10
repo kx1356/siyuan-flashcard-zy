@@ -1,0 +1,53 @@
+{
+  "name": "siyuan-flashcard-zy",
+  "author": "kx1356",
+  "url": "https://github.com/kx1356/siyuan-flashcard-zy",
+  "version": "7.0.0",
+  "minAppVersion": "3.7.0",
+  "kernels": [
+    "windows",
+    "linux",
+    "darwin",
+    "ios",
+    "android",
+    "harmony",
+    "docker",
+    "all"
+  ],
+  "backends": [
+    "all"
+  ],
+  "frontends": [
+    "desktop",
+    "mobile",
+    "browser-desktop",
+    "browser-mobile",
+    "desktop-window",
+    "all"
+  ],
+  "disabledInPublish": false,
+  "displayName": {
+    "default": "Flashcard Assistant",
+    "zh-CN": "闪卡小助手（ZY）"
+  },
+  "description": {
+    "default": "Floating ball review; Alt+F current doc; blur cloze; built-in card check-in stats with doc path.",
+    "zh-CN": "悬浮球复习；Alt+F 复习当前文档；模糊答案遮挡；按标签筛选；内置卡片打卡统计（复习/遗忘/上次时间/文档路径）。"
+  },
+  "readme": {
+    "default": "README.md",
+    "zh-CN": "README.md"
+  },
+  "keywords": [
+    "flashcard",
+    "review",
+    "notebook",
+    "statistics",
+    "kikit-generated"
+  ],
+  "kikit": {
+    "generated": true,
+    "schemaVersion": 1,
+    "sourceSkill": "kikit-siyuan-plugin-maker"
+  }
+}

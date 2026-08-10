@@ -1,0 +1,657 @@
+/* ============ 闪卡小助手 ============ */
+
+/* 悬浮球 */
+.fqa-ball {
+    transition: transform 0.2s, box-shadow 0.2s, opacity 0.2s;
+}
+.fqa-ball svg {
+    fill: currentColor;
+    pointer-events: none;
+}
+
+/* ============ 诊断面板 ============ */
+
+.fqa-diag {
+    position: fixed;
+    z-index: 1150;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    max-height: 60vh;
+    background: var(--b3-theme-background, #fff);
+    border-top: 1px solid var(--b3-theme-surface-lighter, rgba(0, 0, 0, 0.1));
+    box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.18);
+    border-radius: 14px 14px 0 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    font-size: 12px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: var(--b3-theme-on-background, #333);
+}
+
+.fqa-diag-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    background: linear-gradient(135deg, var(--b3-theme-primary, #4285f4) 0%, var(--b3-theme-primary-lighter, #6ba3f7) 100%);
+    color: #fff;
+    font-weight: 600;
+    font-size: 13px;
+    flex-shrink: 0;
+}
+
+.fqa-diag-close {
+    display: flex; align-items: center; justify-content: center;
+    width: 26px; height: 26px;
+    background: rgba(255, 255, 255, 0.12);
+    border: none; border-radius: 50%;
+    color: #fff; cursor: pointer; font-size: 12px; line-height: 1; padding: 0;
+}
+
+.fqa-diag-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 6px 0;
+}
+
+.fqa-diag-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 7px 14px;
+    border-bottom: 1px solid var(--b3-theme-surface-lighter, rgba(0, 0, 0, 0.04));
+    word-break: break-all;
+}
+
+.fqa-diag-row--fail {
+    background: rgba(229, 57, 53, 0.06);
+}
+
+.fqa-diag-step {
+    font-weight: 500;
+}
+
+.fqa-diag-extra {
+    color: var(--b3-theme-on-surface-light, #888);
+    font-size: 11px;
+}
+
+.fqa-diag-empty {
+    padding: 24px 16px;
+    text-align: center;
+    color: var(--b3-theme-on-surface-light, #888);
+}
+
+.fqa-diag-foot {
+    padding: 6px 14px calc(6px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--b3-theme-surface-lighter, rgba(0, 0, 0, 0.04));
+    text-align: center;
+    font-size: 11px;
+    color: var(--b3-theme-on-surface-light, #999);
+    flex-shrink: 0;
+}
+
+/* ============ 笔记本选择面板 ============ */
+
+.fqa-panel {
+    position: fixed;
+    z-index: 1030;
+    background: var(--b3-theme-background, #fff);
+    border: 1px solid var(--b3-theme-surface-lighter, rgba(0, 0, 0, 0.08));
+    border-radius: 14px;
+    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.14), 0 4px 16px rgba(66, 133, 244, 0.06);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    font-size: 13px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+/* 移动端全屏 */
+.fqa-panel--fullscreen {
+    left: 0 !important;
+    top: 0 !important;
+    width: 100vw !important;
+    max-height: none !important;
+    height: 100dvh !important;
+    border-radius: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+.fqa-panel--fullscreen .fqa-panel-head {
+    padding-top: calc(12px + env(safe-area-inset-top));
+    border-radius: 0;
+    min-height: 44px;
+}
+
+.fqa-panel--fullscreen .fqa-panel-foot {
+    padding-bottom: calc(8px + env(safe-area-inset-bottom));
+}
+
+.fqa-panel--fullscreen .fqa-tag-item {
+    padding-top: 14px;
+    padding-bottom: 14px;
+    font-size: 14px;
+}
+
+.fqa-panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    background: linear-gradient(135deg, var(--b3-theme-primary, #4285f4) 0%, var(--b3-theme-primary-lighter, #6ba3f7) 100%);
+    color: #fff;
+    border-radius: 13px 13px 0 0;
+    flex-shrink: 0;
+}
+
+.fqa-panel-title { font-weight: 600; font-size: 14px; }
+
+.fqa-panel-tabs {
+    display: flex;
+    flex-shrink: 0;
+    border-bottom: 1px solid var(--b3-theme-surface-lighter, rgba(0, 0, 0, 0.06));
+    background: var(--b3-theme-background, #fff);
+}
+
+.fqa-panel-tab {
+    flex: 1;
+    padding: 10px 0;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--b3-theme-on-surface-light, #888);
+    border-bottom: 2px solid transparent;
+    transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+.fqa-panel-tab:hover {
+    background: var(--b3-theme-surface, rgba(0, 0, 0, 0.03));
+    color: var(--b3-theme-primary, #4285f4);
+}
+.fqa-panel-tab.is-active {
+    color: var(--b3-theme-primary, #4285f4);
+    border-bottom-color: var(--b3-theme-primary, #4285f4);
+    font-weight: 600;
+}
+
+.fqa-panel-close {
+    display: flex; align-items: center; justify-content: center;
+    width: 28px; height: 28px;
+    background: rgba(255, 255, 255, 0.12);
+    border: none; border-radius: 50%;
+    color: #fff; cursor: pointer; font-size: 13px; line-height: 1; padding: 0;
+    transition: background 0.2s;
+}
+.fqa-panel-close:hover { background: rgba(255, 255, 255, 0.25); }
+
+.fqa-tag-list { flex: 1; overflow-y: auto; padding: 6px 0; }
+
+.fqa-tag-item {
+    display: flex; align-items: center;
+    padding: 10px 16px; cursor: pointer; gap: 10px;
+    transition: background-color 0.15s;
+    border-bottom: 1px solid var(--b3-theme-surface-lighter, rgba(0, 0, 0, 0.04));
+}
+.fqa-tag-item:hover { background: var(--b3-theme-surface, rgba(0, 0, 0, 0.03)); }
+
+.fqa-tag-icon {
+    width: 26px; height: 26px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 8px;
+    background: var(--b3-theme-primary-lightest, rgba(66, 133, 244, 0.12));
+    color: var(--b3-theme-primary, #4285f4);
+    font-weight: 700; font-size: 15px;
+}
+
+.fqa-tag-name {
+    flex: 1; min-width: 0;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    color: var(--b3-theme-on-surface, #333); font-weight: 500;
+}
+
+.fqa-tag-count {
+    font-size: 11px; flex-shrink: 0;
+    color: var(--b3-theme-on-surface-light, #999);
+    background: var(--b3-theme-surface-lighter, rgba(0, 0, 0, 0.05));
+    padding: 2px 8px; border-radius: 10px;
+}
+.fqa-tag-extra {
+    color: var(--b3-theme-primary, #4285f4);
+    background: var(--b3-theme-primary-lightest, rgba(66, 133, 244, 0.12));
+}
+
+.fqa-panel-foot {
+    padding: 8px 16px; flex-shrink: 0;
+    text-align: center; font-size: 11px;
+    color: var(--b3-theme-on-surface-light, #999);
+    border-top: 1px solid var(--b3-theme-surface-lighter, rgba(0, 0, 0, 0.04));
+}
+
+/* ============ 复习面板（v6.4：功能对齐原生） ============ */
+
+/* 默认形态 = 自研兜底面板（Dialog 不可用时的固定定位面板） */
+.fqa-review {
+    position: fixed;
+    z-index: 1002;
+    background: var(--b3-theme-background, #fff);
+    border: 1px solid var(--b3-theme-surface-lighter, rgba(0, 0, 0, 0.1));
+    border-radius: 16px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2), 0 6px 20px rgba(66, 133, 244, 0.08);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+/* v6.3 主路径：官方 Dialog 承载时填满对话框 */
+.fqa-dialog.b3-dialog {
+    display: flex;
+    flex-direction: column;
+}
+.fqa-dialog .b3-dialog__container {
+    flex: 1;
+    min-height: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+.fqa-dialog .fqa-review {
+    position: static;
+    z-index: auto;
+    width: 100%;
+    height: 100%;
+    flex: 1;
+    min-height: 0;
+    border-radius: 0;
+    border: none;
+    box-shadow: none;
+}
+
+/* 移动端全屏（兜底面板用） */
+.fqa-review--fullscreen {
+    left: 0 !important;
+    top: 0 !important;
+    width: 100vw !important;
+    height: 100dvh !important;
+    border-radius: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+/* 移动端全屏修复（官方 Dialog 承载）：
+   官方 .b3-dialog__container 自带 max-width/max-height:95% 与 border-radius，
+   即使 Dialog 传入 100vw/100dvh 也无法真正全屏、四角带圆角。
+   此处强制铺满视口并去除四角圆角（仅窄屏生效，PC 端 80vw/70vh 对话框不受影响）。 */
+@media (max-width: 767px) {
+    .fqa-dialog.b3-dialog {
+        padding: 0 !important;
+    }
+    .fqa-dialog .b3-dialog__container {
+        width: 100vw !important;
+        height: 100dvh !important;
+        max-width: 100vw !important;
+        max-height: 100dvh !important;
+        border-radius: 0 !important;
+        margin: 0 !important;
+        border: none !important;
+        box-shadow: none !important;
+        background: var(--b3-theme-background, #fff);
+    }
+}
+
+/* ============ PC 页签版复习面板（v0.2.0）：复习界面放入页签栏 ============ */
+.fqa-tab-container {
+    height: 100%;
+    overflow: hidden;
+    display: flex;
+}
+.fqa-tab-container .fqa-review {
+    position: relative;
+    z-index: auto;
+    width: 100%;
+    height: 100%;
+    flex: 1;
+    min-height: 0;
+    border-radius: 0;
+    border: none;
+    box-shadow: none;
+}
+
+.fqa-review-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 16px;
+    background: linear-gradient(135deg, var(--b3-theme-primary, #4285f4) 0%, var(--b3-theme-primary-lighter, #6ba3f7) 100%);
+    color: #fff; flex-shrink: 0; gap: 10px;
+}
+
+.fqa-review-title {
+    font-weight: 600; font-size: 14px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    flex-shrink: 1;
+}
+
+.fqa-review-meta {
+    font-size: 11px; opacity: 0.9; flex-shrink: 0;
+    background: rgba(255, 255, 255, 0.14);
+    padding: 3px 8px; border-radius: 10px;
+    white-space: nowrap;
+}
+
+.fqa-review-progress { font-size: 12px; opacity: 0.85; flex-shrink: 0; }
+
+.fqa-review-nb, .fqa-review-more, .fqa-review-close {
+    display: flex; align-items: center; justify-content: center;
+    width: 28px; height: 28px; flex-shrink: 0;
+    background: rgba(255, 255, 255, 0.12);
+    border: none; border-radius: 50%;
+    color: #fff; cursor: pointer; font-size: 14px; line-height: 1; padding: 0;
+    transition: background 0.2s;
+}
+.fqa-review-nb:hover, .fqa-review-more:hover, .fqa-review-close:hover { background: rgba(255, 255, 255, 0.25); }
+
+/* 卡片容器（复用 .card__main 类名，兼容统计插件注入） */
+.fqa-card-main {
+    flex: 1; display: flex; flex-direction: column;
+    min-height: 0; overflow: hidden;
+}
+
+.fqa-card-main .card__block {
+    flex: 1; overflow-y: auto;
+    padding: 18px 24px; min-height: 0;
+}
+
+/* v0.2.2：PC 端闪卡内容字号（18px），与编辑器观感一致 */
+.fqa-card-main .protyle-wysiwyg {
+    font-size: 18px; line-height: 1.8;
+    color: var(--b3-theme-on-background, #333);
+    max-width: none; padding: 0;
+}
+
+/* ============ 打卡统计条 + 文档路径行（v0.2.7：合并 flashcard-punch-card） ============ */
+.fqa-stats {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 6px 14px 7px;
+    margin: 8px 12px 0 12px;
+    border-radius: 8px;
+    background: var(--b3-theme-surface);
+    border: 1px solid var(--b3-border-color);
+    font-size: 15px;
+    line-height: 1.8;
+    user-select: none;
+    color: var(--b3-theme-on-surface);
+    cursor: pointer;
+    transition: all 0.15s;
+    flex-shrink: 0;
+}
+.fqa-stats:hover { background: var(--b3-list-hover); border-color: var(--b3-theme-primary); }
+.fqa-stats__stats { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; }
+.fqa-stats__empty { opacity: 0.45; font-size: 14px; }
+.fqa-stats__item { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.fqa-stats__item b { font-weight: 700; color: var(--b3-theme-primary); }
+.fqa-stats__sep { opacity: 0.3; font-size: 13px; }
+.fqa-stats__path { width: 100%; border-top: 1px dashed var(--b3-border-color); padding-top: 4px; margin-top: 2px; }
+.fqa-stats__path-text {
+    display: block;
+    text-align: center;
+    font-size: 13px;
+    color: var(--b3-theme-on-surface);
+    opacity: 0.7;
+    word-break: break-all;
+    line-height: 1.6;
+    letter-spacing: 0.3px;
+}
+
+/* 移动端：统计条更紧凑、不可点击 */
+@media (max-width: 520px) {
+    .fqa-stats {
+        padding: 5px 10px 6px;
+        margin: 5px 8px 0 8px;
+        font-size: 14px;
+        gap: 3px;
+        border-radius: 6px;
+        cursor: default;
+    }
+    .fqa-stats:hover { background: var(--b3-theme-surface); border-color: var(--b3-border-color); }
+    .fqa-stats__stats { gap: 6px; }
+    .fqa-stats__path-text { font-size: 12px; }
+}
+
+/* ============ 答案遮挡（v0.2.6）============
+   块级答案（超级块非首子块 / 子列表）→ 模糊方案：
+   blur 对整个元素渲染模糊（任何文字样式都被模糊），浅蓝底，边缘平直。
+   挖空（mark）→ 思源原生 hidemark：文字隐藏 + [...] 占位（不泄露长度）。 */
+
+/* 块级答案：模糊遮挡 */
+.fqa-cloze {
+    filter: blur(6px);
+    background: var(--b3-theme-primary-lightest, rgba(66, 133, 244, 0.15));
+    border-radius: 0;
+    padding: 0 2px;
+    user-select: none; -webkit-user-select: none;
+    transition: filter 0.2s;
+}
+
+/* 挖空（mark）：参照思源原生 hidemark */
+mark.fqa-cloze,
+span[data-type~="mark"].fqa-cloze {
+    filter: none;
+    background: transparent;
+    border-radius: 0;
+    padding: 0;
+    font-size: 0px !important;
+    color: transparent !important;
+}
+mark.fqa-cloze::before,
+span[data-type~="mark"].fqa-cloze::before {
+    content: " [...] ";
+    font-size: 16px;
+    color: var(--b3-theme-primary, #4285f4);
+    padding: 0 3px;
+    line-height: 1.6;
+    letter-spacing: 0.5px;
+}
+
+/* 底部操作区（两行，对齐原生） */
+.fqa-review-foot-inner {
+    flex-shrink: 0;
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--b3-theme-surface-lighter, rgba(0, 0, 0, 0.06));
+    background: var(--b3-theme-surface, rgba(0, 0, 0, 0.015));
+}
+
+.fqa-actions-before,
+.fqa-actions-after {
+    display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px;
+}
+
+/* v0.2.7：评分组容器——作为整体参与换行，空间不足时整组落到最底行，
+   其它按钮（上一步/跳过）保持在最顶行；空间足够时与其它按钮同行（PC） */
+.fqa-rate-row {
+    display: flex;
+    gap: 6px;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+.fqa-rate-row .fqa-rate {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+/* v0.2.2：所有底部按钮统一高度（PC 48px），评分按钮与上一步/显示答案/跳过对齐 */
+.fqa-btn {
+    border: none; border-radius: 8px;
+    height: 48px;
+    padding: 8px 12px; font-size: 13px; cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.15s, opacity 0.15s;
+    color: #fff; font-family: inherit;
+}
+.fqa-btn:active { transform: scale(0.95); }
+.fqa-btn[disabled] {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.fqa-btn-reveal {
+    background: var(--b3-theme-primary, #4285f4);
+    padding: 8px 36px; font-weight: 600;
+}
+.fqa-btn-prev {
+    background: var(--b3-theme-surface-lighter, #9e9e9e);
+    color: var(--b3-theme-on-surface, #333);
+}
+.fqa-btn-skip {
+    background: var(--b3-theme-surface-lighter, #9e9e9e);
+    color: var(--b3-theme-on-surface, #333);
+}
+
+.fqa-rate-1 { background: #e53935; }
+.fqa-rate-2 { background: #fb8c00; }
+.fqa-rate-3 { background: #1e88e5; }
+.fqa-rate-4 { background: #43a047; }
+
+/* 评分按钮：两行显示（v0.2.1）——第一行评级词（遗忘/困难/良好/简单），第二行间隔时间 */
+.fqa-rate {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    line-height: 1.3;
+    padding: 8px 10px;
+}
+.fqa-rate-label {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+}
+.fqa-rate-due {
+    font-size: 11px;
+    opacity: 0.9;
+    margin-top: 2px;
+}
+
+/* ============ 复习结束 / 空卡 ============ */
+
+.fqa-done {
+    padding: 60px 24px;
+    text-align: center;
+    font-size: 20px;
+    color: var(--b3-theme-primary, #4285f4);
+    line-height: 2;
+}
+.fqa-done small {
+    font-size: 13px;
+    color: var(--b3-theme-on-surface-light, #999);
+}
+
+.fqa-empty-card {
+    padding: 40px 24px;
+    text-align: center;
+    color: var(--b3-theme-on-surface-light, #999);
+    font-size: 14px;
+}
+
+/* 移动端操作区按钮适配 */
+.fqa-review--fullscreen .fqa-btn {
+    padding: 12px 10px;
+    font-size: 14px;
+}
+.fqa-review--fullscreen .fqa-actions-after {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+}
+.fqa-review--fullscreen .fqa-rate-row {
+    width: 100%;
+}
+.fqa-review--fullscreen .fqa-rate {
+    flex: 1;
+    min-width: 0;
+    max-width: 120px;
+}
+
+/* ============ 移动端（v6.4.2/6.4.4/0.2.2）：字体加大 + 操作区整齐美观 ============ */
+@media (max-width: 767px) {
+    .fqa-review-meta {
+        display: none;
+    }
+
+    /* 卡片内容字体加大两号（15px → 17px） */
+    .fqa-card-main .protyle-wysiwyg {
+        font-size: 17px;
+        line-height: 1.8;
+    }
+
+    /* 头部字号同步加大 */
+    .fqa-review-title { font-size: 16px; }
+    .fqa-review-progress { font-size: 13px; }
+
+    /* 底部按钮：字号加大、更高触控区（v0.2.2：统一高度 52px） */
+    .fqa-btn {
+        height: 52px;
+        padding: 12px 10px;
+        font-size: 15px;
+        font-weight: 500;
+    }
+    .fqa-btn-reveal {
+        padding: 13px 28px;
+        font-weight: 600;
+    }
+
+    /* 未显示答案：上一步 | 显示答案 | 跳过 三键等宽一行（v0.2.2：统一 52px 高度） */
+    .fqa-actions-before .fqa-btn {
+        flex: 1 1 0;
+        min-width: 0;
+        white-space: nowrap;
+        height: 52px;
+    }
+
+    /* 已显示答案：第一行 上一步 + 跳过（各 50%，最顶行）；评分组整行（最底行） */
+    /* v6.4.4 + v0.2.7：评分组容器化——评分按钮 4 个均分整行，永远不与操作按钮混行 */
+    .fqa-actions-after {
+        flex-wrap: wrap;
+        row-gap: 8px;
+    }
+    .fqa-actions-after .fqa-btn-prev,
+    .fqa-actions-after .fqa-btn-skip {
+        flex: 1 1 calc(50% - 3px);
+        min-width: 0;
+        height: 52px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 4px 6px;
+        white-space: nowrap;
+    }
+    .fqa-rate-row {
+        flex: 1 1 100%;
+        min-width: 0;
+    }
+    .fqa-rate-row .fqa-rate {
+        flex: 1 1 calc(25% - 4.5px);
+        max-width: none;
+        min-width: 0;
+        height: 52px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 4px 6px;
+        font-weight: 600;
+        letter-spacing: 0.5px;
+        white-space: normal;     /* 允许间隔时间分两行（如 1 个月<br>21 天） */
+        line-height: 1.25;
+    }
+}
