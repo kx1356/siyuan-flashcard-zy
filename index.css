@@ -209,9 +209,10 @@
     font-size: 13px; line-height: 1; cursor: pointer;
     border-radius: 6px;
     color: var(--b3-theme-on-surface-light, #999);
-    opacity: 0.55;
+    opacity: 0;
     transition: opacity 0.15s, background 0.15s, transform 0.15s;
 }
+.fqa-tag-item:hover .fqa-pin-btn { opacity: 1; }
 .fqa-pin-btn:hover { opacity: 1; background: var(--b3-theme-surface-lighter, rgba(0, 0, 0, 0.08)); }
 .fqa-pin-btn.is-pinned {
     opacity: 1;
