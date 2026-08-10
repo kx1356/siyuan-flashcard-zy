@@ -68,8 +68,15 @@
 - 复习走官方内核数据流 + `updateCards` 广播 + `click-flashcard-action` 事件 +
   唯一 `.card__main` 结构，统计插件天然兼容。
 
+## 打赏支持
+
+如果你觉得这个插件好用，欢迎扫码打赏，感谢支持！
+
+<img src="donate.jpg" alt="微信收款码" width="200" />
+
 ## 版本历史
 
+- **v8.0.2**：README 新增「打赏支持」区块（微信收款码 `donate.jpg`）
 - **v8.0.1**：置顶 📌 按钮平时隐藏，鼠标悬停/手指触摸到该项时才显示；已置顶的按钮常驻显示
 - **v8.0**：筛选面板「按文档 / 按标签」页签新增**置顶**功能——每项右侧 📌 按钮点击置顶/取消，
   置顶项排最前并高亮（保持置顶顺序），持久化到 `data/storage/petal/siyuan-flashcard-zy/pinned.json`，
