@@ -36,6 +36,7 @@ var BALL_Z = MOBILE ? 1101 : 999;   // 移动端悬浮球浮于自研面板之�
 var FQA_CLOZE = "fqa-cloze";
 var QUICK_DECK_ID = "20230218211946-2kw8jgx";   // 官方快捷卡包（删除闪卡/重置用）
 var PROBE_PATH = "/data/storage/petal/siyuan-flashcard-zy/probe.json";
+var PINNED_PATH = "/data/storage/petal/siyuan-flashcard-zy/pinned.json";
 var TAB_TYPE = "fqa-review";        // 复习页签类型（实际注册名为 this.name + TAB_TYPE）
 
 class FlashcardPc extends Plugin {
@@ -717,6 +718,59 @@ class FlashcardPc extends Plugin {
         this._bindEsc(function() { self._closePanel(); });
     }
 
+    // ==================== 置顶文档 / 置顶标签（持久化到 pinned.json） ====================
+
+    /** 读取置顶列表。返回 { docs: [id...], tags: [name...] } */
+    async _loadPinned() {
+        try {
+            // getFile 成功时直接返回文件内容（JSON 文件 → 解析后的对象）；
+            // 文件不存在时返回 { code: 404, ... }
+            var res = await fetchSyncPost("/api/file/getFile", { path: PINNED_PATH });
+            if (res && res.code === 404) return { docs: [], tags: [] };
+            var obj = res && res.data && typeof res.data === "object" ? res.data : res;
+            if (obj && Array.isArray(obj.docs) && Array.isArray(obj.tags)) {
+                return { docs: obj.docs, tags: obj.tags };
+            }
+        } catch (e) {
+            console.warn("[FlashcardPC] 读取置顶列表失败:", e);
+        }
+        return { docs: [], tags: [] };
+    }
+
+    /** 保存置顶列表到 pinned.json */
+    async _savePinned(pinned) {
+        try {
+            var blob = new Blob([JSON.stringify(pinned)], { type: "application/json" });
+            var fd = new FormData();
+            fd.append("path", PINNED_PATH);
+            fd.append("file", new File([blob], "pinned.json"));
+            fd.append("isDir", "false");
+            await fetch("/api/file/putFile", { method: "POST", body: fd });
+        } catch (e) {
+            console.warn("[FlashcardPC] 保存置顶列表失败:", e);
+        }
+    }
+
+    /** 切换文档置顶状态并返回新状态 */
+    async _togglePinDoc(docId) {
+        var pinned = await this._loadPinned();
+        var idx = pinned.docs.indexOf(docId);
+        if (idx >= 0) { pinned.docs.splice(idx, 1); }
+        else { pinned.docs.unshift(docId); }
+        await this._savePinned(pinned);
+        return idx < 0;
+    }
+
+    /** 切换标签置顶状态并返回新状态 */
+    async _togglePinTag(tagName) {
+        var pinned = await this._loadPinned();
+        var idx = pinned.tags.indexOf(tagName);
+        if (idx >= 0) { pinned.tags.splice(idx, 1); }
+        else { pinned.tags.unshift(tagName); }
+        await this._savePinned(pinned);
+        return idx < 0;
+    }
+
     /**
      * 选择复习范围面板：双页签 ——「按文档」/「按标签」。
      * 默认页签由 defaultTab 决定（"doc" | "tag"）。
@@ -726,6 +780,7 @@ class FlashcardPc extends Plugin {
         this._closePanel();
         var nbs = await this._fetchFlashcardNotebooks();
         var tags = await this._fetchTags();
+        var pinned = await this._loadPinned();
 
         var panel = document.createElement("div");
         panel.className = "fqa-panel" + (MOBILE ? " fqa-panel--fullscreen" : "");
@@ -768,7 +823,7 @@ class FlashcardPc extends Plugin {
                 panel.querySelectorAll(".fqa-panel-tab").forEach(function(t) {
                     t.classList.toggle("is-active", t === tab);
                 });
-                self._renderFilterTab(panel, tab.getAttribute("data-tab"), nbs, tags);
+                self._renderFilterTab(panel, tab.getAttribute("data-tab"), nbs, tags, pinned);
             });
         });
 
@@ -777,7 +832,7 @@ class FlashcardPc extends Plugin {
         panel.querySelectorAll(".fqa-panel-tab").forEach(function(t) {
             t.classList.toggle("is-active", t.getAttribute("data-tab") === start);
         });
-        this._renderFilterTab(panel, start, nbs, tags);
+        this._renderFilterTab(panel, start, nbs, tags, pinned);
 
         setTimeout(function() {
             var h = function(e) {
@@ -792,11 +847,12 @@ class FlashcardPc extends Plugin {
     }
 
     /** 渲染指定页签的列表 */
-    _renderFilterTab(panel, tabName, nbs, tags) {
+    _renderFilterTab(panel, tabName, nbs, tags, pinned) {
         var self = this;
         var list = panel.querySelector(".fqa-tag-list");
         var foot = panel.querySelector(".fqa-panel-foot");
         list.innerHTML = "";
+        pinned = pinned || { docs: [], tags: [] };
 
         if (tabName === "tag") {
             // 按标签页签：列出全部标签（含卡数/到期数）→ 点选标签直接复习该标签下所有文档的闪卡
@@ -804,24 +860,45 @@ class FlashcardPc extends Plugin {
                 foot.textContent = "没有可用的标签";
                 return;
             }
-            tags.forEach(function(t, i) {
+            // 置顶的标签排最前（保持置顶顺序），其余按原排序
+            var pinnedTags = [];
+            var otherTags = [];
+            tags.forEach(function(t) {
+                if (pinned.tags.indexOf(t.name) >= 0) pinnedTags.push(t);
+                else otherTags.push(t);
+            });
+            pinnedTags.sort(function(a, b) {
+                return pinned.tags.indexOf(a.name) - pinned.tags.indexOf(b.name);
+            });
+            var ordered = pinnedTags.concat(otherTags);
+            ordered.forEach(function(t) {
+                var isPin = pinned.tags.indexOf(t.name) >= 0;
                 var item = document.createElement("div");
-                item.className = "fqa-tag-item";
+                item.className = "fqa-tag-item" + (isPin ? " is-pinned" : "");
                 var subtitle = (t.count || 0) > 0 ? t.count + " 卡" : "0 卡";
                 var extra = (t.due || 0) > 0 ? "到期 " + t.due : "";
                 item.innerHTML =
                     '<span class="fqa-tag-icon">🏷️</span>' +
                     '<span class="fqa-tag-name">' + self._esc(t.name) + '</span>' +
                     '<span class="fqa-tag-count">' + self._esc(subtitle) + '</span>' +
-                    (extra ? '<span class="fqa-tag-count fqa-tag-extra">' + self._esc(extra) + '</span>' : '');
+                    (extra ? '<span class="fqa-tag-count fqa-tag-extra">' + self._esc(extra) + '</span>' : '') +
+                    '<span class="fqa-pin-btn' + (isPin ? " is-pinned" : "") + '" title="' + (isPin ? "取消置顶" : "置顶") + '">📌</span>';
                 item.addEventListener("click", function(e) {
                     e.stopPropagation();
                     self._closePanel();
                     self._openTagReview(t.name);
                 });
+                item.querySelector(".fqa-pin-btn").addEventListener("click", function(e) {
+                    e.stopPropagation();
+                    self._togglePinTag(t.name).then(function() {
+                        self._loadPinned().then(function(p) {
+                            self._renderFilterTab(panel, "tag", nbs, tags, p);
+                        });
+                    });
+                });
                 list.appendChild(item);
             });
-            foot.textContent = "共 " + tags.length + " 个标签";
+            foot.textContent = "共 " + tags.length + " 个标签（📌 可置顶）";
             return;
         }
 
@@ -831,6 +908,17 @@ class FlashcardPc extends Plugin {
             total += n.flashcardCount || 0;
             dueTotal += n.dueFlashcardCount || 0;
         });
+        // 置顶的笔记本排最前（保持置顶顺序），其余按原排序
+        var pinnedNbs = [];
+        var otherNbs = [];
+        nbs.forEach(function(n) {
+            if (pinned.docs.indexOf(n.id) >= 0) pinnedNbs.push(n);
+            else otherNbs.push(n);
+        });
+        pinnedNbs.sort(function(a, b) {
+            return pinned.docs.indexOf(a.id) - pinned.docs.indexOf(b.id);
+        });
+        var orderedNbs = pinnedNbs.concat(otherNbs);
         var items = [{
             _idx: 0,
             icon: "🗂️",
@@ -838,7 +926,7 @@ class FlashcardPc extends Plugin {
             subtitle: total > 0 ? total + " 卡" : "",
             extra: dueTotal > 0 ? "到期 " + dueTotal : "",
             all: true
-        }].concat(nbs.map(function(n, i) {
+        }].concat(orderedNbs.map(function(n, i) {
             var subtitle = n.flashcardCount + " 卡";
             var extra = (n.dueFlashcardCount || 0) > 0 ? "到期 " + n.dueFlashcardCount : "";
             return {
@@ -848,18 +936,20 @@ class FlashcardPc extends Plugin {
                 subtitle: subtitle,
                 extra: extra,
                 id: n.id,
-                name: n.name
+                name: n.name,
+                pinned: pinned.docs.indexOf(n.id) >= 0
             };
         }));
         items.forEach(function(nb) {
             var item = document.createElement("div");
-            item.className = "fqa-tag-item";
+            item.className = "fqa-tag-item" + (nb.pinned ? " is-pinned" : "");
             item.dataset.idx = nb._idx;
             item.innerHTML =
                 '<span class="fqa-tag-icon">' + (nb.icon || "📚") + '</span>' +
                 '<span class="fqa-tag-name">' + self._esc(nb.title) + '</span>' +
                 (nb.subtitle ? '<span class="fqa-tag-count">' + self._esc(nb.subtitle) + '</span>' : '') +
-                (nb.extra ? '<span class="fqa-tag-count fqa-tag-extra">' + self._esc(nb.extra) + '</span>' : '');
+                (nb.extra ? '<span class="fqa-tag-count fqa-tag-extra">' + self._esc(nb.extra) + '</span>' : '') +
+                (!nb.all ? '<span class="fqa-pin-btn' + (nb.pinned ? " is-pinned" : "") + '" title="' + (nb.pinned ? "取消置顶" : "置顶") + '">📌</span>' : '');
             item.addEventListener("click", function(e) {
                 e.stopPropagation();
                 self._closePanel();
@@ -871,9 +961,20 @@ class FlashcardPc extends Plugin {
                     self._pickNotebook(nb);
                 }
             });
+            var pinBtn = item.querySelector(".fqa-pin-btn");
+            if (pinBtn) {
+                pinBtn.addEventListener("click", function(e) {
+                    e.stopPropagation();
+                    self._togglePinDoc(nb.id).then(function() {
+                        self._loadPinned().then(function(p) {
+                            self._renderFilterTab(panel, "doc", nbs, tags, p);
+                        });
+                    });
+                });
+            }
             list.appendChild(item);
         });
-        foot.textContent = "共 " + items.length + " 项";
+        foot.textContent = "共 " + items.length + " 项（📌 可置顶）";
     }
 
     // ==================== v0.2.8：按标签筛选闪卡 ====================
