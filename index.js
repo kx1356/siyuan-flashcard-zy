@@ -1,10 +1,11 @@
 /**
- * 闪卡小助手（ZY）v0.2.8
+ * 闪卡小助手（ZY）v10.0.0
  *
  * 悬浮球交互：
  *   第 1 次单击 → 「选择复习范围」面板（全部闪卡 / 按标签筛选 / 各含卡笔记本，附卡数/到期数）
  *   选择 → 数据驱动复习（PC: 右侧页签；移动端: 官方 Dialog 全屏）
  *   长按悬浮球 0.6 秒 → 显示最近一次操作的逐步诊断结果
+ *   双击悬浮球 → 确认后退出思源笔记应用（保存并同步数据）
  *
  * v0.2.8：按标签筛选闪卡——筛选面板新增「按标签筛选」入口，
  *   /api/tag/getTag 列出全部标签 → 选标签后拉全部到期卡 + SQL 查标签块本地过滤
@@ -62,6 +63,8 @@ class FlashcardPc extends Plugin {
         this._tid = 0;
         this._diag = [];         // 逐步诊断记录
         this._pressTimer = null;
+        this._lastClickTime = 0; // 双击检测（v9.1.0）
+        this._clickLock = false; // 双击期间阻止单击打开面板
         this._rootIdCache = {};  // blockID → 文档 rootID（v0.2.7：统计条点击打开文档）
         this._pathCache = {};    // blockID → 路径文本（v0.2.7：路径行缓存）
 
@@ -236,7 +239,19 @@ class FlashcardPc extends Plugin {
             if (s._mv) { s._mv = false; return; }
             e.preventDefault();
             e.stopPropagation();
-            s._onTap();
+            // 双击检测：350ms 内第二次点击 → 退出应用；否则单击打开面板
+            var now = Date.now();
+            if (now - s._lastClickTime < 350) {
+                s._lastClickTime = 0;
+                s._clickLock = true;
+                s._confirmExit();
+                return;
+            }
+            s._lastClickTime = now;
+            setTimeout(function() {
+                if (!s._clickLock) { s._onTap(); }
+                s._clickLock = false;
+            }, 380);
         });
 
         // 长按 0.6 秒显示诊断面板（移动端 touch / PC 鼠标均可）
@@ -324,6 +339,39 @@ class FlashcardPc extends Plugin {
         if (this._panel) { this._closePanel(); return; }
         // 统一交互：第 1 次单击（无论是否已打开闪卡界面）→ 弹出「选择复习范围」面板（双页签，默认展开按标签）
         this._showFilterPanel("tag");
+    }
+
+    /** 双击悬浮球 → 确认后退出思源应用（v9.1.0） */
+    _confirmExit() {
+        var self = this;
+        var dlg = new Dialog({
+            title: "退出思源笔记",
+            content: '<div class="b3-dialog__content"><div class="ft__breakword">确定要退出思源笔记应用吗？<br><span class="b3-label__text">退出前会保存并同步数据。</span></div></div>' +
+                '<div class="b3-dialog__action">' +
+                '<button class="b3-button b3-button--cancel" id="fqa-exit-cancel">' + (window.siyuan && window.siyuan.languages ? window.siyuan.languages.cancel : "取消") + '</button>' +
+                '<div class="fn__space"></div>' +
+                '<button class="b3-button b3-button--text" id="fqa-exit-confirm">退出</button>' +
+                '</div>',
+            width: "420px"
+        });
+        dlg.element.querySelector("#fqa-exit-cancel").addEventListener("click", function() { dlg.destroy(); });
+        dlg.element.querySelector("#fqa-exit-confirm").addEventListener("click", function() {
+            dlg.destroy();
+            // 保存并退出思源应用
+            fetchSyncPost("/api/system/exit", { force: true, execInstallPkg: 1 }).then(function(res) {
+                if (res && res.code === 0) {
+                    // 正常退出中
+                } else if (res && res.code !== 0) {
+                    showMessage((res && res.msg) || "退出请求未完成", 6000);
+                }
+            }).catch(function(err) {
+                console.warn("[FlashcardPC] 退出请求异常:", err);
+            });
+        });
+        var esc = function(ev) {
+            if (ev.key === "Escape") { dlg.destroy(); document.removeEventListener("keydown", esc); }
+        };
+        document.addEventListener("keydown", esc);
     }
 
     _hasFlashcardPanel() {
