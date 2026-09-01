@@ -1,0 +1,35 @@
+---
+description: 禁止 PowerShell；脚本用 Python/Node，命令用 CMD
+alwaysApply: true
+---
+
+# Shell 与脚本约定
+
+开发过程中**禁止使用 PowerShell**（含 `pwsh`、`powershell.exe`、`*.ps1`）。
+
+## 命令执行
+
+- 终端用普通 **CMD**（`cmd.exe`），不要调用 `pwsh` / PowerShell
+- 需要串联命令时用 CMD 语法：`command1 & command2` 或 `command1 && command2`
+- 不要写 PowerShell 专属语法（如 `Select-Object`、`Get-Content`、`$LASTEXITCODE`、here-string `@""@`、`Set-Content`）
+
+## 脚本实现
+
+- 自动化 / 打包 / 发布 / 批量改文件：**优先 Python 或 Node.js**
+- 避免用 PowerShell 做文本替换、编码敏感的文件写入（易破坏 UTF-8 中文）
+
+## 反例
+
+```bat
+REM ❌ 不要
+pwsh -Command "..."
+powershell -File script.ps1
+```
+
+```bat
+REM ✅ 可以
+node build.js
+node --check index.js
+python scripts\release.py
+cmd /c "node build.js && node --check index.js"
+```

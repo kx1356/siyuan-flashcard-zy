@@ -16,7 +16,7 @@ var ENTRY = "./main";
 
 var BANNER = [
     "/**",
-    " * 闪卡小助手（ZY）v19.0.0 —— 本文件由 build.js 从 src/ 模块打包生成，请勿直接修改！",
+    " * 闪卡小助手（ZY）v19.0.2 —— 本文件由 build.js 从 src/ 模块打包生成，请勿直接修改！",
     " * 源码结构：src/main.js（入口/生命周期）、src/common.js（公共常量）、src/data.js（拉卡统计）、",
     " *           src/review.js（复习面板）、src/settings.js（设置/面包屑）、src/ui.js（悬浮球/筛选/Dock）",
     " * 改代码：改 src/ 下对应模块 → 在插件目录执行 node build.js → node --check index.js 验证",

@@ -1,5 +1,5 @@
 /**
- * 闪卡小助手（ZY）v19.0.0 —— 插件入口：生命周期 + Alt+F 拦截 + 资源清理
+ * 闪卡小助手（ZY）v19.0.2 —— 插件入口：生命周期 + Alt+F 拦截 + 资源清理
  * 源码模块：由 build.js 打包合并进 index.js，请勿直接修改 index.js。
  * 模块结构：common 公共常量 / data 拉卡统计 / review 复习面板 / settings 设置与面包屑 / ui 悬浮球·筛选面板·Dock
  */

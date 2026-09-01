@@ -1,5 +1,5 @@
 /**
- * 闪卡小助手（ZY）v19.0.0 —— 本文件由 build.js 从 src/ 模块打包生成，请勿直接修改！
+ * 闪卡小助手（ZY）v19.0.2 —— 本文件由 build.js 从 src/ 模块打包生成，请勿直接修改！
  * 源码结构：src/main.js（入口/生命周期）、src/common.js（公共常量）、src/data.js（拉卡统计）、
  *           src/review.js（复习面板）、src/settings.js（设置/面包屑）、src/ui.js（悬浮球/筛选/Dock）
  * 改代码：改 src/ 下对应模块 → 在插件目录执行 node build.js → node --check index.js 验证
@@ -22,7 +22,7 @@
     var __modules = {
         "./main": function (module, exports, require) {
 /**
- * 闪卡小助手（ZY）v19.0.0 —— 插件入口：生命周期 + Alt+F 拦截 + 资源清理
+ * 闪卡小助手（ZY）v19.0.2 —— 插件入口：生命周期 + Alt+F 拦截 + 资源清理
  * 源码模块：由 build.js 打包合并进 index.js，请勿直接修改 index.js。
  * 模块结构：common 公共常量 / data 拉卡统计 / review 复习面板 / settings 设置与面包屑 / ui 悬浮球·筛选面板·Dock
  */
@@ -243,7 +243,7 @@ module.exports = FlashcardPc;
         },
         "./common": function (module, exports, require) {
 /**
- * 闪卡小助手（ZY）v19.0.0 —— 公共常量与工具
+ * 闪卡小助手（ZY）v19.0.2 —— 公共常量与工具
  * 源码模块：由 build.js 打包合并进 index.js，请勿直接修改 index.js。
  */
 
@@ -276,7 +276,7 @@ module.exports = {
         },
         "./data": function (module, exports, require) {
 /**
- * 闪卡小助手（ZY）v19.0.0 —— 数据层：官方内核 API 拉卡（全部/笔记本/文档/卡包/标签）、标签统计（缓存）、并发上限、SQL 转义
+ * 闪卡小助手（ZY）v19.0.2 —— 数据层：官方内核 API 拉卡（全部/笔记本/文档/卡包/标签）、标签统计（缓存）、并发上限、SQL 转义
  * 源码模块：由 build.js 打包合并进 index.js，请勿直接修改 index.js。
  */
 var fetchSyncPost = require("siyuan").fetchSyncPost;
@@ -626,7 +626,7 @@ module.exports = {
         },
         "./review": function (module, exports, require) {
 /**
- * 闪卡小助手（ZY）v19.0.0 —— 复习面板：页签/Dialog/移动端全屏三形态兜底链、卡片渲染与挖空遮盖、评分与卡片管理、打卡统计、原生 openCardByData 探测接管
+ * 闪卡小助手（ZY）v19.0.2 —— 复习面板：页签/Dialog/移动端全屏三形态兜底链、卡片渲染与挖空遮盖、评分与卡片管理、打卡统计、原生 openCardByData 探测接管
  * 源码模块：由 build.js 打包合并进 index.js，请勿直接修改 index.js。
  */
 var fetchSyncPost = require("siyuan").fetchSyncPost;
@@ -2066,7 +2066,7 @@ module.exports = {
         },
         "./settings": function (module, exports, require) {
 /**
- * 闪卡小助手（ZY）v19.0.0 —— 设置：settings.json 读写、设置面板（SDK Setting 组件）、编辑器面包屑「复习当前文档」按钮
+ * 闪卡小助手（ZY）v19.0.2 —— 设置：settings.json 读写、设置面板（SDK Setting 组件）、编辑器面包屑「复习当前文档」按钮
  * 源码模块：由 build.js 打包合并进 index.js，请勿直接修改 index.js。
  */
 var fetchSyncPost = require("siyuan").fetchSyncPost;
@@ -2478,7 +2478,7 @@ module.exports = {
         },
         "./ui": function (module, exports, require) {
 /**
- * 闪卡小助手（ZY）v19.0.0 —— 界面：悬浮球、选择复习范围面板（按文档/按标签、置顶、拖动排序）、Dock 栏闪卡筛选面板
+ * 闪卡小助手（ZY）v19.0.2 —— 界面：悬浮球、选择复习范围面板（按文档/按标签、置顶、拖动排序）、Dock 栏闪卡筛选面板
  * 源码模块：由 build.js 打包合并进 index.js，请勿直接修改 index.js。
  */
 var fetchSyncPost = require("siyuan").fetchSyncPost;
@@ -2498,7 +2498,7 @@ module.exports = {
         b.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20"><use xlink:href="#iconRiffCard"></use></svg>';
 
         var rad = Math.max(12, Math.round(sz * 0.36));
-        var css = "position:fixed;z-index:" + BALL_Z + ";width:" + sz + "px;height:" + sz + "px;border-radius:" + rad + "px;display:flex;align-items:center;justify-content:center;cursor:pointer;user-select:none;-webkit-user-select:none;background:var(--b3-theme-primary,#6750a4);color:#fff;border:none;box-shadow:0 4px 8px 3px color-mix(in srgb, var(--b3-theme-primary,#6750a4) 30%, transparent),0 1px 3px rgba(0,0,0,0.24);opacity:1;right:" + this._er + "px;top:" + this._ey + "px";
+        var css = "position:fixed;z-index:" + BALL_Z + ";width:" + sz + "px;height:" + sz + "px;border-radius:" + rad + "px;display:flex;align-items:center;justify-content:center;cursor:pointer;user-select:none;-webkit-user-select:none;background:var(--b3-theme-primary,#4c6ef5);color:#fff;border:none;box-shadow:0 4px 8px 3px color-mix(in srgb, var(--b3-theme-primary,#4c6ef5) 30%, transparent),0 1px 3px rgba(0,0,0,0.24);opacity:1;right:" + this._er + "px;top:" + this._ey + "px";
         b.style.cssText = css;
         b._fqaRad = rad + "px";
 

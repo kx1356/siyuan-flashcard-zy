@@ -51,3 +51,8 @@
 ## 备注
 - 仓库：kx1356/siyuan-flashcard-zy
 - GitHub API token 需带 `repo` 权限（用于创建 Release / 上传资产）
+
+## Shell 与脚本
+
+- **禁止使用 PowerShell**（含 `pwsh` / `*.ps1`）；执行环境用普通 **CMD**
+- 脚本优先用 **Python / Node.js**（打包、发布、批量改文件等），避免 PowerShell 写入破坏 UTF-8 中文

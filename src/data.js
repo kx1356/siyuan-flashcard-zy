@@ -1,5 +1,5 @@
 /**
- * 闪卡小助手（ZY）v19.0.0 —— 数据层：官方内核 API 拉卡（全部/笔记本/文档/卡包/标签）、标签统计（缓存）、并发上限、SQL 转义
+ * 闪卡小助手（ZY）v19.0.2 —— 数据层：官方内核 API 拉卡（全部/笔记本/文档/卡包/标签）、标签统计（缓存）、并发上限、SQL 转义
  * 源码模块：由 build.js 打包合并进 index.js，请勿直接修改 index.js。
  */
 var fetchSyncPost = require("siyuan").fetchSyncPost;
