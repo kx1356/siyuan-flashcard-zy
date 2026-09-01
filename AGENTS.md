@@ -2,6 +2,19 @@
 
 闪卡小助手（ZY）开发与发布约定。
 
+## 源码结构（v15.0.0 起）
+
+- `index.js` 是**构建产物**：由 `src/` 模块经 `node build.js` 打包生成，**禁止直接修改 index.js**
+- 源码模块（CommonJS，可单独阅读）：
+  - `src/main.js` —— 入口：生命周期、Alt+F 拦截、清理（类定义，其余模块方法挂原型）
+  - `src/common.js` —— 公共常量与工具（isMobile、路径常量、并发上限等）
+  - `src/data.js` —— 数据层：拉卡、标签统计、并发、SQL 转义
+  - `src/review.js` —— 复习面板：三形态界面、渲染、评分、卡片管理、统计
+  - `src/settings.js` —— 设置与编辑器面包屑按钮
+  - `src/ui.js` —— 悬浮球、筛选面板、Dock 栏
+- 改代码流程：改 `src/` 下对应模块 → `node build.js` → `node --check index.js` 验证 → src/ 与 index.js 一起提交
+- `package.zip` 仍只需打包 index.js（构建产物）；src/ 与 build.js 留在仓库即可，不进 zip
+
 ## 版本号规则
 - 功能新增 / 大改动：主版本号 +1（如 7.0.1 → 8.0.0）
 - 小改动 / 修复：次版本号或补丁号 +1
@@ -20,7 +33,7 @@
 
 发布动作一次性做完，中间不反复确认、不打印冗长输出：
 
-1. 改代码并验证语法（`node --check index.js`）
+1. 改代码（改 `src/` 后执行 `node build.js` 重新生成 index.js）并验证语法（`node --check index.js`）
 2. 更新 `plugin.json` 版本号
 3. 提交并推送（`git add` + `git commit` + `git push origin master`）
 4. 重建 `package.zip`（只含：plugin.json、README.md、icon.png、preview.png、index.js、index.css、LICENSE；排除 .bak 备份文件）

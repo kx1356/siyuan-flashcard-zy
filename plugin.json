@@ -2,7 +2,7 @@
   "name": "siyuan-flashcard-zy",
   "author": "kx1356",
   "url": "https://github.com/kx1356/siyuan-flashcard-zy",
-  "version": "9.0.1",
+  "version": "19.0.0",
   "minAppVersion": "3.7.0",
   "kernels": [
     "all"
@@ -19,8 +19,8 @@
     "zh-CN": "闪卡小助手（ZY）"
   },
   "description": {
-    "default": "Floating ball review; Alt+F current doc; blur cloze; built-in card check-in stats with doc path.",
-    "zh-CN": "悬浮球复习；Alt+F 复习当前文档；模糊答案遮挡；按标签筛选；内置卡片打卡统计（复习/遗忘/上次时间/文档路径）。"
+    "default": "Floating ball review; Alt+F current doc; dock filter entry; blur cloze; built-in card check-in stats with doc path.",
+    "zh-CN": "悬浮球复习；Alt+F 复习当前文档；Dock 栏筛选入口；模糊答案遮挡；按标签筛选；内置卡片打卡统计（复习/遗忘/上次时间/文档路径）。"
   },
   "readme": {
     "default": "README.md",

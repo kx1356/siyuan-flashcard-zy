@@ -1,0 +1,409 @@
+/**
+ * 闪卡小助手（ZY）v19.0.0 —— 设置：settings.json 读写、设置面板（SDK Setting 组件）、编辑器面包屑「复习当前文档」按钮
+ * 源码模块：由 build.js 打包合并进 index.js，请勿直接修改 index.js。
+ */
+var fetchSyncPost = require("siyuan").fetchSyncPost;
+var Setting = require("siyuan").Setting;
+var C = require("./common");
+var isMobile = C.isMobile;
+var SETTINGS_PATH = C.SETTINGS_PATH;
+
+module.exports = {
+    _loadSettings: async function () {
+        try {
+            var res = await fetchSyncPost("/api/file/getFile", { path: SETTINGS_PATH });
+            if (res && res.code === 404) return;
+            var obj = res && res.data && typeof res.data === "object" ? res.data : res;
+            if (obj && typeof obj === "object" && !Array.isArray(obj)) {
+                if (typeof obj.hideBall === "boolean") { this._hideBall = obj.hideBall; }
+                if (obj.defaultTab === "doc" || obj.defaultTab === "tag") { this._defaultTab = obj.defaultTab; }
+                if (typeof obj.tagsCacheMs === "number") { this._tagsCacheMs = obj.tagsCacheMs; }
+                if (obj.doneAction === "stay" || obj.doneAction === "close") { this._doneAction = obj.doneAction; }
+                if (typeof obj.showBreadcrumb === "boolean") { this._showBreadcrumb = obj.showBreadcrumb; }
+                if (typeof obj.breadcrumbScale === "number") { this._breadcrumbScale = Math.min(4, Math.max(1, obj.breadcrumbScale)); }
+            }
+        } catch (e) { console.warn("[FlashcardPC] 读取设置失败:", e); }
+    },
+
+    /** 保存设置到 settings.json */
+
+    _saveSettings: async function () {
+        try {
+            var payload = {
+                hideBall: !!this._hideBall,
+                defaultTab: this._defaultTab,
+                tagsCacheMs: this._tagsCacheMs,
+                doneAction: this._doneAction,
+                showBreadcrumb: this._showBreadcrumb !== false,
+                breadcrumbScale: this._breadcrumbScale
+            };
+            var blob = new Blob([JSON.stringify(payload)], { type: "application/json" });
+            var fd = new FormData();
+            fd.append("path", SETTINGS_PATH);
+            fd.append("file", new File([blob], "settings.json"));
+            fd.append("isDir", "false");
+            await fetch("/api/file/putFile", { method: "POST", body: fd });
+        } catch (e) {
+            console.warn("[FlashcardPC] 保存设置失败:", e);
+        }
+    },
+
+    /** 切换悬浮球显示（设置对话框调用）；关闭后仍可从 Alt+F / 启动器胶囊进入 */
+
+    _setHideBall: function (hide) {
+        this._hideBall = !!hide;
+        if (this._hideBall) {
+            if (this._ball) { this._ball.remove(); this._ball = null; }
+        } else {
+            this._mk();
+        }
+        this._saveSettings();
+    },
+
+    /** 插件设置（思源 SDK Setting 组件；设置面板 → 齿轮图标自动集成） */
+
+    _initSetting: function () {
+        var self = this;
+        var setting = new Setting({
+            width: isMobile() ? "92vw" : "640px",
+            height: "auto",
+            confirmCallback: function() { self._saveSettings(); }
+        });
+
+        setting.addItem({
+            title: "隐藏悬浮球",
+            direction: "row",
+            description: "只用「胶囊启动器」或 Alt+F 时开启；关闭后仍可从本设置重新开启",
+            createActionElement: function() {
+                var el = document.createElement("input");
+                el.type = "checkbox";
+                el.className = "b3-switch";
+                el.checked = !!self._hideBall;
+                el.addEventListener("change", function() { self._setHideBall(el.checked); });
+                return el;
+            }
+        });
+
+        setting.addItem({
+            title: "筛选面板默认页签",
+            direction: "row",
+            description: "打开「选择复习范围」面板时默认展开的页签",
+            createActionElement: function() {
+                var el = document.createElement("select");
+                el.className = "b3-select";
+                var opts = [
+                    { v: "tag", t: "按标签" },
+                    { v: "doc", t: "按文档" }
+                ];
+                for (var i = 0; i < opts.length; i++) {
+                    var o = document.createElement("option");
+                    o.value = opts[i].v;
+                    o.textContent = opts[i].t;
+                    if (opts[i].v === self._defaultTab) { o.selected = true; }
+                    el.appendChild(o);
+                }
+                el.addEventListener("change", function() {
+                    self._defaultTab = el.value;
+                    self._saveSettings();   // 变更即时落盘：不点「确定」直接关面板也不丢失
+                });
+                return el;
+            }
+        });
+
+        setting.addItem({
+            title: "标签统计缓存",
+            direction: "row",
+            description: "各标签卡数 / 到期数统计的缓存时长；文档多时可避免每次打开都逐文档统计",
+            createActionElement: function() {
+                var el = document.createElement("select");
+                el.className = "b3-select";
+                var opts = [
+                    { v: "0", t: "不缓存" },
+                    { v: "30", t: "30 秒" },
+                    { v: "60", t: "60 秒（默认）" },
+                    { v: "120", t: "2 分钟" },
+                    { v: "300", t: "5 分钟" }
+                ];
+                for (var i = 0; i < opts.length; i++) {
+                    var o = document.createElement("option");
+                    o.value = opts[i].v;
+                    o.textContent = opts[i].t;
+                    if (parseInt(opts[i].v, 10) === self._tagsCacheMs) { o.selected = true; }
+                    el.appendChild(o);
+                }
+                el.addEventListener("change", function() {
+                    self._tagsCacheMs = parseInt(el.value, 10) || 60;
+                    self._invalidateTagsCache();   // 缓存策略变化，立即失效重算
+                    self._saveSettings();     // 变更即时落盘
+                });
+                return el;
+            }
+        });
+
+        setting.addItem({
+            title: "复习完成后",
+            direction: "row",
+            description: "一批卡全部复习完后的行为",
+            createActionElement: function() {
+                var el = document.createElement("select");
+                el.className = "b3-select";
+                var opts = [
+                    { v: "stay", t: "停留显示完成页" },
+                    { v: "close", t: "自动关闭复习界面" }
+                ];
+                for (var i = 0; i < opts.length; i++) {
+                    var o = document.createElement("option");
+                    o.value = opts[i].v;
+                    o.textContent = opts[i].t;
+                    if (opts[i].v === self._doneAction) { o.selected = true; }
+                    el.appendChild(o);
+                }
+                el.addEventListener("change", function() {
+                    self._doneAction = el.value;
+                    self._saveSettings();   // 变更即时落盘
+                });
+                return el;
+            }
+        });
+
+        setting.addItem({
+            title: "编辑器面包屑显示复习按钮",
+            direction: "row",
+            description: "在编辑器面包屑添加「复习当前文档」一键按钮（需思源 3.8.2+，旧版自动隐藏）",
+            createActionElement: function() {
+                var el = document.createElement("input");
+                el.type = "checkbox";
+                el.className = "b3-switch";
+                el.checked = self._showBreadcrumb !== false;
+                el.addEventListener("change", function() { self._setShowBreadcrumb(el.checked); });
+                return el;
+            }
+        });
+
+        setting.addItem({
+            title: "面包屑闪卡按钮放大倍数",
+            direction: "row",
+            description: "仅放大面包屑里的闪卡按钮，不动其余面包屑元素（拖动即时生效）",
+            createActionElement: function() {
+                var wrap = document.createElement("div");
+                wrap.style.display = "flex";
+                wrap.style.alignItems = "center";
+                wrap.style.gap = "8px";
+                var el = document.createElement("input");
+                el.type = "range";
+                el.min = "1";
+                el.max = "4";
+                el.step = "0.5";
+                el.className = "b3-slider";
+                el.style.width = "180px";
+                el.value = String(self._breadcrumbScale);
+                var label = document.createElement("span");
+                label.className = "fn__on-surface";
+                label.style.minWidth = "34px";
+                label.textContent = "×" + self._breadcrumbScale;
+                el.addEventListener("input", function() {
+                    self._breadcrumbScale = parseFloat(el.value) || 1;
+                    self._applyBreadcrumbScale();
+                    label.textContent = "×" + self._breadcrumbScale;
+                });
+                el.addEventListener("change", function() {
+                    self._breadcrumbScale = parseFloat(el.value) || 1;
+                    self._applyBreadcrumbScale();
+                    self._saveSettings();
+                });
+                wrap.appendChild(el);
+                wrap.appendChild(label);
+                return wrap;
+            }
+        });
+
+        this.setting = setting;
+    },
+
+
+    _applyBreadcrumbBtn: function () {
+        if (this._showBreadcrumb !== false) {
+            this._registerBreadcrumbBtn();
+            this._setupBreadcrumbPos();
+        } else {
+            this._removeBreadcrumbBtn();
+            this._teardownBreadcrumbPos();
+        }
+    },
+
+    /** 应用面包屑闪卡按钮放大倍数：把倍数写到 :root 的 CSS 变量，index.css 里按该变量 calc 缩放，实时生效 */
+
+    _applyBreadcrumbScale: function () {
+        var s = Math.min(4, Math.max(1, this._breadcrumbScale || 1));
+        document.documentElement.style.setProperty("--fqa-breadcrumb-scale", String(s));
+    },
+
+    /** 面包屑按钮位置修正：思源会在切文档时重建面包屑，需把闪卡按钮插到锁定编辑与文档属性之间。
+        用编辑器事件 + 各面包屑 childList 观察器，不再 500ms 轮询。 */
+
+    _setupBreadcrumbPos: function () {
+        if (this._bfPosReady) {
+            this._bindBreadcrumbBars();
+            this._scheduleMoveBreadcrumbBtn();
+            return;
+        }
+        this._bfPosReady = true;
+        var self = this;
+        this._bfObservers = [];
+        this._bfObservedEls = [];
+        this._bfProtyleFn = function() {
+            self._bindBreadcrumbBars();
+            self._scheduleMoveBreadcrumbBtn();
+        };
+        if (this.eventBus && typeof this.eventBus.on === "function") {
+            this.eventBus.on("loaded-protyle-static", this._bfProtyleFn);
+            this.eventBus.on("switch-protyle", this._bfProtyleFn);
+            this.eventBus.on("destroy-protyle", this._bfProtyleFn);
+        }
+        this._bindBreadcrumbBars();
+        this._scheduleMoveBreadcrumbBtn();
+    },
+
+    /** 给当前页面上的每条面包屑挂 childList 观察器；顺带丢掉已卸载编辑器上的旧观察器 */
+
+    _bindBreadcrumbBars: function () {
+        var self = this;
+        if (!this._bfObservers) { this._bfObservers = []; this._bfObservedEls = []; }
+        var liveEls = [];
+        var liveObs = [];
+        for (var i = 0; i < this._bfObservedEls.length; i++) {
+            if (this._bfObservedEls[i] && this._bfObservedEls[i].isConnected) {
+                liveEls.push(this._bfObservedEls[i]);
+                liveObs.push(this._bfObservers[i]);
+            } else if (this._bfObservers[i]) {
+                try { this._bfObservers[i].disconnect(); } catch (e) { /* 忽略 */ }
+            }
+        }
+        this._bfObservedEls = liveEls;
+        this._bfObservers = liveObs;
+        var bars = document.querySelectorAll(".protyle-breadcrumb");
+        for (var b = 0; b < bars.length; b++) {
+            var bar = bars[b];
+            if (this._bfObservedEls.indexOf(bar) >= 0) continue;
+            this._bfObservedEls.push(bar);
+            var obs = new MutationObserver(function() { self._scheduleMoveBreadcrumbBtn(); });
+            obs.observe(bar, { childList: true });
+            this._bfObservers.push(obs);
+        }
+    },
+
+    _teardownBreadcrumbPos: function () {
+        if (this._bfProtyleFn && this.eventBus && typeof this.eventBus.off === "function") {
+            this.eventBus.off("loaded-protyle-static", this._bfProtyleFn);
+            this.eventBus.off("switch-protyle", this._bfProtyleFn);
+            this.eventBus.off("destroy-protyle", this._bfProtyleFn);
+        }
+        this._bfProtyleFn = null;
+        if (this._bfObservers) {
+            for (var i = 0; i < this._bfObservers.length; i++) {
+                try { this._bfObservers[i].disconnect(); } catch (e) { /* 忽略 */ }
+            }
+        }
+        this._bfObservers = [];
+        this._bfObservedEls = [];
+        this._bfPosReady = false;
+        if (this._bfMoveRaf) {
+            cancelAnimationFrame(this._bfMoveRaf);
+            this._bfMoveRaf = 0;
+        }
+        if (this._bfDelayTimer) {
+            clearTimeout(this._bfDelayTimer);
+            this._bfDelayTimer = 0;
+        }
+    },
+
+    _scheduleMoveBreadcrumbBtn: function () {
+        var self = this;
+        if (this._bfMoveRaf) { return; }
+        this._bfMoveRaf = requestAnimationFrame(function() {
+            self._bfMoveRaf = 0;
+            self._moveBreadcrumbBtn();
+        });
+    },
+
+    /** 把闪卡按钮插到锁定编辑（🔓）和文档属性（📄）两按钮**的正中间**（视觉上夹在两者之间，不紧贴任何一侧）。
+        物理 DOM 插入 + marginLeft 居中偏移，不依赖 flex/order。 */
+
+    _moveBreadcrumbBtn: function () {
+        var sel = '[data-plugin-name="siyuan-flashcard-zy"]' +
+                  ',[data-id^="siyuan-flashcard-zy:"]';
+        var nodes = document.querySelectorAll(sel);
+        for (var i = 0; i < nodes.length; i++) {
+            var btn = nodes[i];
+            var container = btn.closest('.protyle-breadcrumb__plugin') || btn;
+            var breadcrumb = btn.closest('.protyle-breadcrumb');
+            if (!breadcrumb || !breadcrumb.contains(container)) { continue; }
+            var lockBtn = breadcrumb.querySelector('button.block__icon[data-type="readonly"]');
+            var docBtn  = breadcrumb.querySelector('button.block__icon[data-type="doc"]');
+            if (!lockBtn || !breadcrumb.contains(lockBtn)) { continue; }
+            // 1. DOM 位置：先让闪卡容器插到 锁定编辑之后、文档属性之前（lockBtn.nextSibling 之前）
+            var targetAnchor = lockBtn.nextSibling;
+            if (!(container === targetAnchor || container.previousElementSibling === lockBtn)) {
+                breadcrumb.insertBefore(container, targetAnchor);
+            } else if (container.style.marginLeft) {
+                continue;   // 已就位且算过边距，跳过 getBoundingClientRect
+            }
+            // 2. 视觉居中：清除旧的margin，加 lockBtn 宽度一半的左 margin，使图标正好落在两按钮间距正中
+            var gapHalf = 0;
+            try {
+                var lw = lockBtn.getBoundingClientRect().width;
+                var dw = docBtn ? docBtn.getBoundingClientRect().width : lw;
+                var cw = container.getBoundingClientRect().width || 0;
+                gapHalf = Math.round(Math.max(0, (lw - cw) / 2));
+            } catch (e) { gapHalf = 0; }
+            container.style.marginLeft = gapHalf ? gapHalf + 'px' : '8px';
+            container.style.marginRight = '0';
+        }
+    },
+
+    
+
+    /** 注册面包屑「复习当前文档」一键按钮（仅新版思源暴露 addBreadcrumbButton 时生效） */
+
+    _registerBreadcrumbBtn: function () {
+        if (this._breadcrumbBtn) { return; }
+        if (typeof this.addBreadcrumbButton !== "function") { return; }   // 旧版无此 API，静默跳过
+        var self = this;
+        this.addBreadcrumbButton({
+            id: "review-current-doc",
+            icon: "iconRiffCard",   // 与悬浮球 / Dock 同款图标
+            title: "复习当前文档闪卡",
+            callback: function(event, protyle) {
+                // protyle 为该编辑器实例，取其文档 ID 直接复习；PC/移动端分流已在 _onAltF 内处理
+                self._onAltF(protyle);
+            }
+        });
+        this._breadcrumbBtn = true;
+        this._scheduleMoveBreadcrumbBtn();
+        var later = this;
+        if (this._bfDelayTimer) { clearTimeout(this._bfDelayTimer); }
+        this._bfDelayTimer = setTimeout(function() {
+            later._bfDelayTimer = 0;
+            later._moveBreadcrumbBtn();
+        }, 200);
+    },
+
+    /** 移除面包屑「复习当前文档」按钮（幂等） */
+
+    _removeBreadcrumbBtn: function () {
+        if (typeof this.removeBreadcrumbButton !== "function") { return; }
+        this.removeBreadcrumbButton("review-current-doc");
+        this._breadcrumbBtn = false;
+    },
+
+    /** 设置开关：切换面包屑按钮显示并持久化 */
+
+    _setShowBreadcrumb: function (on) {
+        this._showBreadcrumb = !!on;
+        this._applyBreadcrumbBtn();
+        this._saveSettings();
+    },
+
+    // ==================== 悬浮球 ====================
+
+};
