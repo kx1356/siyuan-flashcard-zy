@@ -8,3 +8,7 @@
 
 # 集市发布产物：由 scripts/release.py 生成并作为 Release 资产上传，不入库
 package.zip
+
+# Python 运行缓存
+__pycache__/
+*.pyc
