@@ -937,6 +937,7 @@ module.exports = {
                     '<button class="b3-button b3-button--text" id="fqa-set-ok">新建</button>' +
                     '</div>'
             });
+            dlg.element.classList.add("fqa-dialog");
         } catch (e) { showMessage("无法打开对话框", 2000); return; }
 
         var nameEl = dlg.element.querySelector("#fqa-set-name");
@@ -1000,6 +1001,7 @@ module.exports = {
                     '<button class="b3-button b3-button--text" id="fqa-dset-save">保存</button>' +
                     '</div>'
             });
+            dlg.element.classList.add("fqa-dialog");
         } catch (e) { showMessage("无法打开对话框", 2000); return; }
 
         var nameEl = dlg.element.querySelector("#fqa-dset-name");
@@ -1059,6 +1061,7 @@ module.exports = {
                             '<button class="b3-button b3-button--cancel" id="fqa-set-del-cancel">取消</button><div class="fn__space"></div>' +
                             '<button class="b3-button b3-button--text" id="fqa-set-del-ok">删除</button></div>'
                     });
+                    confirmDlg.element.classList.add("fqa-dialog");
                 } catch (e) { return; }
                 confirmDlg.element.querySelector("#fqa-set-del-cancel").addEventListener("click", function () { confirmDlg.destroy(); });
                 confirmDlg.element.querySelector("#fqa-set-del-ok").addEventListener("click", function () {
@@ -1163,6 +1166,7 @@ module.exports = {
                     '<button class="b3-button b3-button--text" id="fqa-pick-ok">添加</button>' +
                     '</div>'
             });
+            dlg.element.classList.add("fqa-dialog");
         } catch (e) { showMessage("无法打开对话框", 2000); return; }
 
         var listEl = dlg.element.querySelector("#fqa-pick-list");

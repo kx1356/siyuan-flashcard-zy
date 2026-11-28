@@ -3315,6 +3315,7 @@ module.exports = {
                         '<button class="b3-button b3-button--cancel" id="fqa-nt-close">关闭</button>' +
                     '</div>'
             });
+            dlg.element.classList.add("fqa-dialog");
         } catch (e) {
             showMessage("无法打开列表", 2000);
             return;
@@ -3437,6 +3438,7 @@ module.exports = {
                     '<button class="b3-button b3-button--text" id="fqa-el-save">' + (pending ? "保存" : "标记待编辑") + '</button>' +
                     '</div>'
             });
+            dlg.element.classList.add("fqa-dialog");
         } catch (e) {
             showMessage("无法打开对话框", 2000);
             return;
@@ -3572,6 +3574,7 @@ module.exports = {
                         '<button class="b3-button b3-button--cancel" id="fqa-tm-close">关闭</button>' +
                     '</div>'
             });
+            dlg.element.classList.add("fqa-dialog");
         } catch (e) {
             showMessage("无法打开标签管理", 2000);
             return;
@@ -3635,6 +3638,7 @@ module.exports = {
                     '<button class="b3-button b3-button--text" id="fqa-tag-save">创建并添加</button>' +
                     '</div>'
             });
+            dlg.element.classList.add("fqa-dialog");
         } catch (e) {
             showMessage("无法打开对话框", 2000);
             return;
@@ -3774,6 +3778,7 @@ module.exports = {
                         '<button class="b3-button b3-button--cancel" id="fqa-mg-close">关闭</button>' +
                     '</div>'
             });
+            dlg.element.classList.add("fqa-dialog");
         } catch (e) {
             showMessage("无法打开列表", 2000);
             return;
@@ -3849,6 +3854,7 @@ module.exports = {
                 content: '<div class="b3-dialog__content"><div class="b3-label__text">设置该卡片的到期天数</div><div class="fn__hr"></div><input class="b3-text-field fn__block" id="fqa-due-days" type="number" step="1" min="1" value="1"></div><div class="b3-dialog__action"><button class="b3-button b3-button--cancel" id="fqa-due-cancel">取消</button><div class="fn__space"></div><button class="b3-button b3-button--text" id="fqa-due-confirm">确定</button></div>',
                 width: isMobile() ? "92vw" : "520px"
             });
+            dlg.element.classList.add("fqa-dialog");
         } catch (e) {
             showMessage("无法打开对话框", 2000);
             return;
@@ -3918,6 +3924,7 @@ module.exports = {
                         '<button class="b3-button b3-button--text" id="fqa-cf-yes">确定</button>' +
                     '</div>'
             });
+            dlg.element.classList.add("fqa-dialog");
         } catch (e) {
             if (onOk) { onOk(); }
             return;
@@ -5307,7 +5314,7 @@ module.exports = {
             createActionElement: function() {
                 var el = document.createElement("input");
                 el.type = "checkbox";
-                el.className = "b3-switch";
+                el.className = "b3-switch fqa-setting";
                 el.checked = !!self._hideBall;
                 el.addEventListener("change", function() { self._setHideBall(el.checked); });
                 return el;
@@ -5320,7 +5327,7 @@ module.exports = {
             description: "打开「选择复习范围」面板时默认展开的页签",
             createActionElement: function() {
                 var el = document.createElement("select");
-                el.className = "b3-select";
+                el.className = "b3-select fqa-setting";
                 var opts = [
                     { v: "tag", t: "按标签" },
                     { v: "source", t: "按来源（笔记本/文档）" },
@@ -5347,7 +5354,7 @@ module.exports = {
             description: "「分组卡片」每项带到期/总量进度条，逐项分明；「紧凑卡片」（C-lite）压扁卡片、去掉进度条，同屏能多放几项。两种都保留卡片边界，层级一样清楚。",
             createActionElement: function() {
                 var el = document.createElement("select");
-                el.className = "b3-select";
+                el.className = "b3-select fqa-setting";
                 var opts = [
                     { v: "card", t: "分组卡片（带进度条）" },
                     { v: "compact", t: "紧凑卡片（C-lite）" }
@@ -5376,7 +5383,7 @@ module.exports = {
             description: "选「只显示有到期的」后，当前没有到期卡的复习集/笔记本/标签不再占位，列表更短。顶部的总卡数与到期数统计不受影响。",
             createActionElement: function() {
                 var el = document.createElement("select");
-                el.className = "b3-select";
+                el.className = "b3-select fqa-setting";
                 var opts = [
                     { v: "all", t: "显示全部" },
                     { v: "due", t: "只显示有到期的" }
@@ -5404,7 +5411,7 @@ module.exports = {
             description: "各标签卡数 / 到期数统计的缓存时长；文档多时可避免每次打开都逐文档统计",
             createActionElement: function() {
                 var el = document.createElement("select");
-                el.className = "b3-select";
+                el.className = "b3-select fqa-setting";
                 var opts = [
                     { v: "0", t: "不缓存" },
                     { v: "30", t: "30 秒" },
@@ -5441,7 +5448,7 @@ module.exports = {
                 "（思源 3.9 新版闪卡下，判断依据改为卡片自身的到期时间与上次间隔，重置走批量接口，比旧版更快。）",
             createActionElement: function() {
                 var el = document.createElement("select");
-                el.className = "b3-select";
+                el.className = "b3-select fqa-setting";
                 var opts = [
                     { v: "0", t: "关闭" },
                     { v: "2", t: "2 个周期" },
@@ -5470,7 +5477,7 @@ module.exports = {
             description: "一批卡全部复习完后的行为",
             createActionElement: function() {
                 var el = document.createElement("select");
-                el.className = "b3-select";
+                el.className = "b3-select fqa-setting";
                 var opts = [
                     { v: "stay", t: "停留显示完成页" },
                     { v: "close", t: "自动关闭复习界面" }
@@ -5497,7 +5504,7 @@ module.exports = {
             createActionElement: function() {
                 var el = document.createElement("input");
                 el.type = "checkbox";
-                el.className = "b3-switch";
+                el.className = "b3-switch fqa-setting";
                 el.checked = self._showBreadcrumb !== false;
                 el.addEventListener("change", function() { self._setShowBreadcrumb(el.checked); });
                 return el;
@@ -5518,7 +5525,7 @@ module.exports = {
                 el.min = "1";
                 el.max = "4";
                 el.step = "0.5";
-                el.className = "b3-slider";
+                el.className = "b3-slider fqa-setting";
                 el.style.width = "180px";
                 el.value = String(self._breadcrumbScale);
                 var label = document.createElement("span");
@@ -7153,6 +7160,7 @@ module.exports = {
                     '<button class="b3-button b3-button--text" id="fqa-set-ok">新建</button>' +
                     '</div>'
             });
+            dlg.element.classList.add("fqa-dialog");
         } catch (e) { showMessage("无法打开对话框", 2000); return; }
 
         var nameEl = dlg.element.querySelector("#fqa-set-name");
@@ -7216,6 +7224,7 @@ module.exports = {
                     '<button class="b3-button b3-button--text" id="fqa-dset-save">保存</button>' +
                     '</div>'
             });
+            dlg.element.classList.add("fqa-dialog");
         } catch (e) { showMessage("无法打开对话框", 2000); return; }
 
         var nameEl = dlg.element.querySelector("#fqa-dset-name");
@@ -7275,6 +7284,7 @@ module.exports = {
                             '<button class="b3-button b3-button--cancel" id="fqa-set-del-cancel">取消</button><div class="fn__space"></div>' +
                             '<button class="b3-button b3-button--text" id="fqa-set-del-ok">删除</button></div>'
                     });
+                    confirmDlg.element.classList.add("fqa-dialog");
                 } catch (e) { return; }
                 confirmDlg.element.querySelector("#fqa-set-del-cancel").addEventListener("click", function () { confirmDlg.destroy(); });
                 confirmDlg.element.querySelector("#fqa-set-del-ok").addEventListener("click", function () {
@@ -7379,6 +7389,7 @@ module.exports = {
                     '<button class="b3-button b3-button--text" id="fqa-pick-ok">添加</button>' +
                     '</div>'
             });
+            dlg.element.classList.add("fqa-dialog");
         } catch (e) { showMessage("无法打开对话框", 2000); return; }
 
         var listEl = dlg.element.querySelector("#fqa-pick-list");

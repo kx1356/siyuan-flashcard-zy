@@ -1706,6 +1706,7 @@ module.exports = {
                         '<button class="b3-button b3-button--cancel" id="fqa-nt-close">关闭</button>' +
                     '</div>'
             });
+            dlg.element.classList.add("fqa-dialog");
         } catch (e) {
             showMessage("无法打开列表", 2000);
             return;
@@ -1828,6 +1829,7 @@ module.exports = {
                     '<button class="b3-button b3-button--text" id="fqa-el-save">' + (pending ? "保存" : "标记待编辑") + '</button>' +
                     '</div>'
             });
+            dlg.element.classList.add("fqa-dialog");
         } catch (e) {
             showMessage("无法打开对话框", 2000);
             return;
@@ -1963,6 +1965,7 @@ module.exports = {
                         '<button class="b3-button b3-button--cancel" id="fqa-tm-close">关闭</button>' +
                     '</div>'
             });
+            dlg.element.classList.add("fqa-dialog");
         } catch (e) {
             showMessage("无法打开标签管理", 2000);
             return;
@@ -2026,6 +2029,7 @@ module.exports = {
                     '<button class="b3-button b3-button--text" id="fqa-tag-save">创建并添加</button>' +
                     '</div>'
             });
+            dlg.element.classList.add("fqa-dialog");
         } catch (e) {
             showMessage("无法打开对话框", 2000);
             return;
@@ -2165,6 +2169,7 @@ module.exports = {
                         '<button class="b3-button b3-button--cancel" id="fqa-mg-close">关闭</button>' +
                     '</div>'
             });
+            dlg.element.classList.add("fqa-dialog");
         } catch (e) {
             showMessage("无法打开列表", 2000);
             return;
@@ -2240,6 +2245,7 @@ module.exports = {
                 content: '<div class="b3-dialog__content"><div class="b3-label__text">设置该卡片的到期天数</div><div class="fn__hr"></div><input class="b3-text-field fn__block" id="fqa-due-days" type="number" step="1" min="1" value="1"></div><div class="b3-dialog__action"><button class="b3-button b3-button--cancel" id="fqa-due-cancel">取消</button><div class="fn__space"></div><button class="b3-button b3-button--text" id="fqa-due-confirm">确定</button></div>',
                 width: isMobile() ? "92vw" : "520px"
             });
+            dlg.element.classList.add("fqa-dialog");
         } catch (e) {
             showMessage("无法打开对话框", 2000);
             return;
@@ -2309,6 +2315,7 @@ module.exports = {
                         '<button class="b3-button b3-button--text" id="fqa-cf-yes">确定</button>' +
                     '</div>'
             });
+            dlg.element.classList.add("fqa-dialog");
         } catch (e) {
             if (onOk) { onOk(); }
             return;

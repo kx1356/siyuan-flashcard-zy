@@ -133,7 +133,7 @@ module.exports = {
             createActionElement: function() {
                 var el = document.createElement("input");
                 el.type = "checkbox";
-                el.className = "b3-switch";
+                el.className = "b3-switch fqa-setting";
                 el.checked = !!self._hideBall;
                 el.addEventListener("change", function() { self._setHideBall(el.checked); });
                 return el;
@@ -146,7 +146,7 @@ module.exports = {
             description: "打开「选择复习范围」面板时默认展开的页签",
             createActionElement: function() {
                 var el = document.createElement("select");
-                el.className = "b3-select";
+                el.className = "b3-select fqa-setting";
                 var opts = [
                     { v: "tag", t: "按标签" },
                     { v: "source", t: "按来源（笔记本/文档）" },
@@ -173,7 +173,7 @@ module.exports = {
             description: "「分组卡片」每项带到期/总量进度条，逐项分明；「紧凑卡片」（C-lite）压扁卡片、去掉进度条，同屏能多放几项。两种都保留卡片边界，层级一样清楚。",
             createActionElement: function() {
                 var el = document.createElement("select");
-                el.className = "b3-select";
+                el.className = "b3-select fqa-setting";
                 var opts = [
                     { v: "card", t: "分组卡片（带进度条）" },
                     { v: "compact", t: "紧凑卡片（C-lite）" }
@@ -202,7 +202,7 @@ module.exports = {
             description: "选「只显示有到期的」后，当前没有到期卡的复习集/笔记本/标签不再占位，列表更短。顶部的总卡数与到期数统计不受影响。",
             createActionElement: function() {
                 var el = document.createElement("select");
-                el.className = "b3-select";
+                el.className = "b3-select fqa-setting";
                 var opts = [
                     { v: "all", t: "显示全部" },
                     { v: "due", t: "只显示有到期的" }
@@ -230,7 +230,7 @@ module.exports = {
             description: "各标签卡数 / 到期数统计的缓存时长；文档多时可避免每次打开都逐文档统计",
             createActionElement: function() {
                 var el = document.createElement("select");
-                el.className = "b3-select";
+                el.className = "b3-select fqa-setting";
                 var opts = [
                     { v: "0", t: "不缓存" },
                     { v: "30", t: "30 秒" },
@@ -267,7 +267,7 @@ module.exports = {
                 "（思源 3.9 新版闪卡下，判断依据改为卡片自身的到期时间与上次间隔，重置走批量接口，比旧版更快。）",
             createActionElement: function() {
                 var el = document.createElement("select");
-                el.className = "b3-select";
+                el.className = "b3-select fqa-setting";
                 var opts = [
                     { v: "0", t: "关闭" },
                     { v: "2", t: "2 个周期" },
@@ -296,7 +296,7 @@ module.exports = {
             description: "一批卡全部复习完后的行为",
             createActionElement: function() {
                 var el = document.createElement("select");
-                el.className = "b3-select";
+                el.className = "b3-select fqa-setting";
                 var opts = [
                     { v: "stay", t: "停留显示完成页" },
                     { v: "close", t: "自动关闭复习界面" }
@@ -323,7 +323,7 @@ module.exports = {
             createActionElement: function() {
                 var el = document.createElement("input");
                 el.type = "checkbox";
-                el.className = "b3-switch";
+                el.className = "b3-switch fqa-setting";
                 el.checked = self._showBreadcrumb !== false;
                 el.addEventListener("change", function() { self._setShowBreadcrumb(el.checked); });
                 return el;
@@ -344,7 +344,7 @@ module.exports = {
                 el.min = "1";
                 el.max = "4";
                 el.step = "0.5";
-                el.className = "b3-slider";
+                el.className = "b3-slider fqa-setting";
                 el.style.width = "180px";
                 el.value = String(self._breadcrumbScale);
                 var label = document.createElement("span");

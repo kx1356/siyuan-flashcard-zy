@@ -1900,3 +1900,26 @@ html[data-theme-mode="dark"] .fqa-ball,
     font-size: 12.5px;
     opacity: 0.6;
 }
+
+/* ===== 统一光标：插件内一律普通箭头（v21.4.2） =====
+   光改各处 cursor 不够——Dialog 里大量用思源组件（.b3-button / .b3-label / .b3-select /
+   .b3-switch），手形是**思源主题**给的，插件自己的规则压不住它。所以这里兜一层：
+   ① 插件自有元素：class 里带 fqa- 的，连同它们的全部后代
+   ② 带 .fqa-dialog 标记的 Dialog（ui.js / review.js 每次 new Dialog 后都打这个类）
+   用 !important 是因为主题 CSS 可能比插件样式晚加载。
+   刻意保留三种：输入框 I 形、拖动排序 grab/grabbing、禁用态 not-allowed。 */
+[class*="fqa-"], [class*="fqa-"] * { cursor: default !important; }
+
+/* 能打字的地方保留 I 形光标 */
+[class*="fqa-"] :is(input, textarea, [contenteditable="true"]) { cursor: text !important; }
+/* 但勾选 / 单选 / 滑块 / 下拉 / 文件 / 按钮，仍然是箭头（滑块用 I 形会更怪） */
+[class*="fqa-"] :is(select, input[type="checkbox"], input[type="radio"], input[type="range"],
+    input[type="color"], input[type="file"], input[type="button"], input[type="submit"]) {
+    cursor: default !important;
+}
+
+[class*="fqa-"] .is-draggable { cursor: grab !important; }
+[class*="fqa-"] .is-dragging { cursor: grabbing !important; }
+
+[class*="fqa-"] [disabled],
+[class*="fqa-"] .b3-button--disabled { cursor: not-allowed !important; }
