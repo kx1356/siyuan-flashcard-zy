@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>闪卡小助手 v21 · 闪卡标签筛选三方案</title>
+<style>
+:root{
+  --fqa-font:"Roboto","Google Sans","Noto Sans SC","Microsoft YaHei UI",sans-serif;
+  --fqa-ease:cubic-bezier(.05,.7,.1,1);
+  --fqa-primary:#4c6ef5;
+  --fqa-on-primary:#fff;
+  --fqa-tonal:color-mix(in srgb,var(--fqa-primary) 8%,#f8f9fc);
+  --fqa-surface:#fff;
+  --fqa-surface-dim:#f3f5fb;
+  --fqa-outline:rgba(28,27,31,.12);
+  --fqa-elev-3:0 8px 24px rgba(28,27,31,.12),0 2px 6px rgba(28,27,31,.08);
+  --fqa-tertiary:#fb8c00;
+  --ink:#1c1b1f;
+  --ink-2:#5c5a63;
+  --ink-3:#8d8a94;
+}
+*{box-sizing:border-box}
+body{margin:0;padding:26px 22px 46px;background:linear-gradient(180deg,#eef1f7,#e7ebf4);font-family:var(--fqa-font);color:var(--ink);-webkit-font-smoothing:antialiased}
+h1{font-size:19px;margin:0 0 6px;letter-spacing:-.2px}
+.sub{font-size:13px;color:var(--ink-2);margin:0 0 20px;line-height:1.65}
+.sub code{background:#fff;border:1px solid var(--fqa-outline);border-radius:5px;padding:1px 5px;font-size:12px}
+
+.grid{display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap}
+.plan{width:384px}
+.plan>h2{font-size:15px;margin:0 0 4px;display:flex;align-items:center;gap:8px}
+.badge{font-size:11px;font-weight:700;color:#fff;background:var(--fqa-primary);border-radius:999px;padding:2px 8px}
+.plan>.lead{font-size:12px;color:var(--ink-3);margin:0 0 10px;line-height:1.55;min-height:34px}
+.note{margin:12px 0 0;padding:11px 13px;background:#fff;border:1px solid var(--fqa-outline);border-radius:12px;font-size:12px;line-height:1.7;color:var(--ink-2)}
+.note b{color:var(--ink)}
+.note .pro{color:#2e7d32}
+.note .con{color:#c62828}
+
+.panel{width:360px;height:520px;background:var(--fqa-surface);border-radius:28px;box-shadow:var(--fqa-elev-3);display:flex;flex-direction:column;overflow:hidden;border:1px solid rgba(28,27,31,.05)}
+.head{display:flex;align-items:center;justify-content:space-between;padding:16px 16px 6px}
+.head .t{font-size:16px;font-weight:700;letter-spacing:-.2px}
+.head .x{width:32px;height:32px;border:none;border-radius:11px;background:var(--fqa-tonal);color:var(--ink-2);font-size:14px;cursor:pointer}
+.foot{flex-shrink:0;padding:9px 14px 12px;font-size:11px;color:var(--ink-3);text-align:center}
+.list{flex:1;overflow-y:auto;padding:0 7px 4px}
+
+/* 主页签 */
+.tabs{display:flex;gap:2px;margin:4px 12px 8px;padding:3px;background:var(--fqa-surface-dim);border-radius:12px;flex-shrink:0}
+.tabs button{flex:1;padding:7px 0;border:none;background:transparent;border-radius:9px;font-family:inherit;font-size:12.5px;font-weight:600;color:var(--ink);cursor:pointer;transition:all .2s var(--fqa-ease)}
+.tabs button.on{background:var(--fqa-primary);color:#fff;font-weight:700}
+
+/* 卡片行 */
+.row{display:flex;align-items:center;gap:9px;padding:9px 10px;border-radius:12px;border:1px solid var(--fqa-outline);background:#fff;margin:0 2px 7px;cursor:pointer;transition:border-color .2s var(--fqa-ease)}
+.row:hover{border-color:color-mix(in srgb,var(--fqa-primary) 34%,transparent)}
+.row .ico{width:22px;height:22px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:12px;border-radius:7px;background:var(--fqa-surface-dim)}
+.row .nm{flex:1;min-width:0;font-size:14.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .num{flex-shrink:0;font-size:11px;color:color-mix(in srgb,var(--ink) 48%,transparent)}
+.row .num b{font-size:12.5px;font-weight:800;color:var(--fqa-primary)}
+
+/* 二级段控（方案 A） */
+.subseg{display:flex;gap:6px;margin:0 14px 10px;flex-shrink:0}
+.subseg button{flex:1;padding:6px 0;border:1px solid var(--fqa-outline);background:#fff;border-radius:10px;font-family:inherit;font-size:12px;font-weight:600;color:var(--ink-2);cursor:pointer}
+.subseg button.on{border-color:var(--fqa-primary);background:color-mix(in srgb,var(--fqa-primary) 9%,#fff);color:var(--fqa-primary)}
+
+/* 分组标题（方案 C） */
+.group{display:flex;align-items:center;gap:7px;padding:11px 10px 6px;font-size:11px;font-weight:700;color:var(--ink-3);letter-spacing:.4px}
+.group:first-child{padding-top:4px}
+.group i{font-style:normal;font-size:12px}
+.group em{font-style:normal;font-weight:700;background:var(--fqa-surface-dim);border-radius:999px;padding:1px 6px;font-size:10px}
+
+/* 空态 */
+.empty{margin:16px 12px;padding:20px 16px;border:1px dashed var(--fqa-outline);border-radius:14px;text-align:center;font-size:12px;line-height:1.7;color:var(--ink-3)}
+.empty b{display:block;color:var(--ink-2);font-size:13px;margin-bottom:4px}
+</style>
+</head>
+<body>
+
+<h1>闪卡小助手 v21 · 闪卡标签怎么进筛选</h1>
+<p class="sub">
+  两类标签语义不同：<code>⚡ 闪卡标签</code> 挂在卡片/卡源上（只在闪卡体系内），<code>🏷️ 笔记标签</code> 是文档上的 <code>#标签#</code>（思源全局可见）。
+  数字用你库里的真实量级（笔记标签 11 个），闪卡标签按常见的 4 个示意。
+</p>
+
+<div class="grid">
+
+  <!-- ===== A ===== -->
+  <section class="plan" id="plan-a">
+    <h2>方案 A · 页签内二级切换<span class="badge">推荐</span></h2>
+    <p class="lead">主结构不动，仍然是三个页签；「标签」页签里加一层「笔记 / 闪卡」切换。</p>
+    <div class="panel">
+      <div class="head"><span class="t">选择复习范围</span><button class="x">✕</button></div>
+      <div class="tabs"><button>🗃️ 复习集</button><button>📄 来源</button><button class="on">🏷️ 标签</button></div>
+      <div class="subseg"><button data-k="note">🏷️ 笔记标签</button><button data-k="flash" class="on">⚡ 闪卡标签</button></div>
+      <div class="list" id="list-a"></div>
+      <div class="foot">点标签即复习该标签下的卡</div>
+    </div>
+    <div class="note">
+      <b>取舍</b><br>
+      <span class="pro">✓ 两类标签各有完整空间，永远不会被误会成同一种东西</span><br>
+      <span class="pro">✓ 主结构（三个页签）不变，Dock 与悬浮球不用重排；以后闪卡标签要加减（如"只看有旗标的"）有地方放</span><br>
+      <span class="con">✗ 多一次点击；如果只用一个标签体系，那层切换就是噪音</span><br>
+      <span class="con">✗ 二级段控再占约 34px 高度</span>
+    </div>
+  </section>
+
+  <!-- ===== B ===== -->
+  <section class="plan" id="plan-b">
+    <h2>方案 B · 拍平成四个页签<span class="badge">一屏直达</span></h2>
+    <p class="lead">把闪卡标签提成第四个主页签，与笔记标签平级，不用二次切换。</p>
+    <div class="panel">
+      <div class="head"><span class="t">选择复习范围</span><button class="x">✕</button></div>
+      <div class="tabs">
+        <button>🗃️ 集</button><button>📄 源</button><button data-k="note">🏷️ 笔记</button><button class="on" data-k="flash">⚡ 闪卡</button>
+      </div>
+      <div class="list" id="list-b"></div>
+      <div class="foot">四页签，窄屏下文字要缩写</div>
+    </div>
+    <div class="note">
+      <b>取舍</b><br>
+      <span class="pro">✓ 一步直达，没有隐藏层；四个入口一眼全看到</span><br>
+      <span class="pro">✓ 结构最"平"，实现最简单（复用同一套列表渲染）</span><br>
+      <span class="con">✗ 360px 宽下每格只有 82px，"复习集/来源/笔记/闪卡"必须压成两字或换行</span><br>
+      <span class="con">✗ 页签多了，命中率下降——四个小按钮比三个更容易点错</span>
+    </div>
+  </section>
+
+  <!-- ===== C ===== -->
+  <section class="plan" id="plan-c">
+    <h2>方案 C · 一个列表两个分组<span class="badge">发现性最好</span></h2>
+    <p class="lead">仍然只有一个「标签」页签，列表里用分组标题把两类分开。</p>
+    <div class="panel">
+      <div class="head"><span class="t">选择复习范围</span><button class="x">✕</button></div>
+      <div class="tabs"><button>🗃️ 复习集</button><button>📄 来源</button><button class="on">🏷️ 标签</button></div>
+      <div class="list" id="list-c"></div>
+      <div class="foot">共 4 个闪卡标签 · 6 个笔记标签（你的库实际 11 个）</div>
+    </div>
+    <div class="note">
+      <b>取舍</b><br>
+      <span class="pro">✓ 不用切也不用多点，两类标签在同屏出现，最容易"发现"闪卡标签</span><br>
+      <span class="pro">✓ 高度利用率最高，没有额外控件占位</span><br>
+      <span class="con">✗ 同一个列表里混两类语义，容易误以为「优先」既是笔记标签又是闪卡标签</span><br>
+      <span class="con">✗ 笔记标签多时（你现在 11 个），列表后半段要滚动才能看全，"撞见"闪卡标签的优势就没了</span>
+    </div>
+  </section>
+
+</div>
+
+<script>
+var FLASH = [
+  { name: "易错", cards: 42, due: 38 },
+  { name: "重点", cards: 28, due: 25 },
+  { name: "待补", cards: 15, due: 15 },
+  { name: "已掌握", cards: 9, due: 0 }
+];
+var NOTE = [
+  { name: "优先", cards: 91, due: 79 },
+  { name: "习惯", cards: 35, due: 24 },
+  { name: "人生反思", cards: 25, due: 23 },
+  { name: "每日", cards: 18, due: 17 },
+  { name: "复盘", cards: 12, due: 10 },
+  { name: "读书", cards: 8, due: 6 }
+];
+
+function esc(s) {
+  return String(s).replace(/[&<>"]/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
+  });
+}
+function row(t, kind) {
+  return '<div class="row">' +
+    '<span class="ico">' + (kind === "flash" ? "⚡" : "🏷️") + '</span>' +
+    '<span class="nm" title="' + esc(t.name) + '">' + esc(t.name) + '</span>' +
+    '<span class="num"><b>' + t.due + '</b> / ' + t.cards + '</span></div>';
+}
+function rows(list, kind) { return list.map(function (t) { return row(t, kind); }).join(""); }
+function emptyFlash() {
+  return '<div class="empty"><b>还没有闪卡标签</b>在复习页「更多 → 标签 - 闪卡」里新建，或点下面按钮</div>' +
+    '<div class="row" style="border-style:dashed"><span class="ico">＋</span><span class="nm">新建闪卡标签…</span><span class="num"></span></div>';
+}
+
+// A
+var stateA = { sub: "flash" };
+function renderA() {
+  var el = document.getElementById("list-a");
+  el.innerHTML = stateA.sub === "flash" ? rows(FLASH, "flash") : rows(NOTE, "note");
+  document.querySelectorAll('#plan-a .subseg button').forEach(function (b) {
+    b.classList.toggle("on", b.getAttribute("data-k") === stateA.sub);
+  });
+}
+
+// B
+var stateB = { tab: "flash" };
+function renderB() {
+  var el = document.getElementById("list-b");
+  el.innerHTML = stateB.tab === "flash" ? rows(FLASH, "flash") : rows(NOTE, "note");
+  document.querySelectorAll('#plan-b .tabs button[data-k]').forEach(function (b) {
+    b.classList.toggle("on", b.getAttribute("data-k") === stateB.tab);
+  });
+}
+
+// C
+function renderC() {
+  var el = document.getElementById("list-c");
+  el.innerHTML =
+    '<div class="group"><i>⚡</i>闪卡标签<em>' + FLASH.length + '</em></div>' + rows(FLASH, "flash") +
+    '<div class="group"><i>🏷️</i>笔记标签<em>' + NOTE.length + '</em></div>' + rows(NOTE, "note");
+}
+
+function renderAll() { renderA(); renderB(); renderC(); }
+
+document.querySelectorAll('#plan-a .subseg button').forEach(function (b) {
+  b.addEventListener("click", function () { stateA.sub = b.getAttribute("data-k"); renderA(); });
+});
+document.querySelectorAll('#plan-b .tabs button[data-k]').forEach(function (b) {
+  b.addEventListener("click", function () { stateB.tab = b.getAttribute("data-k"); renderB(); });
+});
+
+// hash 固定状态，便于程序化验证：#sub=note / #tab=note
+(function () {
+  var m = /sub=(note|flash)/.exec(location.hash || "");
+  if (m) stateA.sub = m[1];
+  var t = /tab=(note|flash)/.exec(location.hash || "");
+  if (t) stateB.tab = t[1];
+})();
+
+renderAll();
+window.__TAG__ = {
+  plans: document.querySelectorAll(".plan").length,
+  rowsA: function () { return document.querySelectorAll("#list-a .row").length; },
+  rowsB: function () { return document.querySelectorAll("#list-b .row").length; },
+  rowsC: function () { return document.querySelectorAll("#list-c .row").length; },
+  groupsC: function () { return document.querySelectorAll("#list-c .group").length; }
+};
+window.addEventListener("error", function (e) { (window.__TAG__.errors = window.__TAG__.errors || []).push(String(e.message)); });
+</script>
+</body>
+</html>

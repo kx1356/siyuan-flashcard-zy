@@ -1,8 +1,19 @@
 /**
- * 闪卡小助手（ZY）v19.0.2 —— 本文件由 build.js 从 src/ 模块打包生成，请勿直接修改！
- * 源码结构：src/main.js（入口/生命周期）、src/common.js（公共常量）、src/data.js（拉卡统计）、
- *           src/review.js（复习面板）、src/settings.js（设置/面包屑）、src/ui.js（悬浮球/筛选/Dock）
+ * 闪卡小助手（ZY）v21.2.0 —— 本文件由 build.js 从 src/ 模块打包生成，请勿直接修改！
+ * 源码结构：src/main.js（入口/生命周期）、src/common.js（公共常量）、
+ *           src/core/mode.js（模式探测）、src/core/api.js（Flashcard V2 接口层）、
+ *           src/core/render.js（V2 渲染模型 → DOM）、
+ *           src/data.js（拉卡统计）、src/review.js（复习面板）、
+ *           src/settings.js（设置/面包屑）、src/ui.js（悬浮球/筛选/Dock）、src/overdue.js（逾期重学）
  * 改代码：改 src/ 下对应模块 → 在插件目录执行 node build.js → node --check index.js 验证
+ *
+ * 内核适配：思源 3.9 起闪卡底层换成 Flashcard V2，旧 /api/riff/* 退化为兼容投影层。
+ *   探测：/api/flashcard/getMigrationStatus → Active/Preparing/LegacyDiverged 视为 V2。
+ *   拉卡：previewReviewSet(returnCards) 全量 + 本地按范围过滤（不再逐文档打内核）。
+ *   渲染：getRenderModel → references → getBlockDOMs（批量）→ 拼 HTML。
+ *   评分：reviewCard（rating = again/hard/good/easy；不传 sessionID 故不受每日限额）。
+ *   撤销：undoReview（真正的排期回滚，比旧版仅回退 UI 更正确）。
+ *   旧内核（<3.9）自动走原 /api/riff 路径，行为不变。
  *
  * 悬浮球交互：
  *   单击 → 「选择复习范围」面板（按文档 / 按标签双页签，支持置顶与拖动排序），已打开则收起
@@ -14,15 +25,14 @@
  *   插件设置（齿轮）可隐藏悬浮球 / 关闭面包屑复习按钮（只用胶囊启动器 / Alt+F 时开启）
  *
  * 复习数据全部来自官方内核 API（拉卡 / 评分 / 跳过），不模拟按键、不逆向官方 DOM。
- * 性能：标签统计带缓存（时长可设置，复习操作后失效）；逐文档拉卡并发上限 API_CONCURRENCY。
  */
 
 (function () {
-    // ===== 由 build.js 生成的微型 CommonJS 模块加载器（模块体逐字嵌入，无任何改写） =====
-    var __modules = {
-        "./main": function (module, exports, require) {
+    // ===== 由 build.js 生成的微型 CommonJS 加载器（模块体逐字嵌入，无任何改写） =====
+    var __modules = {};
+    __modules["./main"] = function (module, exports, require) {
 /**
- * 闪卡小助手（ZY）v19.0.2 —— 插件入口：生命周期 + Alt+F 拦截 + 资源清理
+ * 闪卡小助手（ZY）v20.0.3 —— 插件入口：生命周期 + Alt+F 拦截 + 资源清理
  * 源码模块：由 build.js 打包合并进 index.js，请勿直接修改 index.js。
  * 模块结构：common 公共常量 / data 拉卡统计 / review 复习面板 / settings 设置与面包屑 / ui 悬浮球·筛选面板·Dock
  */
@@ -54,8 +64,10 @@ class FlashcardPc extends Plugin {
         this._keysFn = null;     // 键盘快捷键监听（PC）
         this._altFFn = null;     // Alt+F 拦截监听（PC）
         this._tid = 0;
-        this._rootIdCache = {};  // blockID → 文档 rootID（统计条点击打开文档）
-        this._pathCache = {};    // blockID → 路径文本（路径行缓存）
+        this._pathCache = {};    // blockID → { names, text, title, mobileText }
+        this._curPathEntry = null;  // 当前卡的路径 entry（resize 重算显示几级用）
+        this._pathResizeFn = null;  // 路径行 resize 监听（PC）
+        this._pathResizeRaf = 0;
         this._tagsCache = null;  // 标签统计缓存 { ts, tags }（时长可设置，复习操作后失效）
         this._tagsGen = 0;       // 标签缓存代数；失效时 +1，丢弃过期 inflight 结果
         this._tagsInflight = null;  // 进行中的标签统计 Promise（合并并发请求）
@@ -70,12 +82,19 @@ class FlashcardPc extends Plugin {
         this._dock = null;     // Dock 栏「闪卡筛选」面板状态 { element, nbs, tags, pinned, currentTab }
         // ===== 设置项（持久化到 settings.json）=====
         this._hideBall = false;       // 隐藏悬浮球（仅用启动器胶囊 / Alt+F 时开启）
-        this._defaultTab = "tag";     // 筛选面板默认页签：tag 按标签 / doc 按文档
+        this._defaultTab = "tag";     // 筛选面板默认页签：deck 复习集 / source 来源 / tag 标签
+        this._listDensity = "card";   // 列表密度：card 分组卡片（带进度条）/ compact 紧凑卡片（C-lite，压扁去进度条）
+        this._hideZeroDue = false;    // 筛选列表只显示"有到期卡"的项（标签多时缩短列表）
         this._tagsCacheMs = 60;       // 标签统计缓存秒数；0 = 禁用缓存
         this._doneAction = "stay";    // 复习完成行为：stay 停留 / close 自动关闭
         this._showBreadcrumb = true;  // 编辑器面包屑「复习当前文档」按钮（默认开启）
         this._breadcrumbBtn = false;  // 当前是否已注册面包屑按钮（去重用）
         this._breadcrumbScale = 2;    // 面包屑闪卡按钮放大倍数（1~4，0.5 步进；默认 2 倍）
+        // 逾期超过「上次间隔 × N」的复习卡，打开复习时按重学处理（重置为新卡）；0 = 关闭。
+        // ⚠️ 思源内核的评分改不了，这里只能物理重置（复习次数清零、不可撤销），
+        // 与 IrReader 端「只改这一次的计算」不同。用户 2026-11-24 确认按 3 个周期开。
+        this._overdueResetCycles = 3;
+        this._collectDeckID = "";      // 复习时「加入复习集」上次用过的集合（记在 settings.json，做一键入口）
         this._bfPosReady = false;    // 面包屑位置修正是否已挂观察器 / 事件
         this._bfObservers = [];      // 各 .protyle-breadcrumb 的 childList 观察器
         this._bfObservedEls = [];
@@ -138,6 +157,7 @@ class FlashcardPc extends Plugin {
 
     async onLayoutReady() {
         await this._loadSettings();   // 先读设置（决定是否建球/面包屑按钮），再排建球
+        await this._loadNotes();      // 卡片点评（复习页「点评」右下角工具行用）
         this._initSetting();          // 读档后再构建设置面板，控件回显已保存的值
         this._applyBreadcrumbBtn();   // 依「编辑器面包屑显示复习按钮」开关注册/移除（含位置观察）
         this._applyBreadcrumbScale(); // 应用面包屑闪卡按钮放大倍数
@@ -230,20 +250,21 @@ class FlashcardPc extends Plugin {
 
 }
 
-// 其余方法（data / review / settings / ui 四个模块）挂到原型上，行为与类内定义完全一致
+// 其余方法（data / review / settings / ui / overdue 五个模块）挂到原型上，行为与类内定义完全一致
 Object.assign(FlashcardPc.prototype,
     require("./data"),
     require("./review"),
     require("./settings"),
+    require("./overdue"),
     require("./ui")
 );
 
 module.exports = FlashcardPc;
 
-        },
-        "./common": function (module, exports, require) {
+    };
+    __modules["./common"] = function (module, exports, require) {
 /**
- * 闪卡小助手（ZY）v19.0.2 —— 公共常量与工具
+ * 闪卡小助手（ZY）v20.0.3 —— 公共常量与工具
  * 源码模块：由 build.js 打包合并进 index.js，请勿直接修改 index.js。
  */
 
@@ -257,6 +278,7 @@ var BALL_Z = isMobile() ? 1101 : 999;   // 移动端悬浮球浮于自研面板�
 var QUICK_DECK_ID = "20230218211946-2kw8jgx";   // 官方快捷卡包（删除闪卡/重置用）
 var PINNED_PATH = "/data/storage/petal/siyuan-flashcard-zy/pinned.json";
 var SETTINGS_PATH = "/data/storage/petal/siyuan-flashcard-zy/settings.json";
+var NOTES_PATH = "/data/storage/petal/siyuan-flashcard-zy/notes.json";   // 卡片点评（按 cardID 索引）
 var TAB_TYPE = "fqa-review";        // 复习页签类型（实际注册名为 this.name + TAB_TYPE）
 var API_CONCURRENCY = isMobile() ? 4 : 8;   // 逐文档拉卡/统计并发上限（PC 本地内核可更高；移动端保守）
 var SQL_IN_CHUNK = 400;             // 标签文档卡数 SQL 的 IN 分片，避免超长语句
@@ -268,24 +290,130 @@ module.exports = {
     QUICK_DECK_ID: QUICK_DECK_ID,
     PINNED_PATH: PINNED_PATH,
     SETTINGS_PATH: SETTINGS_PATH,
+    NOTES_PATH: NOTES_PATH,
     TAB_TYPE: TAB_TYPE,
     API_CONCURRENCY: API_CONCURRENCY,
     SQL_IN_CHUNK: SQL_IN_CHUNK
 };
 
-        },
-        "./data": function (module, exports, require) {
+    };
+    __modules["./data"] = function (module, exports, require) {
 /**
- * 闪卡小助手（ZY）v19.0.2 —— 数据层：官方内核 API 拉卡（全部/笔记本/文档/卡包/标签）、标签统计（缓存）、并发上限、SQL 转义
+ * 闪卡小助手（ZY）v20.0.3 —— 数据层：官方内核 API 拉卡（全部/笔记本/文档/卡包/标签）、标签统计（缓存）、并发上限、SQL 转义
  * 源码模块：由 build.js 打包合并进 index.js，请勿直接修改 index.js。
  */
 var fetchSyncPost = require("siyuan").fetchSyncPost;
 var C = require("./common");
+var MODE = require("./core/mode");
+var api = require("./core/api");
 var API_CONCURRENCY = C.API_CONCURRENCY;
 var SQL_IN_CHUNK = C.SQL_IN_CHUNK;
 
+// V2 全量卡缓存：一次 previewReviewSet（分页）拿全部卡 + 复习状态 + 文档归属，
+// 比旧路径"逐文档 getTreeRiffDueCards"少几个数量级的请求。30s 内复用，评分/删除后失效。
+var V2_TTL_MS = 30 * 1000;
+var v2Cache = { at: 0, key: "", list: null, inflight: null };
+
+var V2_STATE = { "new": 0, "learning": 1, "relearning": 1, "review": 2 };
+
+/**
+ * 按 cardID 去重。
+ * _v2AllCards 是"逐复习集拉卡再拼起来"的，一张卡可以同时属于多个集合（V2 允许 include 到多个），
+ * 所以任何统计/列表用途都必须先过这一道，否则同一个集合加一张卡到别处，数字就翻倍。
+ * ⚠️ 唯独按复习集筛复习队列（_fetchCardsV2 的 deck 分支）不能先去重——它要靠 reviewSetID 判断归属。
+ */
+function uniqByCard(list) {
+    var seen = {}, out = [];
+    (list || []).forEach(function (c) {
+        if (!c || !c.cardID || seen[c.cardID]) return;
+        seen[c.cardID] = 1;
+        out.push(c);
+    });
+    return out;
+}
+
+/** V2 reviewState → 插件内部卡片结构（字段与旧 /api/riff 返回保持同形） */
+function toCard(entry, set) {
+    var c = (entry && entry.card) || {};
+    var st = (entry && entry.reviewState) || {};
+    var due = Number(st.due) || 0;
+    var sched = Number(st.scheduledDays) || 0;
+    // V2 的 reviewState 没有 lastReview：FSRS 语义下 due = lastReview + scheduledDays，反推近似值。
+    // 新卡（无排期）按 0 处理，统计条显示 "--" 与旧行为一致。
+    var lastReview = (sched > 0 && due > 0) ? Math.max(0, due - sched * 86400000) : 0;
+    return {
+        cardID: c.id,
+        blockID: entry.sourceRootID || "",   // 精确块 ID 在渲染时由 renderModel.references 回填
+        deckID: (set && set.legacyDeckID) || "",
+        reviewSetID: (set && set.id) || "",
+        state: V2_STATE[st.state] === undefined ? 0 : V2_STATE[st.state],
+        stateName: st.state || "new",
+        reps: Number(st.reps) || 0,
+        lapses: Number(st.lapses) || 0,
+        lastReview: lastReview,
+        due: due,
+        scheduledDays: sched,
+        nextDues: {},                        // 渲染时由 getRenderModel.ratingIntervals 填
+        suspended: !!st.suspended,
+        buriedUntil: Number(st.buriedUntil) || 0,
+        flag: Number(c.flag) || 0,
+        editLater: c.editLater || null,      // {note, updatedAt}；null 表示未标记待编辑
+        sourceID: c.sourceID || "",
+        sourceRootID: entry.sourceRootID || "",
+        sourceNotebookID: entry.sourceNotebookID || "",
+        sourcePath: entry.sourcePath || "",
+        effectiveTagIDs: entry.effectiveTagIDs || [],
+        cardTagIDs: entry.cardTagIDs || [],      // 「标签 - 闪卡」的当前选中
+        sourceTagIDs: entry.sourceTagIDs || [],  // 「标签 - 卡源」的当前选中
+        stateRevisionID: st.stateRevisionID || "",
+        variantKey: c.variantKey || "",
+        _v2: true
+    };
+}
+
 module.exports = {
+    /** 供 UI 侧复用同一套去重口径（批量加卡要先按 cardID 去重再统计/提交） */
+    _uniqCards: uniqByCard,
     _fetchFlashcardNotebooks: async function () {
+        // V2：lsNotebooks({flashcard:true}) 会返回 0 个（"笔记本启用闪卡"是旧概念），
+        // 改为从卡片数据按 sourceNotebookID 反推，再补上笔记本的名字/图标。
+        if ((await MODE.get()) === MODE.V2) {
+            var all = uniqByCard(await this._v2AllCards());
+            var now = Date.now();
+            var agg = {};
+            all.forEach(function (c) {
+                if (!c || !c.sourceNotebookID) return;
+                var a = agg[c.sourceNotebookID] || (agg[c.sourceNotebookID] = { cards: 0, due: 0, nw: 0 });
+                a.cards++;
+                if (c.suspended) return;
+                if (c.stateName === "new") { a.due++; a.nw++; }
+                else if (c.due && c.due <= now) { a.due++; }
+            });
+            var ids = Object.keys(agg);
+            if (!ids.length) return [];
+            var meta = {};
+            try {
+                var res0 = await fetchSyncPost("/api/notebook/lsNotebooks", {});
+                if (res0 && res0.code === 0 && res0.data && res0.data.notebooks) {
+                    res0.data.notebooks.forEach(function (n) { if (n && n.id) meta[n.id] = n; });
+                }
+            } catch (e) { /* 名字取不到就用 ID 兜底 */ }
+            var list0 = ids.map(function (id) {
+                var n = meta[id] || {};
+                var a = agg[id];
+                return {
+                    id: id,
+                    name: n.name || id,
+                    icon: n.icon || "",
+                    flashcardCount: a.cards,
+                    dueFlashcardCount: a.due,
+                    newFlashcardCount: a.nw
+                };
+            });
+            list0.sort(function (a, b) { return (b.flashcardCount || 0) - (a.flashcardCount || 0); });
+            return list0;
+        }
+
         try {
             var res = await fetchSyncPost("/api/notebook/lsNotebooks", { flashcard: true });
             if (!res || res.code !== 0 || !res.data || !res.data.notebooks) return [];
@@ -327,6 +455,10 @@ module.exports = {
 
 
     _fetchCards: async function (cardType, id, reviewedCards) {
+        // flashcardMode 分流：V2（3.9+ 且已迁移）走新接口，其余保持旧 /api/riff 行为不变
+        if ((await MODE.get()) === MODE.V2) {
+            return this._fetchCardsV2(cardType, id);
+        }
         // 返回 cardsData {cards, unreviewedCount, unreviewedNewCardCount, unreviewedOldCardCount}
         // reviewedCards: 已复习的卡（用于批次拉取下一批）
         var rc = reviewedCards || [];
@@ -397,6 +529,389 @@ module.exports = {
         }
     },
 
+    // ==================== Flashcard V2（3.9+）====================
+
+    /** 复习集列表（60s 缓存，迁移后通常只有内置集） */
+    _v2ReviewSets: async function (force) {
+        var now = Date.now();
+        if (!force && this._v2Sets && now - this._v2Sets.at < 60000) return this._v2Sets.list;
+        if (this._v2SetsInflight) return this._v2SetsInflight;
+        var self = this;
+        var p = api.reviewSets().then(function (list) {
+            self._v2Sets = { at: Date.now(), list: list };
+            self._v2SetsInflight = null;
+            return list;
+        }, function () {
+            self._v2SetsInflight = null;
+            return [];
+        });
+        this._v2SetsInflight = p;
+        return p;
+    },
+
+    /**
+     * 全量卡（含复习状态与文档归属），带 30s 缓存 + 并发合并。
+     * 只拉一次就能覆盖"全部/笔记本/文档/标签"四种范围，不再逐文档打内核。
+     */
+    _v2AllCards: async function (force) {
+        var now = Date.now();
+        if (!force && v2Cache.list && now - v2Cache.at < V2_TTL_MS) return v2Cache.list;
+        if (v2Cache.inflight) return v2Cache.inflight;
+
+        var self = this;
+        var p = (async function () {
+            var sets = await self._v2ReviewSets(force);
+            var list = [];
+            for (var i = 0; i < sets.length; i++) {
+                // 必须带 includeSuspended：默认不返回暂停卡，否则「已暂停」汇总永远空，
+                // 总卡数也会少算。过滤由调用方按用途决定（复习队列会排除它们）。
+                var raw = await api.allCards({ reviewSetID: sets[i].id, now: now, includeSuspended: true });
+                for (var j = 0; j < raw.length; j++) {
+                    list.push(toCard(raw[j], sets[i]));
+                }
+            }
+            v2Cache = { at: Date.now(), list: list, inflight: null };
+            return list;
+        })();
+
+        v2Cache.inflight = p;
+        return p;
+    },
+
+    /** 标签 → 文档 ID 集合（复用 _getTagDocs 的 SQL，不依赖卡片数据） */
+    _v2TagRoots: async function (tagName) {
+        var docs = await this._getTagDocs(tagName);
+        var set = {};
+        (docs || []).forEach(function (d) { if (d && d.id) set[d.id] = 1; });
+        return set;
+    },
+
+    /**
+     * V2 拉卡：一次全量 → 本地按范围过滤 → 只留到期且未暂停。
+     * cardType: all / notebook / doc / deck / tag
+     */
+    _fetchCardsV2: async function (cardType, id) {
+        var all = await this._v2AllCards();
+        var now = Date.now();
+        var scope = null;
+        var sets = null;
+
+        if (cardType === "tag" && id) {
+            scope = await this._v2TagRoots(id);
+        } else if (cardType === "deck" && id) {
+            sets = await this._v2ReviewSets();
+            var hit = null;
+            for (var s = 0; s < sets.length; s++) {
+                if (sets[s].id === id || sets[s].legacyDeckID === id) { hit = sets[s]; break; }
+            }
+            if (!hit) return { cards: [], unreviewedCount: 0, unreviewedNewCardCount: 0, unreviewedOldCardCount: 0 };
+            id = hit.id;
+        }
+
+        var cards = [];
+        var newCnt = 0;
+        var suspended = 0;
+        var seen = {};
+        for (var i = 0; i < all.length; i++) {
+            var c = all[i];
+            if (!c || !c.cardID || seen[c.cardID]) continue;
+            // 先按范围过滤，再判断暂停/到期：这样 suspended 统计的是"本范围内"的数量
+            if (cardType === "doc" && c.sourceRootID !== id) continue;
+            if (cardType === "notebook" && c.sourceNotebookID !== id) continue;
+            if (cardType === "deck" && c.reviewSetID !== id) continue;
+            if (cardType === "tag" && !(scope && scope[c.sourceRootID])) continue;
+            if (cardType === "ftag") {
+                // 闪卡标签：卡上或卡源上挂了都算（与 _fetchFlashTags 同口径）
+                var onCard = (c.cardTagIDs || []).indexOf(id) >= 0;
+                var onSource = (c.sourceTagIDs || []).indexOf(id) >= 0;
+                if (!onCard && !onSource) continue;
+            }
+            if (c.suspended) { suspended++; continue; }      // 暂停卡不进正常复习
+            // 到期判定：新卡无排期；有排期看 due
+            if (c.stateName !== "new" && (!c.due || c.due > now)) continue;
+            seen[c.cardID] = 1;
+            cards.push(c);
+            if (c.state === 0) newCnt++;
+        }
+
+        return {
+            cards: cards,
+            unreviewedCount: cards.length,
+            unreviewedNewCardCount: newCnt,
+            unreviewedOldCardCount: cards.length - newCnt,
+            suspendedCount: suspended
+        };
+    },
+
+    // ==================== 筛选面板的三维数据（复习集 / 标签 / 来源） ====================
+
+    /**
+     * 复习集列表 + 卡数/到期数（V2）。旧内核退化为卡包（getRiffDecks，无精确到期数时按 0）。
+     * @return {Promise<Array<{id,name,cards,due,legacy:boolean}>>}
+     */
+    _fetchReviewSets: async function (force) {
+        if ((await MODE.get()) !== MODE.V2) {
+            try {
+                var res = await fetchSyncPost("/api/riff/getRiffDecks", {});
+                var decks = (res && res.code === 0 && res.data) ? res.data : [];
+                return decks.map(function (d) {
+                    return { id: d.id, name: d.name || d.id, cards: d.size || 0, due: 0, legacy: true };
+                });
+            } catch (e) {
+                return [];
+            }
+        }
+        var sets = await this._v2ReviewSets(force);
+        if (!sets.length) return [];
+        var summaries = await api.reviewSetSummaries(sets.map(function (s) { return s.id; }));
+        return sets.map(function (s) {
+            var sum = summaries[s.id] || {};
+            return {
+                id: s.id,
+                name: s.name || s.id,
+                cards: sum.cards || 0,
+                due: sum.due || 0,
+                // 复习集自带的每日上限（原生 startSession 会用它覆盖入参，所以"一次只给多少张"由它决定）
+                newLimit: s.newLimit || 0,
+                reviewLimit: s.reviewLimit || 0,
+                legacy: false,
+                // 下面三个只在「管理复习集」时用（改名/删除要版本号，写回要完整 payload）
+                revisionID: s.revisionID || "",
+                payload: s.payload || null,
+                legacyDeckID: s.legacyDeckID || ""
+            };
+        });
+    },
+
+    /**
+     * 「来源」维度：笔记本 → 文档 两级，都带卡数与到期数。
+     * V2 从全量卡聚合（一次请求），文档标题用一次 SQL 补齐；
+     * 旧内核只有笔记本层（沿用 lsNotebooks，docs 为空 → UI 不展开）。
+     */
+    _fetchSources: async function () {
+        if ((await MODE.get()) !== MODE.V2) {
+            var nbs0 = await this._fetchFlashcardNotebooks();
+            return nbs0.map(function (n) {
+                return {
+                    id: n.id,
+                    name: n.name,
+                    icon: n.icon,
+                    cards: n.flashcardCount || 0,
+                    due: n.dueFlashcardCount || 0,
+                    docs: []
+                };
+            });
+        }
+
+        var all = uniqByCard(await this._v2AllCards());
+        var now = Date.now();
+        var nbMap = {};
+        all.forEach(function (c) {
+            if (!c || !c.sourceNotebookID) return;
+            var nb = nbMap[c.sourceNotebookID] || (nbMap[c.sourceNotebookID] = {
+                id: c.sourceNotebookID, cards: 0, due: 0, docs: {}
+            });
+            var isDue = !c.suspended && (c.stateName === "new" || (c.due && c.due <= now));
+            nb.cards++;
+            if (isDue) nb.due++;
+            if (!c.sourceRootID) return;
+            var doc = nb.docs[c.sourceRootID] || (nb.docs[c.sourceRootID] = {
+                id: c.sourceRootID, name: "", cards: 0, due: 0
+            });
+            doc.cards++;
+            if (isDue) doc.due++;
+        });
+
+        var nbIds = Object.keys(nbMap);
+        if (!nbIds.length) return [];
+
+        // 笔记本名/图标
+        var meta = {};
+        try {
+            var r = await fetchSyncPost("/api/notebook/lsNotebooks", {});
+            if (r && r.code === 0 && r.data && r.data.notebooks) {
+                r.data.notebooks.forEach(function (n) { if (n && n.id) meta[n.id] = n; });
+            }
+        } catch (e) { /* 名字取不到用 ID */ }
+
+        // 文档标题：一次 SQL 批量取（分片）
+        var docIds = [];
+        nbIds.forEach(function (id) {
+            Object.keys(nbMap[id].docs).forEach(function (d) { docIds.push(d); });
+        });
+        var titles = await this._docTitles(docIds);
+
+        var out = nbIds.map(function (id) {
+            var nb = nbMap[id];
+            var m = meta[id] || {};
+            var docs = Object.keys(nb.docs).map(function (d) {
+                var x = nb.docs[d];
+                return { id: x.id, name: titles[x.id] || x.id, cards: x.cards, due: x.due };
+            }).sort(function (a, b) { return (b.due || 0) - (a.due || 0) || (b.cards || 0) - (a.cards || 0); });
+            return {
+                id: id,
+                name: m.name || id,
+                icon: m.icon || "",
+                cards: nb.cards,
+                due: nb.due,
+                docs: docs
+            };
+        }).sort(function (a, b) { return (b.due || 0) - (a.due || 0) || (b.cards || 0) - (a.cards || 0); });
+        // 数组自带属性（不参与 forEach/map）：去重后的真实卡总数，
+        // 复习集页签的「全部闪卡」用它，避免同一张卡属于多个集合时把总数加重复。
+        out.__unique = all.length;
+        return out;
+    },
+
+    /** 批量取文档标题：id → content */
+    _docTitles: async function (ids) {
+        var out = {};
+        if (!ids || !ids.length) return out;
+        var self = this;
+        var chunks = [];
+        for (var i = 0; i < ids.length; i += SQL_IN_CHUNK) {
+            chunks.push(ids.slice(i, i + SQL_IN_CHUNK));
+        }
+        await this._mapLimit(chunks, 2, function (slice) {
+            var inClause = slice.map(function (x) { return "'" + self._sqlEsc(x) + "'"; }).join(",");
+            return fetchSyncPost("/api/query/sql", {
+                // ⚠️ 思源 /api/query/sql 不写 LIMIT 时只返回 64 行（响应里的 limit 字段），
+                // 文档多了会静默截断，必须显式给 LIMIT
+                stmt: "SELECT id, content FROM blocks WHERE type='d' AND id IN (" + inClause + ") LIMIT " + slice.length
+            }).then(function (r) {
+                if (r && r.code === 0 && r.data) {
+                    r.data.forEach(function (b) {
+                        if (b && b.id) out[b.id] = String(b.content || "").trim();
+                    });
+                }
+            }).catch(function () { /* 单片失败忽略 */ });
+        });
+        return out;
+    },
+
+    /**
+     * V2 闪卡标签 + 卡数/到期数。
+     * 口径：**合并 card 与 source 两类挂载**——用户心智里"这张卡有这个标签"，
+     * 不关心它是挂在卡上还是挂在卡源上（原生菜单里两者仍分开挂）。
+     */
+    _fetchFlashTags: async function () {
+        if ((await MODE.get()) !== MODE.V2) return [];
+        var tags = await api.tags();
+        if (!tags.length) return [];
+        var all = uniqByCard(await this._v2AllCards());
+        var now = Date.now();
+        var agg = {};
+        tags.forEach(function (t) { agg[t.id] = { cards: 0, due: 0 }; });
+        all.forEach(function (c) {
+            if (!c) return;
+            var hit = {};
+            (c.cardTagIDs || []).forEach(function (id) { hit[id] = 1; });
+            (c.sourceTagIDs || []).forEach(function (id) { hit[id] = 1; });
+            if (!Object.keys(hit).length) return;
+            var isDue = !c.suspended && (c.stateName === "new" || (c.due && c.due <= now));
+            Object.keys(hit).forEach(function (id) {
+                if (!agg[id]) return;
+                agg[id].cards++;
+                if (isDue) agg[id].due++;
+            });
+        });
+        return tags.map(function (t) {
+            return {
+                id: t.id,
+                name: t.name,
+                cards: agg[t.id].cards,
+                due: agg[t.id].due,
+                // 置顶键加前缀，避免与同名笔记标签撞车
+                key: "flash:" + t.id
+            };
+        }).sort(function (a, b) {
+            return (b.due || 0) - (a.due || 0) || (b.cards || 0) - (a.cards || 0);
+        });
+    },
+
+    /** V2 下让缓存失效（评分/删除/改期后调用） */
+    _invalidateV2Cards: function () {
+        v2Cache = { at: 0, list: null, inflight: null };
+    },
+
+    /**
+     * 「被暂停」与「待编辑」两类卡——它们不会进正常复习队列，必须单独给入口，
+     * 否则用户标记完就再也找不到（表现为"卡丢了"）。
+     * @param {string} kind "suspended" | "editLater"
+     * @return {Promise<{cards: Array, titles: Object}>} titles: sourceRootID → 文档标题
+     */
+    _v2ManagedCards: async function (kind) {
+        var all = uniqByCard(await this._v2AllCards(true));
+        var cards = [];
+        all.forEach(function (c) {
+            if (!c) return;
+            if (kind === "suspended" ? c.suspended : !!c.editLater) { cards.push(c); }
+        });
+        var titles = {};
+        if (cards.length) {
+            var ids = [];
+            var seen = {};
+            cards.forEach(function (c) {
+                if (c.sourceRootID && !seen[c.sourceRootID]) {
+                    seen[c.sourceRootID] = 1;
+                    ids.push(c.sourceRootID);
+                }
+            });
+            titles = await this._docTitles(ids);
+        }
+        return { cards: cards, titles: titles };
+    },
+
+    /** 两类卡的数量（给筛选面板做入口徽章用，走同一份缓存） */
+    _v2ManagedCounts: async function () {
+        if ((await MODE.get()) !== MODE.V2) return { suspended: 0, editLater: 0 };
+        var all = uniqByCard(await this._v2AllCards());
+        var suspended = 0, editLater = 0;
+        all.forEach(function (c) {
+            if (!c) return;
+            if (c.suspended) suspended++;
+            if (c.editLater) editLater++;
+        });
+        return { suspended: suspended, editLater: editLater };
+    },
+
+    /**
+     * 「我的点评」汇总：有点评的卡 + 文档名。
+     * 有点评但已不在卡库（卡被删了）的仍列出，标 _missing 供界面提示。
+     * 注意 this._notes 在 plugin 实例上（settings.js 加载），与 data.js 共享同一实例。
+     */
+    _v2NoteCards: async function () {
+        var notes = this._notes || {};
+        var ids = Object.keys(notes);
+        if (!ids.length) return { cards: [], titles: {} };
+        var map = {};
+        ids.forEach(function (id) { map[id] = 1; });
+        var all = uniqByCard(await this._v2AllCards(true));
+        var cards = [];
+        all.forEach(function (c) {
+            if (c && map[c.cardID]) {
+                map[c.cardID] = 0;    // 标记已找到
+                cards.push(c);
+            }
+        });
+        ids.forEach(function (id) {
+            if (map[id]) {
+                cards.push({ cardID: id, sourceID: "", sourceRootID: "", sourcePath: "", _missing: true });
+            }
+        });
+        var titles = {};
+        var rootIds = [];
+        var seen = {};
+        cards.forEach(function (c) {
+            if (c.sourceRootID && !seen[c.sourceRootID]) {
+                seen[c.sourceRootID] = 1;
+                rootIds.push(c.sourceRootID);
+            }
+        });
+        if (rootIds.length) { titles = await this._docTitles(rootIds); }
+        return { cards: cards, titles: titles };
+    },
+
     /** 复习数据准备：清理旧界面 → 拉卡 → 设置状态。返回是否成功。 */
 
     _fetchTags: async function (force) {
@@ -430,7 +945,8 @@ module.exports = {
     _fetchTagsUncached: async function (gen) {
         try {
             var res = await fetchSyncPost("/api/query/sql", {
-                stmt: "SELECT id, tag FROM blocks WHERE type='d' AND tag != ''"
+                // 显式 LIMIT：不写只回 64 行，有标签的文档多时会漏标签
+                stmt: "SELECT id, tag FROM blocks WHERE type='d' AND tag != '' LIMIT 5000"
             });
             if (!res || res.code !== 0 || !res.data) return [];
             var tagMap = {};
@@ -495,6 +1011,18 @@ module.exports = {
         var self = this;
         var totalMap = {};
         if (!allDocIds.length) return totalMap;
+        // V2：一次全量按文档根聚合，替掉 SQL 的 ial LIKE + GROUP BY
+        if ((await MODE.get()) === MODE.V2) {
+            var all = uniqByCard(await this._v2AllCards());
+            var want = {};
+            allDocIds.forEach(function (id) { want[id] = 1; });
+            all.forEach(function (c) {
+                if (c && c.sourceRootID && want[c.sourceRootID]) {
+                    totalMap[c.sourceRootID] = (totalMap[c.sourceRootID] || 0) + 1;
+                }
+            });
+            return totalMap;
+        }
         var chunks = [];
         for (var i = 0; i < allDocIds.length; i += SQL_IN_CHUNK) {
             chunks.push(allDocIds.slice(i, i + SQL_IN_CHUNK));
@@ -502,8 +1030,9 @@ module.exports = {
         await this._mapLimit(chunks, 2, function(slice) {
             var inClause = slice.map(function(x) { return "'" + self._sqlEsc(x) + "'"; }).join(",");
             return fetchSyncPost("/api/query/sql", {
+                // LIMIT 与 IN 基数一致：GROUP BY 的行数最多等于文档数，不写会卡在 64 行
                 stmt: "SELECT root_id, COUNT(*) AS cnt FROM blocks WHERE root_id IN (" + inClause +
-                    ") AND ial LIKE '%custom-riff-decks%' GROUP BY root_id"
+                    ") AND ial LIKE '%custom-riff-decks%' GROUP BY root_id LIMIT " + slice.length
             }).then(function(rT) {
                 if (rT && rT.code === 0 && rT.data) {
                     rT.data.forEach(function(x) {
@@ -554,6 +1083,19 @@ module.exports = {
     _getDocsDueCount: async function (docIds) {
         var dueMap = {};
         if (!docIds || !docIds.length) return dueMap;
+        // V2：同一份全量缓存直接算到期数，零额外请求
+        if ((await MODE.get()) === MODE.V2) {
+            var all = uniqByCard(await this._v2AllCards());
+            var now = Date.now();
+            var want = {};
+            docIds.forEach(function (id) { want[id] = 1; dueMap[id] = 0; });
+            all.forEach(function (c) {
+                if (!c || c.suspended || !want[c.sourceRootID]) return;
+                if (c.stateName !== "new" && (!c.due || c.due > now)) return;
+                dueMap[c.sourceRootID] = (dueMap[c.sourceRootID] || 0) + 1;
+            });
+            return dueMap;
+        }
         await this._mapLimit(docIds, API_CONCURRENCY, function(docId) {
             return fetchSyncPost("/api/riff/getTreeRiffDueCards", {
                 rootID: docId, reviewedCards: []
@@ -600,7 +1142,7 @@ module.exports = {
         try {
             var esc = this._sqlEsc(tagName);
             var res = await fetchSyncPost("/api/query/sql", {
-                stmt: "SELECT id, content, box, root_id FROM blocks WHERE type='d' AND tag LIKE '%#" + esc + "#%' ESCAPE '\\'"   // ESCAPE 子句：让 _sqlEsc 的 \% \_ 转义真正生效
+                stmt: "SELECT id, content, box, root_id FROM blocks WHERE type='d' AND tag LIKE '%#" + esc + "#%' ESCAPE '\\' LIMIT 2000"   // ESCAPE 子句：让 _sqlEsc 的 \% \_ 转义真正生效；LIMIT 见下
             });
             var docs = [];
             if (res && res.code === 0 && res.data) {
@@ -623,22 +1165,469 @@ module.exports = {
 
 };
 
-        },
-        "./review": function (module, exports, require) {
+    };
+    __modules["./core/mode"] = function (module, exports, require) {
 /**
- * 闪卡小助手（ZY）v19.0.2 —— 复习面板：页签/Dialog/移动端全屏三形态兜底链、卡片渲染与挖空遮盖、评分与卡片管理、打卡统计、原生 openCardByData 探测接管
+ * 闪卡小助手（ZY）v21 —— 内核闪卡模式探测
+ *
+ * 思源 3.9 起闪卡底层换成 Flashcard V2，旧 /api/riff/* 变成兼容投影层。
+ * 判断依据只有 /api/flashcard/getMigrationStatus 的 state，**绝不用版本号**：
+ *   · Active / Preparing / LegacyDiverged → V2 是权威存储（内核 isFlashcardV2AuthorityState）
+ *   · Legacy（或接口不存在）→ 旧存储
+ *
+ * 缓存 60s：迁移由内核在启动加载闪卡时自动执行，插件运行期间状态极少变化；
+ * 真变了（用户切回旧版）重载插件即可。
+ */
+var fetchSyncPost = require("siyuan").fetchSyncPost;
+
+var TTL_MS = 60 * 1000;
+var V2_STATES = { Active: 1, Preparing: 1, LegacyDiverged: 1 };
+
+var cache = { mode: "", at: 0, inflight: null };
+
+function normalize(state) {
+    return V2_STATES[state] ? "v2" : "legacy";
+}
+
+module.exports = {
+    V2: "v2",
+    LEGACY: "legacy",
+
+    /**
+     * @param {boolean} force 忽略缓存
+     * @return {Promise<string>} "v2" | "legacy"
+     */
+    get: async function (force) {
+        var now = Date.now();
+        if (!force && cache.mode && now - cache.at < TTL_MS) return cache.mode;
+        if (cache.inflight) return cache.inflight;
+
+        var p = (async function () {
+            var mode = "legacy";
+            try {
+                var res = await fetchSyncPost("/api/flashcard/getMigrationStatus", {});
+                if (res && res.code === 0 && res.data) {
+                    mode = normalize(res.data.state);
+                }
+            } catch (e) {
+                // 3.9 以前没有该接口：fetchSyncPost 会 reject 或返回 code!==0，按旧存储处理
+                mode = "legacy";
+            }
+            cache = { mode: mode, at: Date.now(), inflight: null };
+            return mode;
+        })();
+
+        cache.inflight = p;
+        return p;
+    },
+
+    isV2: async function (force) {
+        return (await this.get(force)) === "v2";
+    },
+
+    /** 迁移状态原始值，供设置在需要时展示（Active / Legacy / ...） */
+    rawState: async function () {
+        try {
+            var res = await fetchSyncPost("/api/flashcard/getMigrationStatus", {});
+            if (res && res.code === 0 && res.data) return res.data.state || "";
+        } catch (e) { /* 旧内核无此接口 */ }
+        return "";
+    },
+
+    invalidate: function () {
+        cache = { mode: "", at: 0, inflight: null };
+    }
+};
+
+    };
+    __modules["./core/api"] = function (module, exports, require) {
+/**
+ * 闪卡小助手（ZY）v21 —— Flashcard V2 接口层（唯一的契约面）
+ *
+ * 所有 /api/flashcard/* 调用都收在这里，alpha 期内核改字段只改这一个文件。
+ * 端点与字段均按本机 3.9.0-alpha.6 实测返回确认，不是照 Go 结构体猜的：
+ *
+ *   getMigrationStatus  → {state:"Active",...}
+ *   listEntities        → {entities:[{entityID, payload:{id,name,legacyDeckID,newLimit,reviewLimit}}], total}
+ *   summarizeReviewSets → {summaries:{<id>:{reviewSetID,cards,due,included,excluded}}}
+ *   previewReviewSet    → {cardIDs:[...], cards:[{card,reviewState,sourceRootID,sourcePath,sourceNotebookID,
+ *                                                 effectiveTagIDs,suspended...}]}   ← returnCards:true 才有详情
+ *   getRenderModel      → {card,reviewState,source,references:[{entityID,fieldID,role}],template:{frontSpec,backSpec},
+ *                          ratingIntervals:{again:"1 分钟",hard:"5 分钟",good:"10 分钟",easy:"16 天"}}
+ *   reviewCard          → 必需 operationID/cardID/rating/reviewedAt/reviewMode；sessionID 可选
+ *                          （只有传 reviewSetID 时才强制要 session），这条让插件不必建会话、不受每日限额
+ *   undoReview / manageCards / getStatistics
+ *   /api/block/getBlockDOMs（官方批量取 DOM，渲染用）
+ *
+ * 注意：渲染模型**不含 DOM**，必须按 references[].entityID 批量取块 DOM 自己拼。
+ */
+var fetchSyncPost = require("siyuan").fetchSyncPost;
+
+var PAGE_SIZE = 500;      // 单页拉卡上限（内核按 limit 返回，超过按实际）
+var MAX_PAGES = 40;       // 保护：最多 20000 张
+var RATING = { 1: "again", 2: "hard", 3: "good", 4: "easy" };
+
+function post(name, body) {
+    return fetchSyncPost("/api/flashcard/" + name, body || {}).then(function (res) {
+        return res || { code: -1, msg: "empty response" };
+    }, function (err) {
+        return { code: -1, msg: (err && err.message) || "request failed" };
+    });
+}
+
+function uuid() {
+    try {
+        if (typeof crypto !== "undefined" && crypto && typeof crypto.randomUUID === "function") {
+            return crypto.randomUUID();
+        }
+        if (typeof crypto !== "undefined" && crypto && crypto.getRandomValues) {
+            var b = new Uint8Array(16);
+            crypto.getRandomValues(b);
+            b[6] = (b[6] & 0x0f) | 0x40;
+            b[8] = (b[8] & 0x3f) | 0x80;
+            var hex = [];
+            for (var i = 0; i < 16; i++) {
+                hex.push((b[i] + 0x100).toString(16).slice(1));
+            }
+            return hex.slice(0, 4).join("") + "-" + hex.slice(4, 6).join("") + "-" +
+                hex.slice(6, 8).join("") + "-" + hex.slice(8, 10).join("") + "-" + hex.slice(10).join("");
+        }
+    } catch (e) { /* 落到时间戳兜底 */ }
+    // 兜底：时间戳 + 随机（幂等键只要求全局唯一，不要求密码学强度）
+    return "op-" + Date.now().toString(16) + "-" + Math.random().toString(16).slice(2, 10);
+}
+
+module.exports = {
+    uuid: uuid,
+    RATING: RATING,
+
+    migrationStatus: function () {
+        return post("getMigrationStatus");
+    },
+
+    /**
+     * 复习集列表（payload.name / legacyDeckID / newLimit / reviewLimit）
+     * revisionID 与完整 payload 一并带出：改名/删除要 expectedRevisionID，读改写要保留原字段。
+     */
+    reviewSets: async function () {
+        var res = await post("listEntities", { entityType: "reviewSet", options: { limit: 1000, offset: 0 } });
+        if (!res || res.code !== 0 || !res.data || !res.data.entities) return [];
+        return res.data.entities.map(function (e) {
+            var p = e.payload || {};
+            return {
+                id: e.entityID || p.id,
+                name: p.name || e.entityID,
+                legacyDeckID: p.legacyDeckID || "",
+                newLimit: p.newLimit || 0,
+                reviewLimit: p.reviewLimit || 0,
+                updatedAt: e.updatedAt || 0,
+                revisionID: e.revisionID || "",
+                payload: p
+            };
+        });
+    },
+
+    /**
+     * 新建复习集。内核只要求 payload.id + name；order / 限额给显式默认值，
+     * 免得继承到内核里与插件语义不符的缺省（插件排队列不看限额，这里只影响思源原生界面）。
+     * @param {object} o {id?, name, newLimit?, reviewLimit?}
+     */
+    createReviewSet: function (o) {
+        var id = o.id || uuid();
+        return post("mutateEntities", {
+            operationID: uuid(),
+            mutations: [{
+                entityType: "reviewSet",
+                entityID: id,
+                requireAbsent: true,
+                updatedAt: Date.now(),
+                payload: {
+                    id: id,
+                    name: o.name,
+                    order: { mode: "priorityDue" },
+                    newLimit: typeof o.newLimit === "number" ? o.newLimit : 20,
+                    reviewLimit: typeof o.reviewLimit === "number" ? o.reviewLimit : 200,
+                    defaultReviewMode: "normal"
+                }
+            }]
+        });
+    },
+
+    /**
+     * 更新复习集（改名等）。内核是整实体覆盖，payload 必须是完整对象，
+     * 所以调用方要先拿到原 payload 再改字段，只传 {name} 会把限额/排序清掉。
+     * @param {object} o {id, expectedRevisionID, payload}
+     */
+    updateReviewSet: function (o) {
+        return post("mutateEntities", {
+            operationID: uuid(),
+            mutations: [{
+                entityType: "reviewSet",
+                entityID: o.id,
+                expectedRevisionID: o.expectedRevisionID,
+                updatedAt: Date.now(),
+                payload: o.payload
+            }]
+        });
+    },
+
+    /** 删除复习集（卡片本身不会被删，只是这个集合没了） */
+    deleteReviewSet: function (o) {
+        return post("deleteReviewSet", {
+            operationID: uuid(),
+            reviewSetID: o.id,
+            expectedRevisionID: o.expectedRevisionID,
+            deletedAt: Date.now()
+        });
+    },
+
+    /**
+     * 批量改卡片归属。
+     * mode: include 显式加入 / exclude 显式排除 / automatic 交回自动规则(queryAST)
+     * changedAt 是必需的，漏了内核直接回 "flashcard review set membership operation is incomplete"。
+     * @param {object} o {reviewSetID, cardIDs, mode}
+     */
+    setMemberships: function (o) {
+        return post("setReviewSetMemberships", {
+            operationID: uuid(),
+            changedAt: Date.now(),
+            reviewSetID: o.reviewSetID,
+            cardIDs: o.cardIDs || [],
+            mode: o.mode || "include"
+        });
+    },
+
+    /** 每个复习集的卡数/到期数：summaries[reviewSetID] = {cards,due,included,excluded} */
+    reviewSetSummaries: async function (ids) {
+        var res = await post("summarizeReviewSets", { reviewSetIDs: ids || [], now: Date.now() });
+        if (!res || res.code !== 0 || !res.data) return {};
+        return res.data.summaries || {};
+    },
+
+    /**
+     * 全量拉卡（自动分页）。按 previewReviewSet 的"预览"语义：不建会话、不改数据。
+     * @param {object} opts {reviewSetID, includeSuspended, now}
+     * @return {Promise<Array>} 原始条目 [{card, reviewState, sourceRootID, ...}]
+     */
+    allCards: async function (opts) {
+        var o = opts || {};
+        var now = o.now || Date.now();
+        var out = [];
+        var offset = 0;
+        for (var page = 0; page < MAX_PAGES; page++) {
+            var res = await post("previewReviewSet", {
+                reviewSetID: o.reviewSetID || "",
+                options: {
+                    now: now,
+                    returnCards: true,
+                    includeSuspended: !!o.includeSuspended,
+                    limit: PAGE_SIZE,
+                    offset: offset
+                }
+            });
+            if (!res || res.code !== 0 || !res.data) break;
+            var cards = res.data.cards || [];
+            if (!cards.length) break;
+            out = out.concat(cards);
+            if (cards.length < PAGE_SIZE) break;
+            offset += PAGE_SIZE;
+        }
+        return out;
+    },
+
+    /** 渲染模型（含各档间隔） */
+    renderModel: function (cardID, withIntervals) {
+        return post("getRenderModel", { cardID: cardID, includeRatingIntervals: !!withIntervals });
+    },
+
+    /** 批量取块 DOM：ids → {blockID: dom} */
+    blockDOMs: async function (ids) {
+        if (!ids || !ids.length) return {};
+        try {
+            var res = await fetchSyncPost("/api/block/getBlockDOMs", { ids: ids });
+            if (res && res.code === 0 && res.data) return res.data;
+        } catch (e) { /* 单块降级 */ }
+        var out = {};
+        for (var i = 0; i < ids.length; i++) {
+            try {
+                var r = await fetchSyncPost("/api/block/getBlockDOM", { id: ids[i] });
+                if (r && r.code === 0 && r.data && r.data.dom) out[ids[i]] = r.data.dom;
+            } catch (e2) { /* 跳过 */ }
+        }
+        return out;
+    },
+
+    /**
+     * 评分。不传 sessionID / reviewSetID → 不受复习集每日限额约束，插件自己的队列说了算。
+     * @param {object} p {cardID, rating(1-4 或字符串), stateRevisionID, durationMS}
+     */
+    review: function (p) {
+        var rating = typeof p.rating === "number" ? (RATING[p.rating] || "good") : p.rating;
+        var body = {
+            operationID: p.operationID || uuid(),
+            cardID: p.cardID,
+            rating: rating,
+            reviewedAt: p.reviewedAt || Date.now(),
+            reviewMode: "normal"
+        };
+        if (p.stateRevisionID) body.stateRevisionID = p.stateRevisionID;
+        if (typeof p.durationMS === "number" && p.durationMS >= 0) body.durationMS = p.durationMS;
+        if (p.answerResult !== undefined) body.answerResult = p.answerResult;
+        return post("reviewCard", body);
+    },
+
+    /** 撤销上一次评分（V2 才有） */
+    undoReview: function (p) {
+        return post("undoReview", p || {});
+    },
+
+    /** 卡片管理：flag / 暂停 / 埋藏 / 改到期 / 删除等（action 见内核 flashcard.ManageAction） */
+    manage: function (p) {
+        var body = { operationID: (p && p.operationID) || uuid(), changedAt: Date.now() };
+        if (p) {
+            // 白名单必须覆盖内核校验用到的字段：bury 强制要 reason + 未来的 buriedUntil，
+            // 漏掉 reason 会被 validate 拒绝（"burying a flashcard requires a future time and reason"）
+            ["cardIDs", "action", "due", "buriedUntil", "reason", "flag", "presetID", "priority"]
+                .forEach(function (k) {
+                    if (p[k] !== undefined) body[k] = p[k];
+                });
+        }
+        return post("manageCards", body);
+    },
+
+    /** 统计：{overview, history, series, byHour, overdue, futureDue, ...} */
+    statistics: function (p) {
+        var o = p || {};
+        var now = o.now || Date.now();
+        return post("getStatistics", {
+            reviewSetID: o.reviewSetID || "",
+            now: now,
+            from: o.from || (now - 30 * 86400000),
+            to: o.to || now,
+            bucket: o.bucket || "day",
+            timezoneOffsetMinutes: new Date().getTimezoneOffset() * -1,
+            futureDays: o.futureDays === undefined ? 30 : o.futureDays
+        });
+    },
+
+    /** 单卡复习历史（事件流） */
+    cardHistory: function (cardID, limit, offset) {
+        return post("getCardHistory", { cardID: cardID, limit: limit || 50, offset: offset || 0 });
+    },
+
+    /**
+     * 按 QueryAST 查卡（可含暂停/埋藏/失效卡）。
+     * 「暂停同源卡片」用它按 sourceID 取出同源的全部卡。
+     */
+    queryCards: function (query, options) {
+        var o = options || {};
+        return post("queryCards", {
+            query: query,
+            options: {
+                now: o.now || Date.now(),
+                includeInactive: o.includeInactive !== false,
+                includeSuspended: o.includeSuspended !== false,
+                includeBuried: o.includeBuried !== false,
+                includePaused: o.includePaused !== false,
+                limit: o.limit || 1000000
+            }
+        });
+    },
+
+    /** 读取实体修订（「待编辑」要先拿 revisionID 才能改） */
+    getEntity: function (entityType, entityID) {
+        return post("getEntity", { entityType: entityType, entityID: entityID });
+    },
+
+    /** 标记 / 取消「待编辑」（需要卡片当前 revisionID；changedAt 为必填） */
+    setEditLater: function (p) {
+        return post("setCardEditLater", {
+            operationID: (p && p.operationID) || uuid(),
+            cardID: p.cardID,
+            enabled: !!p.enabled,
+            note: p.enabled ? (p.note || "") : "",
+            expectedRevisionID: (p && p.expectedRevisionID) || "",
+            changedAt: (p && p.changedAt) || Date.now()
+        });
+    },
+
+    /** 闪卡标签实体（V2 自己的标签体系，与思源块标签 #xxx# 不是一回事） */
+    tags: async function () {
+        var res = await post("listEntities", { entityType: "tag", options: {} });
+        if (!res || res.code !== 0 || !res.data || !res.data.entities) return [];
+        return res.data.entities.map(function (e) {
+            var p = e.payload || {};
+            return {
+                id: e.entityID || p.id,
+                name: p.name || e.entityID,
+                parentID: p.parentID || "",
+                revisionID: e.revisionID || ""   // 重命名时要带，避免覆盖别的窗口的修改
+            };
+        });
+    },
+
+    /** 旗标定义（名称）；未建时返回空数组，调用方用内置颜色名兜底 */
+    flagDefinitions: async function () {
+        var res = await post("listEntities", { entityType: "flagDefinition", options: {} });
+        if (!res || res.code !== 0 || !res.data || !res.data.entities) return [];
+        return res.data.entities.map(function (e) {
+            var p = e.payload || {};
+            return { flag: p.flag, name: p.name || "" };
+        });
+    },
+
+    /** 设置标签（**整体替换**该 target 的标签集合）：targetType = card | source */
+    setTags: function (p) {
+        return post("setTagAssignments", {
+            operationID: (p && p.operationID) || uuid(),
+            targetType: p.targetType,
+            targetIDs: p.targetIDs,
+            tagIDs: (p && p.tagIDs) || [],
+            changedAt: Date.now()
+        });
+    },
+
+    /**
+     * 新建 / 重命名闪卡标签（V2 自己的标签体系，与思源块标签 #xxx# 无关）。
+     * 新建：客户端生成 tagID + operationID；重命名：带上 expectedRevisionID 防并发覆盖。
+     * 内核没有删除标签的接口，原生面板也只能建/改名。
+     */
+    saveTag: function (p) {
+        var body = {
+            operationID: (p && p.operationID) || uuid(),
+            tagID: p.tagID || "",
+            name: (p && p.name) || "",
+            updatedAt: (p && p.updatedAt) || Date.now()
+        };
+        if (p && p.parentID !== undefined) { body.parentID = p.parentID; }
+        if (p && p.expectedRevisionID) { body.expectedRevisionID = p.expectedRevisionID; }
+        return post("saveTag", body);
+    }
+};
+
+    };
+    __modules["./review"] = function (module, exports, require) {
+/**
+ * 闪卡小助手（ZY）v20.0.3 —— 复习面板：页签/Dialog/移动端全屏三形态兜底链、卡片渲染与挖空遮盖、评分与卡片管理、打卡统计、原生 openCardByData 探测接管
  * 源码模块：由 build.js 打包合并进 index.js，请勿直接修改 index.js。
  */
 var fetchSyncPost = require("siyuan").fetchSyncPost;
 var showMessage = require("siyuan").showMessage;
 var openTab = require("siyuan").openTab;
+var openMobileFileById = require("siyuan").openMobileFileById;   // 移动端块级定位（openTab 在移动端为空操作）
 var getAllTabs = require("siyuan").getAllTabs;
 var Dialog = require("siyuan").Dialog;
 var Menu = require("siyuan").Menu;
 var C = require("./common");
+var MODE = require("./core/mode");
+var api = require("./core/api");
+var RENDER = require("./core/render");
 var isMobile = C.isMobile;
 var QUICK_DECK_ID = C.QUICK_DECK_ID;
 var TAB_TYPE = C.TAB_TYPE;
+
+// 旗标颜色：对齐原生 app/src/card/flashcardV2Flag.ts 的 flashcardV2FlagColors（索引 0 = 无旗标）
+var FLAG_COLORS = ["", "#d14343", "#d97706", "#2f9e44", "#3b82f6", "#8b5cf6", "#0891b2", "#db2777"];
 
 module.exports = {
     _hasFlashcardPanel: function () {
@@ -679,10 +1668,16 @@ module.exports = {
         if (ocbd) {
             var cardsData = await this._fetchCards("all", "");
             if (cardsData && cardsData.cards && cardsData.cards.length) {
+                // 原生界面路径也要先做逾期按重学：openCardByData 直接用这份 cardsData 渲染，
+                // 重置后本地对象与服务端一致，进去看到的就是新卡（漏了这一步 = 该功能对
+                // 「全部闪卡 / 选笔记本」入口完全无效，2026-11-24 用户报障即此）
+                var resetN = await this._applyOverdueReset(cardsData);
                 try {
                     await ocbd(this.app, cardsData, "all", "", "全部闪卡");
                     await this._delay(500);
                     if (this._hasFlashcardPanel()) {
+                        // 原生面板会盖住重置时的提示，这里补一条，让用户知道发生了什么
+                        if (resetN > 0) { showMessage("已按重学处理 " + resetN + " 张逾期卡（复习次数已清零）", 3000); }
                         return;
                     }
                 } catch (e) { /* 打开失败，落入数据驱动路径 */ }
@@ -703,11 +1698,14 @@ module.exports = {
         if (ocbd) {
             var cardsData = await this._fetchCards("notebook", nb.id);
             if (cardsData && cardsData.cards && cardsData.cards.length) {
+                // 同 _openAllNative：原生路径先做逾期按重学
+                var resetN = await this._applyOverdueReset(cardsData);
                 try {
                     await ocbd(this.app, cardsData, "notebook", nb.id, nb.name);
                     await this._delay(500);
                     if (this._hasFlashcardPanel()) {
-                        showMessage("已打开「" + nb.name + "」复习", 2000);
+                        if (resetN > 0) { showMessage("已按重学处理 " + resetN + " 张逾期卡（复习次数已清零）", 3000); }
+                        else { showMessage("已打开「" + nb.name + "」复习", 2000); }
                         return true;
                     }
                 } catch (e) { /* 打开失败，落入数据驱动路径 */ }
@@ -824,8 +1822,9 @@ module.exports = {
         // 数据驱动拉卡（官方内核 API，不模拟任何 UI）
         var cardsData = await this._fetchCards(cardType, id);
         if (!cardsData || !cardsData.cards || !cardsData.cards.length) {
-            var remain = (cardsData && cardsData.unreviewedCount) ? cardsData.unreviewedCount : 0;
-            showMessage("没有待复习的闪卡" + (remain ? "（剩余 " + remain + " 张尚未到期）" : ""), 3000);
+            var susp = (cardsData && cardsData.suspendedCount) ? cardsData.suspendedCount : 0;
+            showMessage("没有待复习的闪卡" +
+                (susp ? "（本范围内另有 " + susp + " 张已暂停，需在思源原生闪卡面板里恢复）" : ""), 3600);
             return false;
         }
 
@@ -835,6 +1834,10 @@ module.exports = {
             showMessage("没有待复习的闪卡", 3000);
             return false;
         }
+
+        // 逾期按重学（设置项，默认 3 个周期；0 = 关闭）。思源内核的评分改不了，
+        // 只能在这里把极端逾期的卡重置成新卡，详见 overdue.js 顶部说明。
+        await this._applyOverdueReset(cardsData);
 
         this._cardsData = cardsData;
         this._cards = cardsData.cards || [];
@@ -861,7 +1864,7 @@ module.exports = {
         return "";
     },
 
-    /** 头栏标题：范围用图标；当前文档 PC 为 📍+文档名，手机只显示 📍 */
+    /** 头栏标题：范围用图标；PC 显示图标+名称；移动端由 CSS 隐藏整块（进度区留空间） */
     _setReviewTitle: function (titleEl, title) {
         if (!titleEl) return;
         title = title || "闪卡复习";
@@ -883,8 +1886,8 @@ module.exports = {
         else if (kind === "notebook") tip = "文档：" + title;
         else if (kind === "deck") tip = "卡包：" + title;
 
-        if (kind === "doc" && isMobile()) {
-            titleEl.innerHTML = '<span class="fqa-review-title-icon" aria-hidden="true">📍</span>';
+        if (isMobile()) {
+            titleEl.innerHTML = "";
             titleEl.title = tip;
             return;
         }
@@ -906,19 +1909,21 @@ module.exports = {
                 '<div class="fqa-review-head">' +
                     '<div class="fqa-review-head-main">' +
                         '<span class="fqa-review-title"></span>' +
-                        '<span class="fqa-review-new fn__none" title="当前是新卡">新</span>' +
+                        '<span class="fqa-review-new fn__none">新卡</span>' +
+                        '<span class="fqa-review-flag fn__none"></span>' +
                         '<span class="fqa-review-meta fn__none"></span>' +
                         '<span class="fqa-review-progress"></span>' +
                     '</div>' +
                     '<div class="fqa-review-head-actions">' +
                         '<button class="fqa-review-nb" title="筛选"><svg viewBox="0 0 24 24" width="14" height="14"><use xlink:href="#iconFilter"></use></svg></button>' +
+                        '<button class="fqa-review-collect fn__none" title="加入复习集"><svg viewBox="0 0 24 24" width="14" height="14"><use xlink:href="#iconInbox"></use></svg></button>' +
                         '<button class="fqa-review-more" title="更多">⋯</button>' +
                         '<button class="fqa-review-refresh" title="刷新（重新拉取当前范围）"><svg viewBox="0 0 24 24" width="14" height="14"><use xlink:href="#iconRefresh"></use></svg></button>' +
                         '<button class="fqa-review-close" title="关闭">✕</button>' +
                     '</div>' +
                 '</div>' +
                 '<div class="card__main fn__flex-1 fqa-card-main">' +
-                    '<div class="fqa-stats" title="打卡统计（点击打开文档）">' +
+                    '<div class="fqa-stats" title="打卡统计（点击定位到该闪卡所在位置）">' +
                         '<div class="fqa-stats__stats">' +
                             '<span class="fqa-stats__empty">点击「显示答案」查看</span>' +
                         '</div>' +
@@ -926,6 +1931,24 @@ module.exports = {
                     '</div>' +
                     '<div class="card__block fn__flex-1" data-type="render"></div>' +
                     '<div class="fqa-review-foot-inner">' +
+                        '<div class="fqa-foot-tools fn__none">' +
+                            '<button class="fqa-tool fqa-tool-bury" title="埋藏卡片（到明天）">' +
+                                '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M20.7 14.3A8.6 8.6 0 0 1 9.7 3.3 8.6 8.6 0 1 0 20.7 14.3z"/></svg>' +
+                                '<span>埋藏</span>' +
+                            '</button>' +
+                            '<button class="fqa-tool fqa-tool-later" title="稍后再学（把这张卡放到本轮最后）">' +
+                                '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M12 7.4v4.9l3.3 2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>' +
+                                '<span>稍后再学</span>' +
+                            '</button>' +
+                            '<button class="fqa-tool fqa-tool-tag" title="标签 - 闪卡">' +
+                                '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M4 5.5A1.5 1.5 0 0 1 5.5 4h5.1c.4 0 .78.16 1.06.44l8.1 8.1c.6.6.6 1.55 0 2.15l-5.07 5.07a1.52 1.52 0 0 1-2.15 0l-8.1-8.1A1.5 1.5 0 0 1 4 10.6V5.5z"/><circle cx="8.1" cy="8.1" r="1.35" fill="currentColor"/></svg>' +
+                                '<span>标签</span>' +
+                            '</button>' +
+                            '<button class="fqa-tool fqa-tool-note fn__none" title="记下你对这张卡的想法">' +
+                                '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M4.5 19.5h4L19 9a2.12 2.12 0 0 0-3-3L5.5 16.5v3z"/><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" d="M14.6 6.4l3 3"/></svg>' +
+                                '<span>点评</span>' +
+                            '</button>' +
+                        '</div>' +
                         '<div class="fqa-actions-before">' +
                             '<button class="fqa-btn fqa-btn-prev" data-type="-2" title="' + (isMobile() ? "撤销上一步" : "撤销上一步 (p/q)") + '">← 上一步</button>' +
                             '<button class="fqa-btn fqa-btn-reveal">显示答案</button>' +
@@ -965,6 +1988,44 @@ module.exports = {
             var card = self._cards[self._idx];
             if (card) self._openMoreMenu(card);
         });
+        reviewEl.querySelector(".fqa-review-collect").addEventListener("click", function(e) {
+            e.stopPropagation();
+            self._openCollectMenu();
+        });
+        // 底部工具行：稍后再学 / 埋藏 / 标签（原来是「更多」菜单项，V2 卡专属）
+        var laterBtn = reviewEl.querySelector(".fqa-tool-later");
+        if (laterBtn) {
+            laterBtn.addEventListener("click", function(e) {
+                e.stopPropagation();
+                var card = self._cards[self._idx];
+                if (card && card._v2) { self._v2StudyLater(card); }
+            });
+        }
+        var buryBtn = reviewEl.querySelector(".fqa-tool-bury");
+        if (buryBtn) {
+            buryBtn.addEventListener("click", function(e) {
+                e.stopPropagation();
+                var card = self._cards[self._idx];
+                if (card && card._v2) { self._v2Bury(card); }
+            });
+        }
+        var tagBtn = reviewEl.querySelector(".fqa-tool-tag");
+        if (tagBtn) {
+            tagBtn.addEventListener("click", function(e) {
+                e.stopPropagation();
+                var card = self._cards[self._idx];
+                if (card && card._v2) { self._v2OpenTagPicker(card, "card"); }
+            });
+        }
+        // 点评：答案已显示阶段才出现，点开直接在答案下方展开输入框（不弹 Dialog 遮住卡片）
+        var noteToolBtn = reviewEl.querySelector(".fqa-tool-note");
+        if (noteToolBtn) {
+            noteToolBtn.addEventListener("click", function(e) {
+                e.stopPropagation();
+                var card = self._cards[self._idx];
+                if (card && card._v2) { self._renderNote(card, reviewEl, true); }
+            });
+        }
         reviewEl.querySelector(".fqa-review-refresh").addEventListener("click", function(e) {
             e.stopPropagation();
             self._refreshReview();
@@ -987,18 +2048,78 @@ module.exports = {
                 self._rate(btn.getAttribute("data-type"));
             });
         });
-        // 打卡统计条：点击打开所在文档（仅 PC）
-        if (!isMobile()) {
-            var statsEl = reviewEl.querySelector(".fqa-stats");
-            if (statsEl) {
-                statsEl.addEventListener("click", function(e) {
-                    e.stopPropagation();
-                    self._openStatsDoc();
-                });
-            }
+        // 打卡统计条 / 文档路径行：点击直接定位到该闪卡块在文档中的位置（PC + 移动端）
+        var statsEl = reviewEl.querySelector(".fqa-stats");
+        if (statsEl) {
+            statsEl.addEventListener("click", function(e) {
+                e.stopPropagation();
+                self._jumpToCardBlock();
+            });
         }
         this._bindEsc(function() { self._closeReview(); });
         this._bindKeys();
+        this._bindPathResize();
+    },
+
+    /**
+     * 窗口/面板尺寸变化后重算：① 路径行显示几级（PC 拉宽能多显示几级）；
+     * ② 底部工具行与「显示答案」按钮的对齐（按钮宽度随面板变，必须跟着量）。
+     * 同一帧内多次 resize 只算最后一次。
+     */
+    _bindPathResize: function () {
+        if (this._pathResizeFn) return;      // 已挂过，别重复
+        var self = this;
+        this._pathResizeFn = function() {
+            if (self._pathResizeRaf) return;
+            self._pathResizeRaf = requestAnimationFrame(function() {
+                self._pathResizeRaf = 0;
+                if (!isMobile()) { self._refitPathLine(); }
+                if (self._review) {
+                    self._syncFootTools(
+                        self._cards && self._cards[self._idx],
+                        self._review.element ? self._review.element : self._review
+                    );
+                }
+            });
+        };
+        window.addEventListener("resize", this._pathResizeFn);
+
+        // 拖拽分栏宽度不会触发 window resize，用 ResizeObserver 盯住按钮区，
+        // 宽度一变就重新量（写回的是工具行，不会引起被观察元素变尺寸，不会自激）。
+        var root = this._review && (this._review.element ? this._review.element : this._review);
+        var bar = root && root.querySelector ? root.querySelector(".fqa-actions-before") : null;
+        if (bar && typeof window.ResizeObserver === "function") {
+            this._footRO = new window.ResizeObserver(function() {
+                var card = self._cards && self._cards[self._idx];
+                self._syncFootTools(card, root);
+            });
+            this._footRO.observe(bar);
+        }
+    },
+
+    _unbindPathResize: function () {
+        if (this._pathResizeFn) {
+            window.removeEventListener("resize", this._pathResizeFn);
+            this._pathResizeFn = null;
+        }
+        if (this._pathResizeRaf) {
+            cancelAnimationFrame(this._pathResizeRaf);
+            this._pathResizeRaf = 0;
+        }
+        if (this._footRO) {
+            this._footRO.disconnect();
+            this._footRO = null;
+        }
+    },
+
+    /** 用当前宽度重算本卡路径行（无 entry 或已关闭面板时静默跳过） */
+    _refitPathLine: function () {
+        var entry = this._curPathEntry;
+        if (!entry || !this._review) return;
+        var el = this._review.element ? this._review.element : this._review;
+        var pEl = el && el.querySelector ? el.querySelector(".fqa-stats__path-text") : null;
+        if (!pEl) return;
+        pEl.textContent = (isMobile() ? (entry.mobileText || entry.text) : this._fitPathText(pEl, entry)) || "";
     },
 
     /** PC 版：打开复习页签（页签栏右侧窗口） */
@@ -1055,6 +2176,8 @@ module.exports = {
                     self._cardsData = null;
                     self._idx = 0;
                     self._rateBusy = false;
+                    self._unbindPathResize();
+                    self._curPathEntry = null;
                     self._resetSession();
                 }
             });
@@ -1099,12 +2222,126 @@ module.exports = {
         this._setReviewTitle(wrap.querySelector(".fqa-review-title"), title);
         this._updateMeta();
         this._renderCard();
+        this._enableKeepAwake();
     },
 
 
     _closeMobileReviewPanel: function () {
         var el = document.querySelector(".fqa-mobile-review");
         if (el) el.remove();
+    },
+
+    /**
+     * 手机复习期间防锁屏：
+     * 1) 拦截 window.lockscreenByMode（思源移动端启动时挂上；lockScreenMode===1 时跟随系统锁屏）
+     * 2) 拦截 require("siyuan").lockScreen（其它插件经 API 锁屏；思源自身走的是上面的 window 钩子）
+     * 3) Screen Wake Lock（能用时保持常亮）
+     * 关闭复习后全部还原。
+     * Wake Lock 被系统释放时只清引用，不在 release 回调里立刻重申请（否则前台会被打成请求循环）；
+     * 回到前台再申请，前台被释放则最多 1 秒后再试一次。
+     */
+    _enableKeepAwake: function () {
+        if (!isMobile() || this._keepAwakeOn) return;
+        this._keepAwakeOn = true;
+        var self = this;
+
+        if (typeof window.lockscreenByMode === "function" && !window.lockscreenByMode._fqaGuard) {
+            this._origLockscreenByMode = window.lockscreenByMode;
+            var guarded = function () {
+                if (self._keepAwakeOn) return;
+                return self._origLockscreenByMode.apply(this, arguments);
+            };
+            guarded._fqaGuard = true;
+            window.lockscreenByMode = guarded;
+        }
+
+        try {
+            var sy = require("siyuan");
+            if (sy && typeof sy.lockScreen === "function" && !sy.lockScreen._fqaGuard) {
+                this._origLockScreen = sy.lockScreen;
+                var guardedLock = function () {
+                    if (self._keepAwakeOn) return;
+                    return self._origLockScreen.apply(this, arguments);
+                };
+                guardedLock._fqaGuard = true;
+                sy.lockScreen = guardedLock;
+            }
+        } catch (e) { /* 忽略 */ }
+
+        if (!this._wakeVisHandler) {
+            this._wakeVisHandler = function () {
+                if (self._keepAwakeOn && document.visibilityState === "visible") {
+                    self._requestWakeLock();
+                }
+            };
+            document.addEventListener("visibilitychange", this._wakeVisHandler);
+        }
+        this._requestWakeLock();
+    },
+
+    _requestWakeLock: function () {
+        var self = this;
+        if (!this._keepAwakeOn || this._wakeLockPending) return;
+        if (this._wakeLock && !this._wakeLock.released) return;
+        if (!navigator.wakeLock || typeof navigator.wakeLock.request !== "function") return;
+        this._wakeLockPending = true;
+        try {
+            navigator.wakeLock.request("screen").then(function (lock) {
+                self._wakeLockPending = false;
+                if (!self._keepAwakeOn) {
+                    try { lock.release(); } catch (e) { /* 忽略 */ }
+                    return;
+                }
+                self._wakeLock = lock;
+                lock.addEventListener("release", function () {
+                    if (self._wakeLock === lock) self._wakeLock = null;
+                    if (!self._keepAwakeOn || document.visibilityState !== "visible") return;
+                    if (self._wakeRetryTimer) return;
+                    self._wakeRetryTimer = setTimeout(function () {
+                        self._wakeRetryTimer = null;
+                        if (self._keepAwakeOn && document.visibilityState === "visible") {
+                            self._requestWakeLock();
+                        }
+                    }, 1000);
+                });
+            }).catch(function () {
+                self._wakeLockPending = false;
+            });
+        } catch (e) {
+            this._wakeLockPending = false;
+        }
+    },
+
+    _disableKeepAwake: function () {
+        if (!this._keepAwakeOn && !this._origLockscreenByMode && !this._origLockScreen && !this._wakeLock) return;
+        this._keepAwakeOn = false;
+        if (this._wakeRetryTimer) {
+            clearTimeout(this._wakeRetryTimer);
+            this._wakeRetryTimer = null;
+        }
+
+        if (this._origLockscreenByMode) {
+            window.lockscreenByMode = this._origLockscreenByMode;
+            this._origLockscreenByMode = null;
+        }
+        try {
+            var sy = require("siyuan");
+            if (sy && this._origLockScreen) {
+                sy.lockScreen = this._origLockScreen;
+                this._origLockScreen = null;
+            }
+        } catch (e) { /* 忽略 */ }
+
+        if (this._wakeLock) {
+            var lock = this._wakeLock;
+            this._wakeLock = null;
+            try { lock.release(); } catch (e) { /* 忽略 */ }
+        }
+        this._wakeLockPending = false;
+        if (this._wakeVisHandler) {
+            document.removeEventListener("visibilitychange", this._wakeVisHandler);
+            this._wakeVisHandler = null;
+        }
     },
 
     /** 头部计数：进度为已复习 / 剩余。「待复习」与剩余重复，不再显示。 */
@@ -1174,11 +2411,120 @@ module.exports = {
         return remain > 0 ? remain : 0;
     },
 
-    _syncNewBadge: function (dlg, card) {
+    /**
+     * 头栏的两个状态标记：
+     *   ① 卡片状态徽章——V2 有 new / learning / relearning / review，只显示"新"会漏掉后三种；
+     *   ② 旗标色点——只有设了旗标才出现，颜色对齐原生 flashcardV2FlagColors。
+     * 两者都只影响观感，不影响评分逻辑。
+     */
+    _syncCardBadges: function (dlg, card) {
         var el = dlg && dlg.querySelector ? dlg.querySelector(".fqa-review-new") : null;
-        if (!el) return;
-        if (card && card.state === 0) { el.classList.remove("fn__none"); }
-        else { el.classList.add("fn__none"); }
+        if (el) {
+            if (!card) {
+                el.classList.add("fn__none");
+            } else if (!card._v2) {
+                // 旧内核只有"新卡/复习卡"两种，保持原行为
+                if (card.state === 0) {
+                    el.textContent = "新";
+                    el.className = "fqa-review-new is-new";
+                    el.title = "当前是新卡";
+                } else {
+                    el.classList.add("fn__none");
+                }
+            } else {
+                var nm = card.stateName || "";
+                var text = "新卡";
+                var cls = "is-new";
+                if (nm === "learning") { text = "学习中"; cls = "is-learning"; }
+                else if (nm === "relearning") { text = "重学"; cls = "is-relearning"; }
+                else if (nm === "review") { text = "复习"; cls = "is-review"; }
+                el.textContent = text;
+                el.className = "fqa-review-new " + cls;
+                el.title = "卡片状态：" + text + (card.reps ? "（已复习 " + card.reps + " 次）" : "");
+            }
+        }
+        var flagEl = dlg && dlg.querySelector ? dlg.querySelector(".fqa-review-flag") : null;
+        if (flagEl) {
+            var f = (card && card.flag) || 0;
+            if (f > 0) {
+                flagEl.classList.remove("fn__none");
+                flagEl.style.background = FLAG_COLORS[f] || "";
+                flagEl.title = "旗标 " + f;
+            } else {
+                flagEl.classList.add("fn__none");
+            }
+        }
+        // 只有 V2 卡片才有复习集归属，旧内核别给一个点了没用的按钮
+        var colEl = dlg && dlg.querySelector ? dlg.querySelector(".fqa-review-collect") : null;
+        if (colEl) {
+            colEl.classList.toggle("fn__none", !(card && card._v2));
+            if (card && card._v2) { colEl.title = "加入复习集"; }
+        }
+    },
+
+    /**
+     * 底部工具行：两个阶段共用同一条细行（不新增行高）
+     *   ① 答案未显示 → 埋藏 / 稍后再学 / 标签，且以「显示答案」按钮**中心**为轴对齐
+     *      （三键不等宽，容器居中 ≠ 按钮居中，实测偏 ~9px）；
+     *   ② 答案已显示 → 追加「点评」，整行交给 CSS 居中（此时没有「显示答案」可对齐）。
+     * 完成页（card = null）与旧内核卡整行隐藏。
+     */
+    _syncFootTools: function (card, dlg) {
+        var tools = dlg && dlg.querySelector ? dlg.querySelector(".fqa-foot-tools") : null;
+        if (!tools) return;
+        var before = dlg.querySelector(".fqa-actions-before");
+        var after = dlg.querySelector(".fqa-actions-after");
+        var reveal = dlg.querySelector(".fqa-btn-reveal");
+        var noteBtn = tools.querySelector(".fqa-tool-note");
+
+        // 阶段判定跟着底部按钮组走，不再单独维护状态：before 组可见 = 未显示答案
+        var isV2 = !!(card && card._v2);
+        var phase = "";
+        if (isV2 && before && !before.classList.contains("fn__none")) { phase = "pre"; }
+        else if (isV2 && after && !after.classList.contains("fn__none")) { phase = "post"; }
+
+        tools.classList.toggle("fn__none", !phase);
+        // 管理胶囊（埋藏 / 稍后再学 / 标签）两个阶段都常驻；点评只在答案显示后出现
+        if (noteBtn) { noteBtn.classList.toggle("fn__none", phase !== "post"); }
+
+        if (!phase) {
+            tools.style.marginLeft = "";
+            return;
+        }
+        if (phase === "post") {
+            tools.style.marginLeft = "";   // 无「显示答案」可对齐，CSS 的 margin:auto 居中兜底
+            if (noteBtn) {
+                var has = !!this._noteOf(card);
+                var label = noteBtn.querySelector("span");
+                if (label) { label.textContent = has ? "已点评" : "点评"; }
+                noteBtn.title = has ? "查看／修改这张卡的点评" : "记下你对这张卡的想法";
+            }
+            return;
+        }
+
+        var buryBtn = tools.querySelector(".fqa-tool-bury");
+        if (buryBtn) {
+            buryBtn.title = (card.buriedUntil || 0) > Date.now() ? "取消埋藏" : "埋藏卡片（到明天）";
+        }
+        var measure = function () {
+            if (!reveal || !tools.isConnected || tools.classList.contains("fn__none")) return;
+            var br = before.getBoundingClientRect();
+            var rr = reveal.getBoundingClientRect();
+            if (!rr.width || !br.width) return;      // 面板还没布局好（宽度 0），等下一次
+            // 三个胶囊的总宽通常已经超过按钮宽，所以不锁死宽度：
+            // 以「显示答案」按钮的**中心**为轴按内容宽左右展开，再夹回内容区，避免溢出被裁
+            tools.style.width = "";                  // 宽度交给 CSS 的 fit-content，只控左边距
+            tools.style.marginLeft = "0px";          // 先归零，保证量到的是纯内容宽
+            var w = tools.offsetWidth;
+            if (!w) return;
+            var center = (rr.left - br.left) + rr.width / 2;
+            var left = Math.round(center - w / 2);
+            var maxLeft = Math.max(0, Math.round(br.width - w));
+            tools.style.marginLeft = Math.max(0, Math.min(left, maxLeft)) + "px";
+        };
+        measure();
+        // 面板刚打开/刚切换宽度时首帧未必稳定，下一帧再校一次
+        if (typeof requestAnimationFrame === "function") { requestAnimationFrame(measure); }
     },
 
     _showCardLoading: function () {
@@ -1247,21 +2593,33 @@ module.exports = {
             click: function() { self._reopenReview("all", "", "全部闪卡"); }
         });
         menu.addItem({
-            id: "notebook", iconHTML: "", label: "按文档筛选",
-            click: function() { self._showFilterPanel("doc"); }
+            id: "notebook", iconHTML: "", label: "按来源筛选（笔记本/文档）",
+            click: function() { self._showFilterPanel("source"); }
         });
         menu.addItem({
             id: "tag", iconHTML: "", label: "按标签筛选",
             click: function() { self._showFilterPanel("tag"); }
         });
-        fetchSyncPost("/api/riff/getRiffDecks", {}).then(function(res) {
+        menu.addItem({
+            id: "deck", iconHTML: "", label: "按复习集筛选",
+            click: function() { self._showFilterPanel("deck"); }
+        });
+        // V2 没有"卡包"，对应概念是复习集（reviewSet）；旧内核仍用 getRiffDecks
+        var decksReq = (async function () {
+            if ((await MODE.get()) === MODE.V2) {
+                var sets = await api.reviewSets();
+                return { code: 0, data: sets.map(function (s) { return { id: s.id, name: s.name }; }) };
+            }
+            return fetchSyncPost("/api/riff/getRiffDecks", {});
+        })();
+        decksReq.then(function(res) {
             var decks = (res && res.code === 0 && res.data) ? res.data : [];
             if (decks && decks.length) {
                 menu.addSeparator();
                 decks.forEach(function(deck) {
                     menu.addItem({
                         iconHTML: "",
-                        label: "卡包：" + self._esc(deck.name),
+                        label: "复习集：" + self._esc(deck.name),
                         click: function() { self._reopenReview("deck", deck.id, deck.name); }
                     });
                 });
@@ -1272,24 +2630,144 @@ module.exports = {
         });
     },
 
-    /** 更多菜单（对齐原生：设置到期时间 / 重置 / 删除闪卡 / 卡片信息） */
+    /**
+     * 复习时把当前卡收进复习集，不用退回筛选面板。
+     *
+     * 「已加入哪些集合」直接看 _v2AllCards 的原始列表：它是逐集合拉取后拼起来的，
+     * 同一张卡属于 N 个集合就有 N 条记录，按 cardID 过滤拿到的 reviewSetID 就是真实归属。
+     * 上次用过的集合记在 settings.json（collectDeckID），排在菜单第一条，第二次起一次点击就到位。
+     */
+    _openCollectMenu: function () {
+        var self = this;
+        var card = this._cards && this._cards[this._idx];
+        if (!card || !card._v2) {
+            showMessage("旧内核没有复习集，无法归类", 2200);
+            return;
+        }
+        var el = this._review && this._review.element ? this._review.element : this._review;
+        var btn = el && el.querySelector ? el.querySelector(".fqa-review-collect") : null;
+        var rect = btn ? btn.getBoundingClientRect() : { left: innerWidth - 100, bottom: 0 };
 
+        Promise.all([this._v2ReviewSets(), this._v2AllCards()]).then(function (arr) {
+            var sets = arr[0] || [];
+            var all = arr[1] || [];
+            if (!sets.length) {
+                showMessage("还没有复习集，先到筛选面板「复习集」页签新建一个", 2800);
+                return;
+            }
+            var mine = {};
+            all.forEach(function (c) {
+                if (c && c.cardID === card.cardID && c.reviewSetID) { mine[c.reviewSetID] = 1; }
+            });
+
+            var menu = new Menu();
+            var last = null;
+            sets.forEach(function (s) { if (s.id === self._collectDeckID) { last = s; } });
+            if (last) {
+                var inLast = !!mine[last.id];
+                menu.addItem({
+                    id: "collectLast",
+                    iconHTML: "",
+                    label: inLast ? "已在「" + last.name + "」（点一下移出）" : "加入「" + last.name + "」",
+                    click: function () { self._collectTo(last, card, inLast); }
+                });
+                menu.addSeparator();
+            }
+            menu.addItem({ id: "collectHead", type: "readonly", label: "加入复习集" });
+            sets.forEach(function (s) {
+                var has = !!mine[s.id];
+                menu.addItem({
+                    id: "collect-" + s.id,
+                    iconHTML: "",
+                    label: (has ? "✓ " : "") + s.name,
+                    click: function () { self._collectTo(s, card, has); }
+                });
+            });
+            self._openMenuAbove(menu, rect);
+        }).catch(function () {
+            showMessage("读取复习集失败", 2500);
+        });
+    },
+
+    /** 提交归属变更。remove=true 表示从该集合移出 */
+    _collectTo: function (set, card, remove) {
+        var self = this;
+        api.setMemberships({
+            reviewSetID: set.id,
+            cardIDs: [card.cardID],
+            mode: remove ? "exclude" : "include"
+        }).then(function (res) {
+            if (!res || res.code !== 0) {
+                showMessage("操作失败：" + ((res && res.msg) || "未知错误"), 3000);
+                return;
+            }
+            self._collectDeckID = set.id;
+            self._saveSettings();
+            self._invalidateV2Cards();   // 归属变了，筛选面板的卡数/到期数要重算
+            showMessage((remove ? "已从「" : "已加入「") + set.name + "」", 1800);
+        }, function () {
+            showMessage("操作失败", 3000);
+        });
+    },
+
+    /**
+     * 更多菜单。V2 卡片对齐原生会话菜单：
+     *   稍后编辑 → 暂停（含同源）/ → 重置 / 改期 / 旗标 / 卡源标签 / 删除 / 信息
+     * 「编辑」「跳过」已有其它入口（统计条点击定位 / 底部跳过键）；
+     * 「稍后再学」「埋藏」「标签 - 闪卡」已下沉到底部工具行（.fqa-foot-tools），故不在此重复。
+     * 旧内核只有改期 / 重置 / 删除 / 信息（保持原样）。
+     */
     _openMoreMenu: function (card) {
         var self = this;
         var el = this._review.element ? this._review.element : this._review;
         var btn = el ? el.querySelector(".fqa-review-more") : null;
         var rect = btn ? btn.getBoundingClientRect() : { left: innerWidth - 60, bottom: 0 };
         var menu = new Menu();
-        menu.addItem({
-            id: "setDueTime", icon: "iconClock", label: "设置到期时间",
-            click: function() { self._setDueTime(card); }
-        });
+
+        if (card && card._v2) {
+            menu.addItem({
+                id: "editLater", icon: "iconEdit", label: "稍后编辑…",
+                click: function() { self._v2EditLater(card); }
+            });
+            menu.addSeparator();
+
+            menu.addItem({
+                id: "suspend", icon: "iconPause", label: card.suspended ? "恢复复习" : "暂停复习，直到手动恢复",
+                click: function() { self._v2Suspend(card); }
+            });
+            menu.addItem({
+                id: "suspendSource", icon: "iconPause", label: "暂停同源卡片",
+                click: function() { self._v2SuspendSource(card); }
+            });
+            menu.addSeparator();
+        }
+
         if (card.state !== 0) {
             menu.addItem({
                 id: "reset", icon: "iconRefresh", label: "重置",
                 click: function() { self._resetCard(card); }
             });
         }
+        menu.addItem({
+            id: "setDueTime", icon: "iconClock", label: "设置到期时间",
+            click: function() { self._setDueTime(card); }
+        });
+
+        if (card && card._v2) {
+            menu.addItem({
+                id: "flag", icon: "iconBookmark", label: "旗标",
+                submenu: this._v2FlagItems(card)
+            });
+            menu.addItem({
+                id: "tagSource", icon: "iconTag", label: "标签 - 卡源",
+                click: function() { self._v2OpenTagPicker(card, "source"); }
+            });
+            menu.addItem({
+                id: "collectCard", icon: "iconInbox", label: "加入复习集",
+                click: function() { self._openCollectMenu(); }
+            });
+        }
+
         menu.addItem({
             id: "removeRiffCard", icon: "iconTrashcan", label: "删除闪卡",
             click: function() { self._removeCard(card); }
@@ -1300,10 +2778,1003 @@ module.exports = {
             label:
                 '<div class="fn__flex"><div class="fn__flex-1 ft__breakword">遗忘次数</div><div class="fn__space"></div><div>' + card.lapses + '</div></div>' +
                 '<div class="fn__flex"><div class="fn__flex-1 ft__breakword">复习次数</div><div class="fn__space"></div><div>' + card.reps + '</div></div>' +
-                '<div class="fn__flex"><div class="fn__flex-1 ft__breakword">卡片状态</div><div class="fn__space"></div><div class="' + (card.state === 0 ? "ft__primary" : "ft__success") + '">' + (card.state === 0 ? "新卡" : "复习卡") + '</div></div>' +
+                '<div class="fn__flex"><div class="fn__flex-1 ft__breakword">卡片状态</div><div class="fn__space"></div><div class="ft__primary">' +
+                    (card.stateName === "new" ? "新卡" : (card.stateName === "review" ? "复习" : "学习中")) + '</div></div>' +
+                (card.flag ? '<div class="fn__flex"><div class="fn__flex-1 ft__breakword">旗标</div><div class="fn__space"></div><div>' + card.flag + '</div></div>' : '') +
                 (card.lastReview > 0 ? '<div class="fn__flex"><div class="fn__flex-1 ft__breakword">最后复习时间</div><div class="fn__space"></div><div>' + self._esc(self._fmtDate(card.lastReview)) + '</div></div>' : '')
         });
         this._openMenuAbove(menu, rect);
+    },
+
+    // ==================== V2 卡片管理（对齐原生会话菜单） ====================
+
+    /** 把队列里的卡按条件移除，并保持 _idx 指向"当前这张" */
+    _removeFromQueue: function (predicate) {
+        var kept = [];
+        var newIdx = 0;
+        var removed = 0;
+        for (var i = 0; i < this._cards.length; i++) {
+            var c = this._cards[i];
+            if (predicate(c)) { removed++; continue; }
+            if (i < this._idx) { newIdx++; }
+            kept.push(c);
+        }
+        this._cards = kept;
+        this._idx = newIdx;
+        return removed;
+    },
+
+    /** 队列变化后重算计数（比逐张 -1 更可靠：同源暂停会一次移除多张） */
+    _syncQueueCounts: function () {
+        if (!this._cardsData) return;
+        var nw = 0;
+        this._cards.forEach(function (c) { if (c && c.state === 0) { nw++; } });
+        this._cardsData.cards = this._cards;
+        this._cardsData.unreviewedCount = this._cards.length;
+        this._cardsData.unreviewedNewCardCount = nw;
+        this._cardsData.unreviewedOldCardCount = this._cards.length - nw;
+    },
+
+    /**
+     * 单卡管理动作 + 从本轮移除（对齐原生 manageAndSkip）：
+     * 埋藏 / 暂停 / 重置 / 改期后，这张卡不该继续出现在本轮。
+     */
+    _applyCardManage: async function (card, action, values, okText) {
+        var body = { action: action, cardIDs: [card.cardID] };
+        if (values) {
+            Object.keys(values).forEach(function (k) { body[k] = values[k]; });
+        }
+        var res = await api.manage(body);
+        if (!res || res.code !== 0) {
+            showMessage("操作失败：" + ((res && res.msg) || "未知错误"), 3000);
+            return false;
+        }
+        this._invalidateV2Cards();
+        this._invalidateTagsCache();
+        if (this._v2Render) { delete this._v2Render["v2:" + card.cardID]; }
+        this._removeFromQueue(function (c) { return c && c.cardID === card.cardID; });
+        this._syncQueueCounts();
+        if (okText) { showMessage(okText, 1800); }
+        this._updateMeta();
+        this._renderCard();
+        return true;
+    },
+
+    /** 埋藏 / 取消埋藏（原生：buriedUntil = 明天 0 点，reason = user） */
+    _v2Bury: async function (card) {
+        var buried = (card.buriedUntil || 0) > Date.now();
+        if (buried) {
+            await this._applyCardManage(card, "unbury", null, "已取消埋藏");
+            return;
+        }
+        var next = new Date();
+        next.setHours(24, 0, 0, 0);
+        await this._applyCardManage(card, "bury", {
+            buriedUntil: next.getTime(),
+            reason: "user"
+        }, "已埋藏，明天再出现");
+    },
+
+    /** 暂停 / 恢复（恢复后仍要手动在筛选里找，因为本轮已移除） */
+    _v2Suspend: async function (card) {
+        if (card.suspended) {
+            await this._applyCardManage(card, "resume", null, "已恢复复习");
+        } else {
+            await this._applyCardManage(card, "suspend", null, "已暂停，可在筛选面板里恢复");
+        }
+    },
+
+    /**
+     * 暂停同源卡片：同一卡源派生出的所有卡一起暂停。
+     * 用内核 queryCards 按 sourceID 查（含暂停/埋藏/失效），不能只查本地缓存。
+     */
+    _v2SuspendSource: async function (card) {
+        if (!card || !card.sourceID) { showMessage("拿不到卡源信息", 2000); return; }
+        var res = await api.queryCards({
+            version: 1,
+            root: { operator: "predicate", field: "sourceID", comparator: "equal", value: card.sourceID }
+        });
+        var ids = [];
+        if (res && res.code === 0 && res.data && res.data.cards) {
+            res.data.cards.forEach(function (it) {
+                if (it && it.card && it.card.id) { ids.push(it.card.id); }
+            });
+        }
+        if (!ids.length) { ids = [card.cardID]; }
+
+        var mg = await api.manage({ action: "suspend", cardIDs: ids });
+        if (!mg || mg.code !== 0) {
+            showMessage("暂停失败：" + ((mg && mg.msg) || "未知错误"), 3000);
+            return;
+        }
+        this._invalidateV2Cards();
+        this._invalidateTagsCache();
+        this._removeFromQueue(function (c) { return c && c.sourceID === card.sourceID; });
+        this._syncQueueCounts();
+        showMessage("已暂停同源的 " + ids.length + " 张卡", 2200);
+        this._updateMeta();
+        this._renderCard();
+    },
+
+    /** 稍后再学：只调整本轮出场顺序，不评分、不改排期 */
+    _v2StudyLater: function (card) {
+        if (!this._cards || this._cards.length <= 1) {
+            showMessage("本轮只有这一张卡，无法推后", 1800);
+            return;
+        }
+        var i = this._cards.indexOf(card);
+        if (i < 0) return;
+        this._cards.splice(i, 1);
+        this._cards.push(card);
+        if (i < this._idx) { this._idx = Math.max(0, this._idx - 1); }
+        this._syncQueueCounts();
+        this._updateMeta();
+        this._renderCard();
+        showMessage("已放到本轮最后", 1500);
+    },
+
+    // ==================== 卡片点评（答案下方的小块） ====================
+    // 数据独立存 notes.json（{cardID: {text, updatedAt}}）。
+    // 不用内核的 editLater.note —— 那个字段在「取消待编辑」时会被清空。
+
+    /** 取当前卡的点评（归一化为 {items:[...]}；无则 null） */
+    _noteOf: function (card) {
+        if (!card || !this._notes) return null;
+        var rec = this._notes[card.cardID];
+        if (!rec) return null;
+        if (Array.isArray(rec.items) && rec.items.length) return rec;
+        if (typeof rec.text === "string" && rec.text.trim()) {
+            rec = this._notes[card.cardID] = { items: [{ text: rec.text, updatedAt: rec.updatedAt || 0 }] };
+            return rec;
+        }
+        return null;
+    },
+
+    /** 最新一条点评（无则 null） */
+    _latestNote: function (card) {
+        var rec = this._noteOf(card);
+        return rec ? rec.items[rec.items.length - 1] : null;
+    },
+
+    /** 点评时间：今天只显示时分，同年显示月日，跨年带年份 */
+    _fmtNoteTime: function (ts) {
+        if (!ts) return "";
+        var d = new Date(ts);
+        var now = new Date();
+        var hm = this._pad(d.getHours()) + ":" + this._pad(d.getMinutes());
+        if (d.toDateString() === now.toDateString()) return "今天 " + hm;
+        if (d.getFullYear() === now.getFullYear()) {
+            return (d.getMonth() + 1) + " 月 " + d.getDate() + " 日 " + hm;
+        }
+        return this._fmtDate(ts) + " " + hm;
+    },
+
+    /**
+     * 在答案内容下方渲染点评块（只读 / 编辑两态）。
+     * editing=true 时直接进编辑态（点底部「点评」胶囊进来）。
+     * 注意：只该在「答案已显示」之后调用 —— 答案前显示点评等于提前泄题。
+     */
+    _renderNote: function (card, dlg, editing) {
+        var self = this;
+        var blockEl = dlg && dlg.querySelector ? dlg.querySelector(".card__block") : null;
+        if (!blockEl || !card) return;
+        var old = blockEl.querySelector(".fqa-note");
+        if (old) { old.remove(); }
+
+        var note = this._noteOf(card);
+        if (!note && !editing) return;
+
+        var wrap = document.createElement("div");
+        wrap.className = "fqa-note";
+
+        if (editing) {
+            wrap.innerHTML =
+                '<div class="fqa-note-head">' +
+                    '<span class="fqa-note-title">我的点评</span>' +
+                    '<span class="fqa-note-tip">Ctrl/Cmd + Enter 保存</span>' +
+                '</div>' +
+                '<textarea class="fqa-note-input" maxlength="4000" placeholder="写下你自己的理解、易错点、记忆钩子…"></textarea>' +
+                '<div class="fqa-note-acts">' +
+                    '<button class="fqa-note-sync" title="同时写进卡片所在块的「块备注」，在文档里也能看到">存到块备注</button>' +
+                    '<span class="fn__flex-1"></span>' +
+                    '<button class="fqa-note-cancel">取消</button>' +
+                    '<button class="fqa-note-save">保存</button>' +
+                '</div>';
+        } else {
+            // 时间线：最新一条作为正文；更早的收进「共 N 条」折叠区
+            var items = (note && note.items) || [];
+            var latest = items.length ? items[items.length - 1] : { text: "", updatedAt: 0 };
+            var countBtn = "";
+            var histHtml = "";
+            if (items.length > 1) {
+                countBtn = '<button class="fqa-note-count" title="查看更早的想法">共 ' + items.length + ' 条 ▾</button>';
+                var hist = [];
+                for (var hi = items.length - 2; hi >= 0; hi--) {
+                    hist.push(
+                        '<div class="fqa-note-hist-item">' +
+                            '<div class="fqa-note-hist-time">' + self._esc(self._fmtNoteTime(items[hi].updatedAt)) +
+                                '<button class="fqa-note-hist-del" data-hidx="' + hi + '" title="删除这条">✕</button>' +
+                            '</div>' +
+                            '<div class="fqa-note-hist-text">' + self._esc(items[hi].text) + '</div>' +
+                        '</div>');
+                }
+                histHtml = '<div class="fqa-note-history">' + hist.join("") + '</div>';
+            }
+            wrap.innerHTML =
+                '<div class="fqa-note-head">' +
+                    '<span class="fqa-note-title">我的点评</span>' +
+                    countBtn +
+                    '<span class="fqa-note-time">' + self._esc(self._fmtNoteTime(latest.updatedAt)) + '</span>' +
+                '</div>' +
+                '<div class="fqa-note-body">' + self._esc(latest.text) + '</div>' +
+                histHtml +
+                '<div class="fqa-note-acts fqa-note-acts--read">' +
+                    '<button class="fqa-note-edit">编辑</button>' +
+                    '<button class="fqa-note-del">删除</button>' +
+                '</div>';
+        }
+        blockEl.appendChild(wrap);
+
+        // ---- 只读态 ----
+        var editBtn = wrap.querySelector(".fqa-note-edit");
+        if (editBtn) {
+            editBtn.addEventListener("click", function(e) {
+                e.stopPropagation();
+                self._renderNote(card, dlg, true);
+            });
+        }
+        var delBtn = wrap.querySelector(".fqa-note-del");
+        if (delBtn) {
+            delBtn.addEventListener("click", function(e) {
+                e.stopPropagation();
+                var n = (note && note.items) ? note.items.length : 0;
+                // 只有一条时删了也不心疼，多条历史是真数据：先确认
+                if (n > 1) {
+                    self._confirm("删除点评",
+                        "这张卡有 <b>" + n + "</b> 条点评，删除后整条时间线都不可恢复。",
+                        function () { self._saveNote(card, dlg, "", false); });
+                } else {
+                    self._saveNote(card, dlg, "", false);
+                }
+            });
+        }
+        // 「共 N 条」展开 / 收起更早的想法
+        var countBtnEl = wrap.querySelector(".fqa-note-count");
+        if (countBtnEl) {
+            countBtnEl.addEventListener("click", function(e) {
+                e.stopPropagation();
+                wrap.classList.toggle("is-open");
+                countBtnEl.textContent = wrap.classList.contains("is-open")
+                    ? "收起 ▴" : "共 " + (note.items.length) + " 条 ▾";
+            });
+        }
+        // 时间线里删单条
+        wrap.querySelectorAll(".fqa-note-hist-del").forEach(function (btn) {
+            btn.addEventListener("click", function(e) {
+                e.stopPropagation();
+                self._deleteNoteItem(card, dlg, parseInt(btn.getAttribute("data-hidx"), 10));
+            });
+        });
+
+        // ---- 编辑态 ----
+        var ta = wrap.querySelector(".fqa-note-input");
+        if (!ta) return;
+        var latestForEdit = note ? note.items[note.items.length - 1] : null;
+        ta.value = latestForEdit ? latestForEdit.text : "";
+        // 内容变长时自己撑高（最多 220px），省得在小框里滚来滚去
+        var autoGrow = function () {
+            ta.style.height = "auto";
+            ta.style.height = Math.min(ta.scrollHeight + 2, 220) + "px";
+        };
+        ta.addEventListener("input", autoGrow);
+        autoGrow();
+        var save = function(syncBlock) {
+            self._saveNote(card, dlg, ta.value, syncBlock);
+        };
+        ta.addEventListener("keydown", function(e) {
+            // 复习页的全局快捷键已经排除了 TEXTAREA，这里只处理自己的两个组合键
+            if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+                e.preventDefault();
+                e.stopPropagation();
+                save(false);
+            } else if (e.key === "Escape") {
+                e.preventDefault();
+                e.stopPropagation();
+                self._renderNote(card, dlg);   // 放弃修改，回到只读态
+            }
+        });
+        var saveBtn = wrap.querySelector(".fqa-note-save");
+        if (saveBtn) { saveBtn.addEventListener("click", function(e) { e.stopPropagation(); save(false); }); }
+        var syncBtn = wrap.querySelector(".fqa-note-sync");
+        if (syncBtn) { syncBtn.addEventListener("click", function(e) { e.stopPropagation(); save(true); }); }
+        var cancelBtn = wrap.querySelector(".fqa-note-cancel");
+        if (cancelBtn) {
+            cancelBtn.addEventListener("click", function(e) {
+                e.stopPropagation();
+                self._renderNote(card, dlg);
+            });
+        }
+        setTimeout(function() {
+            try { ta.focus(); } catch (err) { /* 焦点给不上不影响保存 */ }
+            try { wrap.scrollIntoView({ block: "nearest" }); } catch (err2) { /* 老浏览器忽略 */ }
+        }, 30);
+    },
+
+    /**
+     * 写点评（空文本 = 删除整张卡的时间线）。
+     * 5 分钟内的连续保存视为同一次编辑会话，覆盖最新一条 —— 改错字不会堆出碎历史；
+     * 隔了 5 分钟再写（通常是隔天复习）则追加一条，保留想法的演变。
+     */
+    _saveNote: function (card, dlg, text, syncBlock) {
+        var v = String(text == null ? "" : text).trim();
+        this._notes = this._notes || {};
+        if (!v) {
+            delete this._notes[card.cardID];
+        } else {
+            var rec = this._notes[card.cardID];
+            if (!rec || !Array.isArray(rec.items)) { rec = this._notes[card.cardID] = { items: [] }; }
+            var last = rec.items[rec.items.length - 1];
+            var now = Date.now();
+            if (last && now - (last.updatedAt || 0) < 5 * 60000) {
+                last.text = v;
+                last.updatedAt = now;
+            } else {
+                rec.items.push({ text: v, updatedAt: now });
+            }
+        }
+        this._saveNotes();
+        this._renderNote(card, dlg);
+        this._syncFootTools(card, dlg);
+        if (!v) { showMessage("已删除点评", 1400); return; }
+        showMessage("已保存点评", 1400);
+        if (syncBlock) { this._syncNoteToBlock(card, v); }
+    },
+
+    /** 删除时间线里的单条（删到只剩一条时仍是合法状态） */
+    _deleteNoteItem: function (card, dlg, idx) {
+        var rec = this._noteOf(card);
+        if (!rec || !rec.items[idx]) return;
+        rec.items.splice(idx, 1);
+        if (!rec.items.length) {
+            delete this._notes[card.cardID];
+        }
+        this._saveNotes();
+        this._renderNote(card, dlg);
+        this._syncFootTools(card, dlg);
+        showMessage("已删除该条", 1400);
+    },
+
+    /**
+     * 把点评写进卡片所在块的「块备注」（IAL 的 memo，原生悬浮能看到）。
+     * 块已备注时**追加**而不是覆盖，避免抹掉用户自己的内容。
+     */
+    _syncNoteToBlock: async function (card, text) {
+        var blockID = card.sourceID || card.blockID;
+        if (!blockID) { showMessage("找不到卡片所在的块", 2000); return; }
+        try {
+            var res = await fetchSyncPost("/api/attr/getBlockAttrs", { id: blockID });
+            var memo = (res && res.data && res.data.memo) || "";
+            var body = "【闪卡点评】" + text;
+            var next = memo ? (memo + "\n" + body) : body;
+            var w = await fetchSyncPost("/api/attr/setBlockAttrs", { id: blockID, attrs: { memo: next } });
+            if (w && w.code === 0) {
+                showMessage(memo ? "已追加到块备注" : "已写入块备注", 1800);
+            } else {
+                showMessage("写入块备注失败：" + ((w && w.msg) || "未知错误"), 3000);
+            }
+        } catch (e) {
+            showMessage("写入块备注失败", 3000);
+        }
+    },
+
+    /**
+     * 「我的点评」汇总列表（筛选面板入口进来）：
+     * 每行 = 卡片（文档名 + 最新点评 + 时间），多想法可展开时间线；
+     * 行操作 = 定位到卡源块 / 删除整卡时间线。
+     * 增删后只重画列表内容、不重建 Dialog —— 避免对话框闪一下、滚动位置跳回顶部。
+     */
+    _openNoteList: async function () {
+        var self = this;
+        var pack = null;
+        try {
+            pack = await this._v2NoteCards();
+        } catch (e) {
+            // 卡库读不出来（内核异常 / 旧内核）也要能进列表：退化成「只剩点评、卡信息缺失」，
+            // 至少能把过期的点评删掉，不至于卡在门外
+            var fallback = [];
+            Object.keys(this._notes || {}).forEach(function (id) {
+                fallback.push({ cardID: id, sourceID: "", sourceRootID: "", sourcePath: "", _missing: true, _noinfo: true });
+            });
+            pack = { cards: fallback, titles: {} };
+        }
+        var cards = (pack && pack.cards) || [];
+        var titles = (pack && pack.titles) || {};
+        if (!cards.length) { showMessage("还没有写过点评", 1600); return; }
+
+        var openTls = {};          // 展开中的时间线（按 cardID 记，重画后仍保持展开）
+
+        var rowHtml = function (c, i) {
+            var rec = self._noteOf(c) || { items: [] };
+            var items = rec.items;
+            var latest = items.length ? items[items.length - 1] : { text: "", updatedAt: 0 };
+            var title = c._missing ? (c._noinfo ? "（卡信息暂不可用）" : "（卡已删除）")
+                : (titles[c.sourceRootID] || c.sourcePath || "（未知文档）");
+            var when = self._fmtNoteTime(latest.updatedAt);
+            var n = items.length;
+            var isOpen = !!openTls[c.cardID];
+            var tl = "";
+            if (n > 1) {
+                var parts = [];
+                for (var k = n - 1; k >= 0; k--) {
+                    parts.push(
+                        '<div class="fqa-note-hist-item">' +
+                            '<div class="fqa-note-hist-time">' + self._esc(self._fmtNoteTime(items[k].updatedAt)) +
+                                '<button class="fqa-note-hist-del" data-idx="' + i + '" data-hidx="' + k + '" title="删除这条">✕</button>' +
+                            '</div>' +
+                            '<div class="fqa-note-hist-text">' + self._esc(items[k].text) + '</div>' +
+                        '</div>');
+                }
+                tl = '<div class="fqa-note-timeline' + (isOpen ? "" : " fn__none") + '" data-tl="' + i + '">' + parts.join("") + '</div>';
+            }
+            return '<div class="fqa-managed-row fqa-note-row' + (isOpen ? " is-open" : "") + '">' +
+                    '<div class="fqa-managed-main">' +
+                        '<div class="fqa-managed-title" title="' + self._esc(title) + '">' + self._esc(title) + '</div>' +
+                        '<div class="fqa-managed-sub">' +
+                            (when ? '<span class="fqa-note-when">' + self._esc(when) + '</span>' : "") +
+                            (c._missing
+                                ? (c._noinfo ? '卡片信息暂时读不到，仍可删除这条点评' : '这条点评的卡片已不存在')
+                                : self._esc(latest.text)) +
+                        '</div>' +
+                    '</div>' +
+                    (n > 1 ? '<button class="b3-button b3-button--outline fqa-managed-act" data-act="tl" data-idx="' + i + '">' + (isOpen ? "收起" : n + " 条") + '</button>' : "") +
+                    (c._missing ? "" : '<button class="b3-button b3-button--outline fqa-managed-act" data-act="open" data-idx="' + i + '">定位</button>') +
+                    '<button class="b3-button b3-button--outline fqa-managed-act" data-act="del" data-idx="' + i + '">删除</button>' +
+                '</div>' + tl;
+        };
+
+        var dlg;
+        try {
+            dlg = new Dialog({
+                title: "我的点评（" + cards.length + "）",
+                width: isMobile() ? "92vw" : "560px",
+                content: '<div class="b3-dialog__content fqa-managed fqa-note-list"></div>' +
+                    '<div class="b3-dialog__action">' +
+                        '<button class="b3-button b3-button--cancel" id="fqa-nt-close">关闭</button>' +
+                    '</div>'
+            });
+        } catch (e) {
+            showMessage("无法打开列表", 2000);
+            return;
+        }
+        if (dlg.element && this._reviewHostSelfMade()) {
+            dlg.element.style.zIndex = String(this._layerAbovePanel());
+        }
+        dlg.element.querySelector("#fqa-nt-close").addEventListener("click", function () { dlg.destroy(); });
+
+        var listEl = dlg.element.querySelector(".fqa-note-list");
+        var headEl = dlg.element.querySelector(".b3-dialog__header");
+
+        /** 数据变了只重画内容；列表空了就关掉对话框 */
+        var render = function () {
+            if (!cards.length) { dlg.destroy(); showMessage("点评已全部删除", 1600); return; }
+            if (headEl) { headEl.textContent = "我的点评（" + cards.length + "）"; }
+            listEl.innerHTML = cards.map(rowHtml).join("");
+            bind();
+        };
+
+        var dropCard = function (cardID) {
+            for (var i = cards.length - 1; i >= 0; i--) {
+                if (cards[i] && cards[i].cardID === cardID) { cards.splice(i, 1); }
+            }
+            delete openTls[cardID];
+        };
+
+        var bind = function () {
+            listEl.querySelectorAll(".fqa-managed-act").forEach(function (btn) {
+                btn.addEventListener("click", function () {
+                    var act = btn.getAttribute("data-act");
+                    var idx = parseInt(btn.getAttribute("data-idx"), 10);
+                    var card = cards[idx];
+                    if (!card) return;
+                    if (act === "tl") {
+                        var tl = listEl.querySelector('.fqa-note-timeline[data-tl="' + idx + '"]');
+                        if (!tl) return;
+                        tl.classList.toggle("fn__none");
+                        var open = !tl.classList.contains("fn__none");
+                        if (open) { openTls[card.cardID] = 1; } else { delete openTls[card.cardID]; }
+                        btn.textContent = open ? "收起" : ((self._noteOf(card) || { items: [] }).items.length + " 条");
+                        var row = btn.closest(".fqa-note-row");
+                        if (row) { row.classList.toggle("is-open", open); }
+                        return;
+                    }
+                    if (act === "open") {
+                        // 定位到卡源块：PC openTab 高亮；移动端 openMobileFileById（openTab 在移动端是空操作）
+                        try {
+                            var blockID = card.sourceID || card.sourceRootID;
+                            if (!blockID) { showMessage("拿不到卡源信息", 2000); return; }
+                            if (isMobile()) {
+                                openMobileFileById(self.app, blockID, ["cb-get-hl"]);
+                            } else {
+                                openTab({
+                                    app: self.app,
+                                    doc: { id: blockID, action: ["cb-get-focus", "cb-get-hl"] },
+                                    keepCursor: false
+                                });
+                            }
+                        } catch (e) { showMessage("定位失败", 2000); }
+                        return;
+                    }
+                    if (act === "del") {
+                        var n = (self._noteOf(card) || { items: [] }).items.length;
+                        self._confirm("删除点评",
+                            "删除这张卡的 <b>" + n + "</b> 条点评？该操作不可恢复。",
+                            function () {
+                                delete self._notes[card.cardID];
+                                self._saveNotes();
+                                dropCard(card.cardID);
+                                render();
+                            });
+                    }
+                });
+            });
+
+            // 时间线里删单条（删到 0 条时该卡从列表消失）
+            listEl.querySelectorAll(".fqa-note-hist-del").forEach(function (btn) {
+                btn.addEventListener("click", function (e) {
+                    e.stopPropagation();
+                    var idx = parseInt(btn.getAttribute("data-idx"), 10);
+                    var hi = parseInt(btn.getAttribute("data-hidx"), 10);
+                    var card = cards[idx];
+                    var rec = card && self._noteOf(card);
+                    if (!rec || !rec.items[hi]) return;
+                    if (rec.items.length <= 1) {
+                        self._confirm("删除点评", "这是这张卡最后一条点评，删除后整条记录都会消失。", function () {
+                            delete self._notes[card.cardID];
+                            self._saveNotes();
+                            dropCard(card.cardID);
+                            render();
+                        });
+                        return;
+                    }
+                    rec.items.splice(hi, 1);
+                    self._saveNotes();
+                    showMessage("已删除该条", 1400);
+                    render();          // 原地刷新，展开状态保留
+                });
+            });
+        };
+
+        render();
+    },
+
+    /** 稍后编辑 / 待编辑：先取当前 revisionID，避免覆盖另一窗口的修改 */
+    _v2EditLater: async function (card) {
+        var self = this;
+        var ent = await api.getEntity("card", card.cardID);
+        if (!ent || ent.code !== 0 || !ent.data || !ent.data.found) {
+            showMessage("读取卡片失败：" + ((ent && ent.msg) || "未知错误"), 3000);
+            return;
+        }
+        var rev = ent.data.revision || {};
+        var pending = (rev.payload && rev.payload.editLater) || null;
+        var revID = rev.revisionID || "";
+        var dlg;
+        try {
+            dlg = new Dialog({
+                title: pending ? "待编辑" : "稍后编辑",
+                width: isMobile() ? "92vw" : "460px",
+                content: '<div class="b3-dialog__content">' +
+                    '<div class="b3-label__text">' + (pending
+                        ? "这张卡已标记为待编辑。可以更新备注，或标记完成。"
+                        : "标记后这张卡会进入「待编辑」，方便之后统一处理（不改变复习排期）。") + '</div>' +
+                    '<div class="fn__hr"></div>' +
+                    '<textarea class="b3-text-field fn__block" id="fqa-el-note" rows="4" maxlength="4000" placeholder="备注（可选）">' +
+                        this._esc(pending ? (pending.note || "") : "") + '</textarea>' +
+                    '</div><div class="b3-dialog__action">' +
+                    '<button class="b3-button b3-button--cancel" id="fqa-el-cancel">取消</button><div class="fn__space"></div>' +
+                    (pending ? '<button class="b3-button b3-button--outline" id="fqa-el-done">标记完成</button><div class="fn__space"></div>' : '') +
+                    '<button class="b3-button b3-button--text" id="fqa-el-save">' + (pending ? "保存" : "标记待编辑") + '</button>' +
+                    '</div>'
+            });
+        } catch (e) {
+            showMessage("无法打开对话框", 2000);
+            return;
+        }
+        if (dlg.element && this._reviewHostSelfMade()) {
+            dlg.element.style.zIndex = String(this._layerAbovePanel());
+        }
+        var noteEl = dlg.element.querySelector("#fqa-el-note");
+        var saveBtn = dlg.element.querySelector("#fqa-el-save");
+        var doneBtn = dlg.element.querySelector("#fqa-el-done");
+        dlg.element.querySelector("#fqa-el-cancel").addEventListener("click", function() { dlg.destroy(); });
+
+        function submit(enabled) {
+            var note = enabled ? (noteEl.value || "").trim() : "";
+            api.setEditLater({
+                cardID: card.cardID,
+                enabled: enabled,
+                note: note,
+                expectedRevisionID: revID
+            }).then(function(res) {
+                if (!res || res.code !== 0) {
+                    showMessage("保存失败：" + ((res && res.msg) || "未知错误"), 3000);
+                    return;
+                }
+                dlg.destroy();
+                self._v2Render = self._v2Render || {};
+                delete self._v2Render["v2:" + card.cardID];
+                showMessage(enabled ? "已标记为待编辑" : "已标记完成", 1600);
+            }).catch(function() { showMessage("保存失败", 3000); });
+        }
+        saveBtn.addEventListener("click", function() { submit(true); });
+        if (doneBtn) { doneBtn.addEventListener("click", function() { submit(false); }); }
+        if (noteEl) { noteEl.focus(); }
+    },
+
+    /** 旗标子菜单（7 色 + 无旗标，颜色对齐原生 flashcardV2FlagColors） */
+    _v2FlagItems: function (card) {
+        var self = this;
+        var names = ["无旗标", "红", "橙", "绿", "蓝", "紫", "青", "粉"];
+        return FLAG_COLORS.map(function (color, flag) {
+            var item = {
+                id: "fqaFlag" + flag,
+                icon: flag === 0 ? "iconClose" : "iconBookmark",
+                label: names[flag],
+                checked: (card.flag || 0) === flag,
+                click: function() { self._v2SetFlag(card, flag); }
+            };
+            if (color) {
+                item.bind = function (element) {
+                    var svg = element.querySelector("svg");
+                    if (svg) { svg.style.color = color; }
+                };
+            }
+            return item;
+        });
+    },
+
+    _v2SetFlag: async function (card, flag) {
+        var res = await api.manage({ action: "setFlag", cardIDs: [card.cardID], flag: flag });
+        if (!res || res.code !== 0) {
+            showMessage("设置旗标失败：" + ((res && res.msg) || "未知错误"), 3000);
+            return;
+        }
+        card.flag = flag;
+        this._invalidateV2Cards();
+        showMessage(flag ? "已设置旗标" : "已清除旗标", 1200);
+    },
+
+    /**
+     * 标签选择（V2 的闪卡标签，不是思源块标签 #xxx#）。
+     * 内核 setTagAssignments 是整体替换，所以每次点了就提交当前全量集合。
+     */
+    _v2OpenTagPicker: async function (card, targetType) {
+        var self = this;
+        var tags = await api.tags();
+        var el = this._review.element ? this._review.element : this._review;
+        var btn = el ? el.querySelector(".fqa-review-more") : null;
+        var rect = btn ? btn.getBoundingClientRect() : { left: innerWidth - 60, bottom: 0 };
+        var current = (targetType === "card" ? (card.cardTagIDs || []) : (card.sourceTagIDs || [])).slice();
+        var menu = new Menu();
+        if (!tags.length) {
+            menu.addItem({
+                id: "noTag", type: "readonly",
+                label: "还没有闪卡标签<br><span class='ft__on-surface'>闪卡标签与笔记里的 #标签# 是两套体系</span>"
+            });
+        } else {
+            tags.forEach(function (t) {
+                menu.addItem({
+                    id: t.id,
+                    label: t.name,
+                    checked: current.indexOf(t.id) >= 0,
+                    click: function() { self._v2ToggleTag(card, targetType, t.id); }
+                });
+            });
+        }
+        menu.addSeparator();
+        menu.addItem({
+            id: "createTag", icon: "iconAdd", label: "新建标签…",
+            click: function() { self._v2CreateTag(card, targetType); }
+        });
+        menu.addItem({
+            id: "manageTag", icon: "iconEdit", label: "管理标签…",
+            click: function() { self._openTagManager(); }
+        });
+        this._openMenuAbove(menu, rect);
+    },
+
+    /**
+     * 标签管理：内核只有 saveTag（建/改名），没有删除接口，所以这里只做改名。
+     * 每行独立保存，改完即生效，不用整表提交。
+     */
+    _openTagManager: async function () {
+        var self = this;
+        var tags = await api.tags();
+        var rows = tags.map(function (t, i) {
+            return '<div class="fqa-tagmgr-row">' +
+                '<input class="b3-text-field fqa-tagmgr-input" data-idx="' + i + '" maxlength="60" value="' +
+                    self._esc(t.name) + '">' +
+                '<button class="b3-button b3-button--outline fqa-tagmgr-save" data-idx="' + i + '">保存</button>' +
+            '</div>';
+        }).join("");
+        if (!rows) {
+            rows = '<div class="fqa-managed-empty">还没有闪卡标签，用「新建标签…」创建</div>';
+        }
+
+        var dlg;
+        try {
+            dlg = new Dialog({
+                title: "管理闪卡标签（" + tags.length + "）",
+                width: isMobile() ? "92vw" : "520px",
+                content: '<div class="b3-dialog__content fqa-managed">' + rows + '</div>' +
+                    '<div class="b3-dialog__action">' +
+                        '<button class="b3-button b3-button--cancel" id="fqa-tm-close">关闭</button>' +
+                    '</div>'
+            });
+        } catch (e) {
+            showMessage("无法打开标签管理", 2000);
+            return;
+        }
+        if (dlg.element && this._reviewHostSelfMade()) {
+            dlg.element.style.zIndex = String(this._layerAbovePanel());
+        }
+        dlg.element.querySelector("#fqa-tm-close").addEventListener("click", function () { dlg.destroy(); });
+
+        dlg.element.querySelectorAll(".fqa-tagmgr-save").forEach(function (btn) {
+            btn.addEventListener("click", async function () {
+                var idx = parseInt(btn.getAttribute("data-idx"), 10);
+                var tag = tags[idx];
+                if (!tag) return;
+                var input = dlg.element.querySelector('.fqa-tagmgr-input[data-idx="' + idx + '"]');
+                var name = (input.value || "").trim();
+                if (!name) { input.focus(); return; }
+                if (name === tag.name) { showMessage("名字没变", 1200); return; }
+
+                btn.disabled = true;
+                btn.textContent = "保存中…";
+                var res = await api.saveTag({
+                    tagID: tag.id,
+                    name: name,
+                    expectedRevisionID: tag.revisionID,
+                    updatedAt: Date.now()
+                });
+                btn.disabled = false;
+                btn.textContent = "保存";
+                if (!res || res.code !== 0) {
+                    var msg = (res && res.msg) || "未知错误";
+                    if (/duplicated/i.test(msg)) { msg = "已有同名标签，换个名字试试"; }
+                    showMessage("改名失败：" + msg, 3000);
+                    return;
+                }
+                // 拿新 revisionID：下一次改名要用，否则会被并发校验拒掉
+                tag.name = name;
+                tag.revisionID = (res.data && res.data.revisionID) || tag.revisionID;
+                self._invalidateV2Cards();
+                self._invalidateTagsCache();
+                showMessage("已改名为「" + name + "」", 1600);
+            });
+        });
+    },
+
+    /** 新建闪卡标签，建成后直接挂到当前卡/卡源上 */
+    _v2CreateTag: function (card, targetType) {
+        var self = this;
+        var dlg;
+        try {
+            dlg = new Dialog({
+                title: "新建闪卡标签",
+                width: isMobile() ? "92vw" : "420px",
+                content: '<div class="b3-dialog__content">' +
+                    '<div class="b3-label__text">闪卡标签只用来组织卡片，和笔记里的 #标签# 是两套体系，不会显示在正文里。</div>' +
+                    '<div class="fn__hr"></div>' +
+                    '<input class="b3-text-field fn__block" id="fqa-tag-name" placeholder="标签名，例如「易错」「重点」" maxlength="60">' +
+                    '</div><div class="b3-dialog__action">' +
+                    '<button class="b3-button b3-button--cancel" id="fqa-tag-cancel">取消</button>' +
+                    '<div class="fn__space"></div>' +
+                    '<button class="b3-button b3-button--text" id="fqa-tag-save">创建并添加</button>' +
+                    '</div>'
+            });
+        } catch (e) {
+            showMessage("无法打开对话框", 2000);
+            return;
+        }
+        if (dlg.element && this._reviewHostSelfMade()) {
+            dlg.element.style.zIndex = String(this._layerAbovePanel());
+        }
+        var input = dlg.element.querySelector("#fqa-tag-name");
+        var saveBtn = dlg.element.querySelector("#fqa-tag-save");
+        dlg.element.querySelector("#fqa-tag-cancel").addEventListener("click", function () { dlg.destroy(); });
+
+        function submit() {
+            var name = (input.value || "").trim();
+            if (!name) { input.focus(); return; }
+            saveBtn.disabled = true;
+            saveBtn.textContent = "创建中…";
+            // 新建标签：tagID 由客户端生成（内核要求必填）
+            api.saveTag({ tagID: api.uuid(), name: name, updatedAt: Date.now() }).then(function (res) {
+                if (!res || res.code !== 0) {
+                    saveBtn.disabled = false;
+                    saveBtn.textContent = "创建并添加";
+                    var msg = (res && res.msg) || "未知错误";
+                    // 内核按"同级同名"去重，原文是 flashcard tag sibling name is duplicated at [xx]
+                    if (/duplicated/i.test(msg)) { msg = "已有同名标签，换个名字试试"; }
+                    showMessage("创建失败：" + msg, 3000);
+                    return;
+                }
+                var tagID = (res.data && res.data.entityID) || "";
+                dlg.destroy();
+                if (tagID) {
+                    self._v2AddTag(card, targetType, tagID).then(function (added) {
+                        showMessage(added ? "已创建并添加标签「" + name + "」" : "已创建标签「" + name + "」", 1800);
+                    });
+                } else {
+                    showMessage("已创建标签「" + name + "」", 1800);
+                }
+            }).catch(function () {
+                saveBtn.disabled = false;
+                saveBtn.textContent = "创建并添加";
+                showMessage("创建失败", 3000);
+            });
+        }
+
+        saveBtn.addEventListener("click", submit);
+        if (input) {
+            input.focus();
+            input.addEventListener("keydown", function (e) {
+                if (e.key === "Enter") { submit(); }
+            });
+        }
+    },
+
+    /** 确保某个标签挂到卡/卡源上（setTagAssignments 是整体替换，这里提交并集） */
+    _v2AddTag: async function (card, targetType, tagID) {
+        var key = targetType === "card" ? "cardTagIDs" : "sourceTagIDs";
+        var cur = (card[key] || []).slice();
+        if (cur.indexOf(tagID) < 0) { cur.push(tagID); }
+        var res = await api.setTags({
+            targetType: targetType,
+            targetIDs: [targetType === "card" ? card.cardID : card.sourceID],
+            tagIDs: cur
+        });
+        if (!res || res.code !== 0) {
+            showMessage("添加标签失败：" + ((res && res.msg) || "未知错误"), 3000);
+            return false;
+        }
+        card[key] = cur;
+        this._invalidateV2Cards();
+        return true;
+    },
+
+    _v2ToggleTag: async function (card, targetType, tagID) {
+        var key = targetType === "card" ? "cardTagIDs" : "sourceTagIDs";
+        var cur = (card[key] || []).slice();
+        var at = cur.indexOf(tagID);
+        var adding = at < 0;
+        if (adding) { cur.push(tagID); } else { cur.splice(at, 1); }
+        var res = await api.setTags({
+            targetType: targetType,
+            targetIDs: [targetType === "card" ? card.cardID : card.sourceID],
+            tagIDs: cur
+        });
+        if (!res || res.code !== 0) {
+            showMessage("设置标签失败：" + ((res && res.msg) || "未知错误"), 3000);
+            return;
+        }
+        card[key] = cur;
+        this._invalidateV2Cards();
+        showMessage((adding ? "已添加" : "已移除") + "标签（" + (targetType === "card" ? "闪卡" : "卡源") + "）", 1600);
+    },
+
+    /**
+     * 已暂停 / 待编辑两类卡的汇总列表。
+     * 这两类卡不会进正常队列，没有独立入口的话用户标记完就再也找不到——
+     * 表现就是"我的卡丢了"。列表里可以直接恢复 / 标记完成。
+     */
+    _openManagedList: async function (kind) {
+        var self = this;
+        var isSusp = kind === "suspended";
+        var pack = await this._v2ManagedCards(isSusp ? "suspended" : "editLater");
+        var cards = (pack && pack.cards) || [];
+        var titles = (pack && pack.titles) || {};
+
+        var rows = cards.map(function (c, i) {
+            var title = titles[c.sourceRootID] || c.sourceRootID || "（未知文档）";
+            var sub;
+            if (isSusp) {
+                sub = c.stateName === "new" ? "新卡 · 未开始"
+                    : (c.due ? "到期 " + self._fmtDate(c.due) : "学习中");
+            } else {
+                sub = (c.editLater && c.editLater.note) ? self._esc(c.editLater.note) : "（无备注）";
+            }
+            return '<div class="fqa-managed-row">' +
+                '<div class="fqa-managed-main">' +
+                    '<div class="fqa-managed-title" title="' + self._esc(title) + '">' + self._esc(title) + '</div>' +
+                    '<div class="fqa-managed-sub">' + sub + '</div>' +
+                '</div>' +
+                '<button class="b3-button b3-button--outline fqa-managed-act" data-idx="' + i + '" data-act="' +
+                    (isSusp ? "restore" : "done") + '">' + (isSusp ? "恢复" : "完成") + '</button>' +
+                (isSusp ? "" : '<button class="b3-button b3-button--outline fqa-managed-act" data-idx="' + i +
+                    '" data-act="note">备注</button>') +
+            '</div>';
+        }).join("");
+
+        if (!rows) {
+            rows = '<div class="fqa-managed-empty">' +
+                (isSusp ? "没有被暂停的卡片" : "没有待编辑的卡片") + '</div>';
+        }
+
+        var dlg;
+        try {
+            dlg = new Dialog({
+                title: (isSusp ? "已暂停的卡片" : "待编辑的卡片") + "（" + cards.length + "）",
+                width: isMobile() ? "92vw" : "560px",
+                content: '<div class="b3-dialog__content fqa-managed">' + rows + '</div>' +
+                    '<div class="b3-dialog__action">' +
+                        '<button class="b3-button b3-button--cancel" id="fqa-mg-close">关闭</button>' +
+                    '</div>'
+            });
+        } catch (e) {
+            showMessage("无法打开列表", 2000);
+            return;
+        }
+        if (dlg.element && this._reviewHostSelfMade()) {
+            dlg.element.style.zIndex = String(this._layerAbovePanel());
+        }
+        dlg.element.querySelector("#fqa-mg-close").addEventListener("click", function () { dlg.destroy(); });
+
+        dlg.element.querySelectorAll(".fqa-managed-act").forEach(function (btn) {
+            btn.addEventListener("click", async function () {
+                var card = cards[parseInt(btn.getAttribute("data-idx"), 10)];
+                if (!card) return;
+                // 「备注」直接复用稍后编辑对话框（能改备注也能标完成），改完回来刷新列表
+                if (btn.getAttribute("data-act") === "note") {
+                    dlg.destroy();
+                    self._v2EditLater(card);
+                    return;
+                }
+                btn.disabled = true;
+                btn.textContent = "处理中…";
+                var ok = isSusp ? await self._v2RestoreCard(card) : await self._v2CompleteEdit(card);
+                if (ok) {
+                    dlg.destroy();
+                    self._openManagedList(kind);   // 重新拉一次，剩余数量实时更新
+                } else {
+                    btn.disabled = false;
+                    btn.textContent = isSusp ? "恢复" : "完成";
+                }
+            });
+        });
+    },
+
+    /** 恢复一张被暂停的卡 */
+    _v2RestoreCard: async function (card) {
+        var res = await api.manage({ action: "resume", cardIDs: [card.cardID] });
+        if (!res || res.code !== 0) {
+            showMessage("恢复失败：" + ((res && res.msg) || "未知错误"), 3000);
+            return false;
+        }
+        this._invalidateV2Cards();
+        this._invalidateTagsCache();
+        showMessage("已恢复复习", 1400);
+        return true;
+    },
+
+    /** 把一张卡从「待编辑」标记完成（要先取最新 revisionID） */
+    _v2CompleteEdit: async function (card) {
+        var ent = await api.getEntity("card", card.cardID);
+        if (!ent || ent.code !== 0 || !ent.data || !ent.data.found) {
+            showMessage("读取卡片失败：" + ((ent && ent.msg) || "未知错误"), 3000);
+            return false;
+        }
+        var revID = (ent.data.revision || {}).revisionID || "";
+        var res = await api.setEditLater({ cardID: card.cardID, enabled: false, expectedRevisionID: revID });
+        if (!res || res.code !== 0) {
+            showMessage("操作失败：" + ((res && res.msg) || "未知错误"), 3000);
+            return false;
+        }
+        this._invalidateV2Cards();
+        showMessage("已标记完成", 1400);
+        return true;
     },
 
     /** 设置到期时间（对齐原生：batchSetRiffCardsDueTime，随后移除当前卡） */
@@ -1335,9 +3806,20 @@ module.exports = {
                 var days = parseInt(input.value, 10);
                 if (!days || days < 1) { showMessage("请输入有效天数", 2000); return; }
                 var due = self._dueStr(days);
-                fetchSyncPost("/api/riff/batchSetRiffCardsDueTime", {
-                    cardDues: [{ id: card.cardID, due: due }]
-                }).then(function(res) {
+                var req;
+                if (card._v2) {
+                    // V2：setDue 收毫秒时间戳（旧接口收 "YYYY-MM-DD HH:mm:ss"）
+                    req = api.manage({
+                        action: "setDue",
+                        cardIDs: [card.cardID],
+                        due: Date.now() + days * 86400000
+                    });
+                } else {
+                    req = fetchSyncPost("/api/riff/batchSetRiffCardsDueTime", {
+                        cardDues: [{ id: card.cardID, due: due }]
+                    });
+                }
+                req.then(function(res) {
                     if (res && res.code === 0) {
                         // 对齐原生：移除当前卡，index 回退让下一张顶上
                         self._invalidateTagsCache();   // 到期分布已变，标签统计缓存失效
@@ -1361,21 +3843,69 @@ module.exports = {
 
     /** 重置卡片（对齐原生：resetRiffCards，转为新卡） */
 
-    _resetCard: async function (card) {
+    /** 轻量确认框：不依赖 SDK 是否导出 confirmDialog，打不开时也不阻塞操作 */
+    _confirm: function (title, text, onOk) {
+        var dlg;
         try {
-            var res = await fetchSyncPost("/api/riff/resetRiffCards", {
-                type: this._cardType === "deck" ? "all" : this._cardType,
-                id: this._cardID,
-                deckID: QUICK_DECK_ID,
-                blockIDs: [card.blockID]
+            dlg = new Dialog({
+                title: title,
+                width: isMobile() ? "92vw" : "420px",
+                content: '<div class="b3-dialog__content"><div class="b3-label__text">' + text + '</div></div>' +
+                    '<div class="b3-dialog__action">' +
+                        '<button class="b3-button b3-button--cancel" id="fqa-cf-no">取消</button>' +
+                        '<div class="fn__space"></div>' +
+                        '<button class="b3-button b3-button--text" id="fqa-cf-yes">确定</button>' +
+                    '</div>'
             });
+        } catch (e) {
+            if (onOk) { onOk(); }
+            return;
+        }
+        if (dlg.element && this._reviewHostSelfMade()) {
+            dlg.element.style.zIndex = String(this._layerAbovePanel());
+        }
+        dlg.element.querySelector("#fqa-cf-no").addEventListener("click", function () { dlg.destroy(); });
+        dlg.element.querySelector("#fqa-cf-yes").addEventListener("click", function () {
+            dlg.destroy();
+            if (onOk) { onOk(); }
+        });
+    },
+
+    /** 重置是不可逆操作，先确认（对齐原生 confirmDialog + resetCardTip） */
+    _resetCard: function (card) {
+        var self = this;
+        this._confirm("重置", "重置后这张卡会变回新卡，复习次数清零，且不可撤销。确定继续？", function () {
+            self._doResetCard(card);
+        });
+    },
+
+    _doResetCard: async function (card) {
+        try {
+            var res;
+            if (card && card._v2) {
+                // V2：reset 会把复习状态整体回到 new（保留暂停/埋藏标记）
+                res = await api.manage({ action: "reset", cardIDs: [card.cardID] });
+                if (res && res.code === 0) { this._invalidateV2Cards(); }
+            } else {
+                res = await fetchSyncPost("/api/riff/resetRiffCards", {
+                    type: this._cardType === "deck" ? "all" : this._cardType,
+                    id: this._cardID,
+                    deckID: QUICK_DECK_ID,
+                    blockIDs: [card.blockID]
+                });
+            }
             if (res && res.code === 0) {
                 this._invalidateTagsCache();   // 卡片状态已变，标签统计缓存失效
                 card.lapses = 0;
                 card.reps = 0;
                 card.state = 0;
+                card.stateName = "new";
+                card.due = 0;
+                card.scheduledDays = 0;
+                card.stateRevisionID = "";
                 card.lastReview = -62135596800000;
                 card.nextDues = { "1": "1 分钟", "2": "5 分钟", "3": "10 分钟", "4": "6 天" };
+                if (this._v2Render) { delete this._v2Render["v2:" + card.cardID]; }
                 if (this._cardsData) {
                     this._cardsData.unreviewedOldCardCount = Math.max(0, (this._cardsData.unreviewedOldCardCount || 0) - 1);
                     this._cardsData.unreviewedNewCardCount = (this._cardsData.unreviewedNewCardCount || 0) + 1;
@@ -1395,10 +3925,21 @@ module.exports = {
 
     _removeCard: async function (card) {
         try {
-            var res = await fetchSyncPost("/api/transaction", {
-                undo: [{ action: "removeFlashcards", deckID: QUICK_DECK_ID, blockIDs: [card.blockID] }],
-                redo: []
-            });
+            var res;
+            if (card && card._v2) {
+                // V2 下删卡走兼容层的 removeRiffCards（内部转成移除 legacy 卡源），
+                // 直接改 transaction 的 removeFlashcards 不会清掉 V2 的卡源记录。
+                res = await fetchSyncPost("/api/riff/removeRiffCards", {
+                    deckID: card.deckID || "",
+                    blockIDs: [card.blockID]
+                });
+                if (res && res.code === 0) { this._invalidateV2Cards(); }
+            } else {
+                res = await fetchSyncPost("/api/transaction", {
+                    undo: [{ action: "removeFlashcards", deckID: QUICK_DECK_ID, blockIDs: [card.blockID] }],
+                    redo: []
+                });
+            }
             if (res && res.code === 0) {
                 this._invalidateTagsCache();   // 卡片已删除，标签统计缓存失效
                 this._decCardCount(card);
@@ -1434,13 +3975,15 @@ module.exports = {
         this._history = [];
     },
 
-    _pushAction: function (card, type) {
+    _pushAction: function (card, type, wasNewOverride) {
         if (!this._session) { this._resetSession(); }
-        var wasNew = !!(card && card.state === 0);
+        // V2 评分会回填 card.state，所以调用方可传入"评前是否新卡"
+        var wasNew = (typeof wasNewOverride === "boolean") ? wasNewOverride : !!(card && card.state === 0);
         this._history.push({
             card: card,
             type: String(type),
             wasNew: wasNew,
+            v2EventID: card && card._lastEventID ? card._lastEventID : "",
             idx: this._idx,
             cards: (this._cards || []).slice(),
             cardsData: this._cardsData ? Object.assign({}, this._cardsData, { cards: (this._cards || []).slice() }) : null
@@ -1479,6 +4022,33 @@ module.exports = {
         return m ? (h + " 小时 " + m + " 分") : (h + " 小时");
     },
 
+    /**
+     * 完成页的「今日累计」：本次 chips 只反映这一次，这里补上今天全天。
+     * 数据来自 getStatistics（from = 今天 0 点 → series 只有一个点）。
+     */
+    _fillTodaySummary: async function (dlg) {
+        var el = dlg && dlg.querySelector ? dlg.querySelector("[data-today]") : null;
+        if (!el) return;
+        var now = Date.now();
+        var d0 = new Date();
+        d0.setHours(0, 0, 0, 0);
+        var res;
+        try {
+            res = await api.statistics({ from: d0.getTime(), to: now, now: now });
+        } catch (e) {
+            return;
+        }
+        // 面板可能已经关掉，异步回来要重新确认节点还在
+        if (!el.isConnected) return;
+        if (!res || res.code !== 0) { el.textContent = ""; return; }
+        var pt = ((res.data || {}).series || [])[0];
+        if (!pt || !pt.reviews) { el.textContent = "今天还没有其他复习记录"; return; }
+        var acc = pt.reviews > 0 ? Math.round((pt.correct || 0) / pt.reviews * 100) : 0;
+        var mins = Math.round((pt.durationTotalMS || 0) / 60000);
+        el.innerHTML = "今日累计 <b>" + (pt.uniqueCards || 0) + "</b> 张 · 正确率 <b>" + acc + "%</b>" +
+            (mins > 0 ? " · 用时 " + mins + " 分钟" : "");
+    },
+
     _renderDone: function (dlg) {
         var self = this;
         var s = this._session || { t0: Date.now(), rated: 0, forgot: 0, newRated: 0, skipped: 0 };
@@ -1489,18 +4059,21 @@ module.exports = {
         if (s.newRated) { chips.push('<div class="fqa-done-chip"><b>' + s.newRated + '</b><span>新卡</span></div>'); }
         if (s.skipped) { chips.push('<div class="fqa-done-chip"><b>' + s.skipped + '</b><span>跳过</span></div>'); }
         dlg.querySelector(".fqa-review-progress").textContent = "完成";
-        this._syncNewBadge(dlg, null);
+        this._syncCardBadges(dlg, null);
         var doneEl = dlg.querySelector(".card__block");
         doneEl.innerHTML =
             '<div class="fqa-done">' +
                 '<div class="fqa-done-title">本次复习完成</div>' +
                 '<div class="fqa-done-stats">' + chips.join("") + '</div>' +
                 '<div class="fqa-done-time">用时 ' + this._fmtDuration(sec) + '</div>' +
+                '<div class="fqa-done-today" data-today></div>' +
             '</div>';
+        this._fillTodaySummary(dlg);
         dlg.querySelector(".fqa-actions-before").classList.remove("fn__none");
         dlg.querySelector(".fqa-actions-after").classList.add("fn__none");
         dlg.querySelector(".fqa-btn-reveal").classList.add("fn__none");
         dlg.querySelectorAll(".fqa-btn-skip").forEach(function(b) { b.classList.add("fn__none"); });
+        this._syncFootTools(null, dlg);   // 完成页没有卡，工具行一并收掉
         dlg.querySelectorAll(".fqa-btn-prev").forEach(function(btn) {
             btn.textContent = "← 撤销上一步";
             if (self._history && self._history.length) { btn.removeAttribute("disabled"); }
@@ -1524,6 +4097,39 @@ module.exports = {
         try {
             var last = this._popAction();
             if (!last) return;
+
+            // V2：评分已真正提交到内核，必须 undoReview 才能重评，
+            // 否则同一个 stateRevisionID 再评一次会二次累加 reps（旧版只是 UI 回退，没有这个问题）。
+            if (last.card && last.card._v2 && last.v2EventID) {
+                var u = await api.undoReview({
+                    reviewEventID: last.v2EventID,
+                    cardID: last.card.cardID,
+                    undoneAt: Date.now()
+                });
+                if (!u || u.code !== 0) {
+                    if (this._session && String(last.type) !== "-3") {
+                        this._session.rated = (this._session.rated || 0) + 1;
+                        if (String(last.type) === "1") { this._session.forgot = (this._session.forgot || 0) + 1; }
+                    }
+                    showMessage("撤销失败：" + ((u && u.msg) || "未知错误"), 3000);
+                    return;
+                }
+                var rs = (u.data && u.data.restoredState) || null;
+                if (rs) {
+                    last.card.stateRevisionID = rs.stateRevisionID || last.card.stateRevisionID;
+                    last.card.reps = rs.reps || 0;
+                    last.card.lapses = rs.lapses || 0;
+                    last.card.lastReview = rs.lastReview || 0;
+                    last.card.due = rs.due || 0;
+                    last.card.scheduledDays = rs.scheduledDays || 0;
+                    last.card.state = rs.state === "new" ? 0 : (rs.state === "review" ? 2 : 1);
+                    last.card.stateName = rs.state || last.card.stateName;
+                }
+                last.card._lastEventID = "";
+                this._invalidateV2Cards();
+                this._v2Render = {};   // 间隔文案随排期回退，缓存作废
+            }
+
             this._cards = last.cards;
             this._cardsData = last.cardsData;
             this._idx = last.idx;
@@ -1531,6 +4137,8 @@ module.exports = {
             this._emitFlashcardAction("-2", last.card);
             if (String(last.type) === "-3") {
                 showMessage("已撤销跳过", 1200);
+            } else if (last.card && last.card._v2) {
+                showMessage("已撤销上一次评分", 1500);
             } else {
                 showMessage("已回到上一张，请重新评分", 1500);
             }
@@ -1635,6 +4243,9 @@ module.exports = {
     _closeReview: function () {
         if (this._doneTimer) { clearTimeout(this._doneTimer); this._doneTimer = null; }
         this._unbindKeys();
+        this._unbindPathResize();
+        this._curPathEntry = null;
+        this._disableKeepAwake();
         // 页签版：关闭复习页签
         this._closeReviewTabs();
         if (this._review) {
@@ -1705,67 +4316,253 @@ module.exports = {
             '<span class="fqa-stats__sep">·</span>' +
             '<span class="fqa-stats__item">遗忘 <b>' + lapses + '</b> 次</span>' +
             '<span class="fqa-stats__sep">·</span>' +
-            '<span class="fqa-stats__item">上次复习 <b>' + dateStr + '</b></span>';
+            '<span class="fqa-stats__item">上次 <b>' + dateStr + '</b></span>';
         // 文档路径行（异步，切卡防串）
         this._renderStatsPath(card.blockID);
     },
 
-    /** 文档路径行（路径显示缓存 + 切卡防串） */
+    /**
+     * 文档路径行（路径显示缓存 + 切卡防串）。
+     * 内核 getBlockBreadcrumb 已把「当前块」的 name 置空，不能再按数组末项一刀切，
+     * 否则会把最近的标题裁掉。仅当末项 id 仍是制卡块时才丢掉。
+     * PC：路径行只显示「文档定位段」（笔记本/上级文档/…/本文档），
+     * 太长时按 / 逐级收（笔记本/…/本文档 → 本文档），完整链仍放悬停 title。
+     * 移动端：NodeDocument 名是「笔记本 + hPath」（笔记本/…/文档），只显示笔记本 > 文档。
+     */
 
     _renderStatsPath: function (blockId) {
         if (!blockId) return;
         var self = this;
-        if (this._pathCache[blockId] !== undefined) {
-            this._updatePathLine(this._pathCache[blockId]);
+        var cached = this._pathCache[blockId];
+        if (cached && typeof cached === "object") {
+            this._updatePathLine(cached);
             return;
         }
-        this._updatePathLine("…");
+        this._updatePathLine("…", true);
         fetchSyncPost("/api/block/getBlockBreadcrumb", { id: blockId, excludeTypes: [] }).then(function(res) {
-            if (res && res.code === 0 && res.data && res.data.length) {
-                // 缓存文档 rootID（统计条点击打开文档用）
-                if (res.data[0] && res.data[0].id) {
-                    self._rootIdCache[blockId] = res.data[0].id;
-                }
-                var names = [];
-                for (var i = 0; i < res.data.length; i++) {
-                    if (res.data[i].name) names.push(res.data[i].name);
-                }
-                var path = names.join(" > ");
-                self._pathCache[blockId] = path;
-                // 已切卡则忽略本次结果
-                if (!self._cards[self._idx] || self._cards[self._idx].blockID !== blockId) return;
-                self._updatePathLine(path);
+            if (!self._cards[self._idx] || self._cards[self._idx].blockID !== blockId) return;
+            if (!(res && res.code === 0 && res.data && res.data.length)) {
+                self._updatePathLine("", true);
+                return;
             }
-        }).catch(function() { /* 路径加载失败保持占位 */ });
+            var entry = self._breadcrumbEntry(res.data, blockId);
+            self._pathCache[blockId] = entry;
+            if (!self._cards[self._idx] || self._cards[self._idx].blockID !== blockId) return;
+            self._updatePathLine(entry);
+        }).catch(function() {
+            if (!self._cards[self._idx] || self._cards[self._idx].blockID !== blockId) return;
+            self._updatePathLine("", true);
+        });
     },
 
-    /** 更新路径行文本（转义安全） */
+    /**
+     * 把面包屑整理成 { docSeg, headings, names, text, title, mobileText }。
+     * name 经内核 EscapeHTML，这里还原。
+     * · docSeg  = 「文档定位段」= 内核 NodeDocument 的 name，形如「笔记本/上级文档/…/本文档」（用 / 分隔）
+     * · headings= 文档内各级标题（从上层到下层）
+     * PC 路径行只显示 docSeg（太长时按 / 逐级收），标题不再进路径行；悬停 title 仍是完整链。
+     */
+    _breadcrumbEntry: function (data, blockId) {
+        var crumbs = [];
+        var docName = "";
+        var list = data || [];
+        for (var i = 0; i < list.length; i++) {
+            var item = list[i] || {};
+            var name = this._unescapeBreadcrumb(item.name);
+            if (item.type === "NodeDocument" && name) docName = name;
+            if (name) crumbs.push({ id: item.id, name: name, type: item.type });
+        }
+        // 内核已把「当前块自己」的 name 置空，这里再兜底丢一次
+        if (crumbs.length && String(crumbs[crumbs.length - 1].id) === String(blockId)) {
+            crumbs.pop();
+        }
+        var names = crumbs.map(function (c) { return c.name; });
+        if (!names.length && docName) names = [docName];
+        // 标题层级：剔除文档定位段那一项
+        var headings = crumbs
+            .filter(function (c) { return c.type !== "NodeDocument"; })
+            .map(function (c) { return c.name; });
+        return {
+            docSeg: docName || (names.length ? names[0] : ""),
+            headings: headings,
+            names: names,
+            text: names.join(" > "),
+            title: names.join(" > "),
+            mobileText: this._mobileNotebookDocPath(docName, names)
+        };
+    },
 
-    _updatePathLine: function (text) {
+    _unescapeBreadcrumb: function (name) {
+        if (name == null || name === "") return "";
+        return String(name)
+            .replace(/&lt;/g, "<")
+            .replace(/&gt;/g, ">")
+            .replace(/&quot;|&#34;/g, '"')
+            .replace(/&#39;|&apos;/g, "'")
+            .replace(/&amp;/g, "&")
+            .replace(/\s+/g, " ")
+            .trim();
+    },
+
+    /** 移动端路径：笔记本名 > 文档名（文档面包屑名常为「笔记本/…/文档」） */
+    _mobileNotebookDocPath: function (docName, names) {
+        var segs = String(docName || "").split("/").filter(function (s) { return !!s; });
+        if (segs.length >= 2) {
+            return segs[0] + " > " + segs[segs.length - 1];
+        }
+        if (segs.length === 1) {
+            return segs[0];
+        }
+        if (names && names.length >= 2) {
+            return names[0] + " > " + names[names.length - 1];
+        }
+        return (names && names[0]) || "";
+    },
+
+    /**
+     * 更新路径行文本（转义安全）；title 为完整链（文档定位段 + 各级标题），悬停可看。
+     * entry 形如 { docSeg, headings, names, text, title } —— PC 只显示 docSeg（文档定位段），
+     * 按容器实际宽度决定收到哪一级；移动端用 mobileText。
+     */
+
+    _updatePathLine: function (entry, isPlaceholder) {
         var el = this._review.element ? this._review.element : this._review;
         var pEl = el ? el.querySelector(".fqa-stats__path-text") : null;
         if (!pEl) return;
-        var div = document.createElement("div");
-        div.textContent = text || "";
-        pEl.innerHTML = div.innerHTML;
+        if (isPlaceholder || !entry) {
+            // 加载中占位 / 无路径：只写文本，不动 title
+            pEl.textContent = entry ? String(entry) : "";
+            return;
+        }
+        // 记住本卡的完整层级，供窗口尺寸变化后重算
+        this._curPathEntry = entry;
+        var text = isMobile() ? (entry.mobileText || entry.text) : this._fitPathText(pEl, entry);
+        pEl.textContent = text || "";
+        if (entry.title) { pEl.title = entry.title; }
+        else { pEl.removeAttribute("title"); }
     },
 
-    /** 点击统计条 → 打开当前卡片所在文档（仅 PC） */
+    /**
+     * PC 路径行按可用宽度自适应（只显示「文档定位段」）。候选从长到短：
+     *   笔记本/上级文档/…/本文档  →  笔记本/…/本文档  →  本文档
+     * 挑第一个放得下的；都放不下就给「本文档」交给 CSS 兜底。
+     * 没有文档定位段时退回按标题层级逐级省略（「… > 」前缀）。
+     */
+    _fitPathText: function (pEl, entry) {
+        if (!entry) return "";
+        var docSeg = entry.docSeg || "";
+        var avail = pEl.clientWidth || 0;
+        if (!avail) {
+            // 元素此刻是空的：CSS 对 :empty 设了 display:none → 量不到宽度。
+            // 先写上候选最长的那条让它恢复可见、可测量，再重读一次宽度（读 clientWidth 会强制同步布局）。
+            pEl.textContent = docSeg || entry.text || "";
+            avail = pEl.clientWidth || 0;
+        }
+        if (docSeg) {
+            var cands = this._docPathCandidates(docSeg);
+            if (!avail) return cands[0];                        // 仍量不到：给最长的，交给 CSS 兜底
+            for (var i = 0; i < cands.length; i++) {
+                if (this._textFits(pEl, cands[i], avail)) return cands[i];
+            }
+            return cands[cands.length - 1];
+        }
+        // 兜底：没有文档定位段（极少见）→ 退回标题层级逐级省略
+        var names = entry.names || [];
+        if (!names.length) return entry.text || "";
+        var full = names.join(" > ");
+        if (!avail) return full;
+        for (var k = names.length; k >= 1; k--) {
+            var candidate = (k === names.length) ? full : "… > " + names.slice(names.length - k).join(" > ");
+            if (this._textFits(pEl, candidate, avail)) return candidate;
+        }
+        return names[names.length - 1];
+    },
 
-    _openStatsDoc: function () {
+    /**
+     * 文档定位段太长时的收敛候选（从长到短）：
+     *   ① 笔记本/上级文档/…/本文档   ② 笔记本/…/本文档   ③ 本文档
+     * 保留「笔记本」（来源）与「本文档」（身份）这两头，中间的上级文档层级先丢。
+     */
+    _docPathCandidates: function (docSeg) {
+        var segs = String(docSeg).split("/").filter(function (s) { return s !== ""; });
+        if (segs.length <= 1) return [String(docSeg)];
+        if (segs.length === 2) return [segs.join("/"), segs[1]];
+        var last = segs[segs.length - 1];
+        return [segs.join("/"), segs[0] + "/…/" + last, last];
+    },
+
+    /** 量一段文本在给定元素里的渲染宽度是否不超过可用宽度（用 canvas 避免反复 reflow） */
+    _textFits: function (pEl, text, avail) {
+        var w = this._measureText(pEl, text);
+        // 量不到宽度时保守放行（交给 CSS 的 text-overflow 兜底），宁可多显示也别把内容截没了
+        if (!w) return true;
+        return w <= avail + 1;
+    },
+
+    /** canvas measureText（按元素当前字体），失败返回 0 */
+    _measureText: function (pEl, text) {
+        try {
+            if (!this._measureCtx) {
+                this._measureCtx = document.createElement("canvas").getContext("2d");
+            }
+            var ctx = this._measureCtx;
+            if (!ctx) return 0;
+            var cs = window.getComputedStyle(pEl);
+            var font = (cs.fontWeight || "400") + " " + (cs.fontSize || "16px") + " " + (cs.fontFamily || "sans-serif");
+            ctx.font = font;
+            return ctx.measureText(text).width + (parseFloat(cs.letterSpacing) || 0) * text.length;
+        } catch (e) {
+            return 0;
+        }
+    },
+
+    /**
+     * 点击统计条 / 文档路径行 → 直接跳转到当前卡片在文档中的位置（块级定位 + 高亮）。
+     * · doc.id 直接传「制卡块 id」：思源自会打开该块所属文档并聚焦高亮（SDK 语义即块 id）
+     * · PC 用 openTab；移动端用 openMobileFileById —— openTab 在移动端是空操作
+     * · 跳转前先收起会遮挡目标文档的宿主（Dialog / 自研全屏面板）；
+     *   页签宿主不遮挡正文，保持不动以留住复习进度
+     */
+
+    _jumpToCardBlock: function () {
         var card = this._cards[this._idx];
         if (!card || !card.blockID) return;
-        var rootId = this._rootIdCache[card.blockID];
-        if (rootId) { window.open("siyuan://blocks/" + rootId, "_blank"); return; }
-        var self = this;
-        fetchSyncPost("/api/block/getBlockInfo", { id: card.blockID }).then(function(res) {
-            if (res && res.code === 0 && res.data && res.data.rootID) {
-                self._rootIdCache[card.blockID] = res.data.rootID;
-                window.open("siyuan://blocks/" + res.data.rootID, "_blank");
+        var blockId = String(card.blockID).trim();
+        if (!blockId) return;
+
+        // 遮挡层先关闭（否则跳转发生在遮罩之后，用户看不到目标文档）
+        var hostEl = this._review && this._review.element ? this._review.element : this._review;
+        var covering = this._reviewHostSelfMade() ||
+            !!(hostEl && hostEl.classList && hostEl.classList.contains("fqa-dialog"));
+        if (covering) {
+            try { this._closeReview(); } catch (e) { /* 关闭失败不阻断跳转 */ }
+        }
+
+        var fail = function () { showMessage("无法定位该闪卡所在块", 2000); };
+        try {
+            // cb-get-context：长文档按块上下加载，否则只高亮、动态加载窗口里没有该块
+            if (isMobile()) {
+                if (typeof openMobileFileById === "function") {
+                    openMobileFileById(this.app, blockId, ["cb-get-hl", "cb-get-context", "cb-get-rootscroll"]);
+                } else {
+                    window.open("siyuan://blocks/" + blockId, "_blank");
+                }
+            } else if (typeof openTab === "function") {
+                var opened = openTab({
+                    app: this.app,
+                    doc: { id: blockId, action: ["cb-get-focus", "cb-get-hl", "cb-get-context"] },
+                    keepCursor: false,
+                    removeCurrentTab: false
+                });
+                if (opened && typeof opened.then === "function") {
+                    opened.then(function () {}, fail);
+                }
             } else {
-                showMessage("无法定位文档", 2000);
+                window.open("siyuan://blocks/" + blockId, "_blank");
             }
-        }).catch(function() { showMessage("无法定位文档", 2000); });
+        } catch (e) {
+            fail();
+        }
     },
 
 
@@ -1781,13 +4578,18 @@ module.exports = {
         }
 
         var card = this._cards[this._idx];
+        // Flashcard V2：渲染模型 → 批量块 DOM（一条完全不同的取内容路径）
+        if (card && card._v2) {
+            await this._renderCardV2(card, dlg);
+            return;
+        }
         var cachedDom = this._domCache[card.blockID];
         if (!cachedDom) {
             this._showCardLoading();
         }
 
         dlg.querySelector(".fqa-review-progress").textContent = this._progressText();
-        this._syncNewBadge(dlg, card);
+        this._syncCardBadges(dlg, card);
         var statsBar = dlg.querySelector(".fqa-stats");
         if (statsBar) { statsBar.classList.remove("fn__none"); }
 
@@ -1846,10 +4648,112 @@ module.exports = {
 
         dlg.querySelector(".fqa-actions-before").classList.remove("fn__none");
         dlg.querySelector(".fqa-actions-after").classList.add("fn__none");
+        this._syncFootTools(card, dlg);
 
         // 预取后两张 DOM，翻卡时少等一次 getBlockDOM
         if (this._cards[this._idx + 1]) { this._prefetchCardDom(this._cards[this._idx + 1]); }
         if (this._cards[this._idx + 2]) { this._prefetchCardDom(this._cards[this._idx + 2]); }
+    },
+
+    /**
+     * V2 卡片渲染：getRenderModel → references → getBlockDOMs → 拼 HTML。
+     * 与旧路径的差异只有取内容方式；卡片区 DOM、图片处理、挖空遮盖全部复用，
+     * 因为 getBlockDOMs 返回的就是块自身元素（自带 data-node-id 与 custom-riff-decks，
+     * 实测迁移后的卡属性仍在，所以 index.css 的遮挡锚点无需改动）。
+     */
+    _renderCardV2: async function (card, dlg) {
+        var self = this;
+        if (!card || !dlg) return;
+
+        dlg.querySelector(".fqa-review-progress").textContent = this._progressText();
+        this._syncCardBadges(dlg, card);
+        var statsBar = dlg.querySelector(".fqa-stats");
+        if (statsBar) { statsBar.classList.remove("fn__none"); }
+        dlg.querySelector(".fqa-btn-reveal").classList.remove("fn__none");
+        dlg.querySelectorAll(".fqa-btn-skip").forEach(function (b) { b.classList.remove("fn__none"); });
+        dlg.querySelectorAll(".fqa-btn-prev").forEach(function (btn) {
+            btn.textContent = "← 上一步";
+            if (self._history && self._history.length) { btn.removeAttribute("disabled"); }
+            else { btn.setAttribute("disabled", "disabled"); }
+        });
+
+        var cacheKey = "v2:" + card.cardID;
+        this._v2Render = this._v2Render || {};
+        var built = this._v2Render[cacheKey];
+        if (!built) { this._showCardLoading(); }
+
+        if (!built) {
+            built = await RENDER.build(card.cardID, { withIntervals: true });
+            if (built) {
+                var keys = Object.keys(this._v2Render);
+                if (keys.length >= 12) { delete this._v2Render[keys[0]]; }
+                this._v2Render[cacheKey] = built;
+            }
+        }
+
+        var blockEl = dlg.querySelector(".card__block");
+
+        if (!built) {
+            if (blockEl) { blockEl.innerHTML = '<div class="fqa-empty-card">无法加载卡片内容</div>'; }
+            this._renderStats(card);
+            return;
+        }
+
+        // 回填数据层拿不到的两项：精确块 ID（路径行/跳转用）与各档间隔
+        card.blockID = built.primaryBlockID || card.blockID;
+        card.nextDues = built.intervals || {};
+
+        // 评分按钮的间隔文案（PC 两行 / 移动端只留时间，与旧路径一致）
+        var nd = card.nextDues || {};
+        var labels = { "1": "遗忘", "2": "困难", "3": "良好", "4": "简单" };
+        dlg.querySelectorAll(".fqa-rate").forEach(function (btn) {
+            var t = btn.getAttribute("data-type");
+            var due = nd[t] || "";
+            if (isMobile()) {
+                var parts = due.match(/\d+\s*[^\d\s]+/g);
+                btn.innerHTML = (parts && parts.length > 1) ? parts.join("<br>") : due;
+            } else {
+                btn.innerHTML = '<span class="fqa-rate-label">' + (labels[t] || "") + '</span>' +
+                    '<span class="fqa-rate-due">' + due + '</span>';
+            }
+        });
+
+        // 打卡统计条（blockID 已回填，路径行准确）
+        this._renderStats(card);
+
+        if (!blockEl) return;
+        blockEl.innerHTML = '<div class="protyle-wysiwyg">' + built.frontHTML + '</div>';
+        this._fillImages(blockEl);
+        this._applyCloze(blockEl);
+
+        dlg.querySelector(".fqa-actions-before").classList.remove("fn__none");
+        dlg.querySelector(".fqa-actions-after").classList.add("fn__none");
+        this._syncFootTools(card, dlg);
+
+        // 预取后两张渲染模型（翻卡时少等一次 getRenderModel + getBlockDOMs）
+        if (this._cards[this._idx + 1]) { this._prefetchCardV2(this._cards[this._idx + 1]); }
+        if (this._cards[this._idx + 2]) { this._prefetchCardV2(this._cards[this._idx + 2]); }
+        this._cardShownAt = Date.now();   // 评分时上报 durationMS
+    },
+
+    _prefetchCardV2: function (card) {
+        if (!card || !card.cardID || !card._v2) return;
+        this._v2Render = this._v2Render || {};
+        var key = "v2:" + card.cardID;
+        if (this._v2Render[key] || (this._v2Pending && this._v2Pending[key])) return;
+        this._v2Pending = this._v2Pending || {};
+        this._v2Pending[key] = 1;
+        var self = this;
+        RENDER.build(card.cardID, { withIntervals: true }).then(function (built) {
+            delete self._v2Pending[key];
+            if (!built) return;
+            self._v2Render = self._v2Render || {};
+            var keys = Object.keys(self._v2Render);
+            if (keys.length >= 12) { delete self._v2Render[keys[0]]; }
+            self._v2Render[key] = built;
+        }).catch(function () {
+            delete self._v2Pending[key];
+        });
     },
 
     /** 卡片内图片：getFile 取 base64 → data URL（带缓存；API Token / 加密笔记本均可用） */
@@ -1967,6 +4871,10 @@ module.exports = {
         }
         dlg.querySelector(".fqa-actions-before").classList.add("fn__none");
         dlg.querySelector(".fqa-actions-after").classList.remove("fn__none");
+        var card = this._cards && this._cards[this._idx];
+        // 答案已显示：埋藏 / 标签这一行换成「点评」，并把已有点评回显到答案下方
+        this._syncFootTools(card, dlg);
+        if (card && card._v2) { this._renderNote(card, dlg); }
     },
 
 
@@ -1974,20 +4882,52 @@ module.exports = {
         var card = this._cards[this._idx];
         if (!card || this._rateBusy) return;
         this._rateBusy = true;
+        var wasNewBefore = card.state === 0;   // 评分会回填 state，先把"评前是否新卡"记下来
 
         try {
-            var res = await fetchSyncPost("/api/riff/reviewRiffCard", {
-                deckID: card.deckID,
-                cardID: card.cardID,
-                rating: parseInt(type, 10),
-                reviewedCards: this._cards.map(function(c) { return { cardID: c.cardID }; })
-            });
+            var res;
+            if (card._v2) {
+                // 不传 sessionID / reviewSetID：不受复习集每日限额约束，队列由插件自己筛
+                res = await api.review({
+                    cardID: card.cardID,
+                    rating: parseInt(type, 10),
+                    stateRevisionID: card.stateRevisionID,
+                    durationMS: this._cardShownAt ? Math.max(0, Date.now() - this._cardShownAt) : 0
+                });
+            } else {
+                res = await fetchSyncPost("/api/riff/reviewRiffCard", {
+                    deckID: card.deckID,
+                    cardID: card.cardID,
+                    rating: parseInt(type, 10),
+                    reviewedCards: this._cards.map(function(c) { return { cardID: c.cardID }; })
+                });
+            }
             if (!res || res.code !== 0) {
                 showMessage("评分失败：" + ((res && res.msg) || "未知错误"), 3000);
                 return;
             }
+            this._pushAction(card, type, wasNewBefore);
+
+            if (card._v2) {
+                var d = res.data || {};
+                var ev = d.event || {};
+                var after = d.afterState || {};
+                this._history[this._history.length - 1].v2EventID = ev.eventID || "";
+                card._lastEventID = ev.eventID || "";
+                // 回填最新排期与并发版本号（下一次评分必须用新 revision，否则内核判定冲突）
+                card.stateRevisionID = after.stateRevisionID || card.stateRevisionID;
+                if (typeof after.reps === "number") { card.reps = after.reps; }
+                if (typeof after.lapses === "number") { card.lapses = after.lapses; }
+                if (after.lastReview) { card.lastReview = after.lastReview; }
+                if (after.due) { card.due = after.due; }
+                if (typeof after.scheduledDays === "number") { card.scheduledDays = after.scheduledDays; }
+                card.state = after.state === "new" ? 0 : (after.state === "review" ? 2 : 1);
+                card.stateName = after.state || card.stateName;
+                this._invalidateV2Cards();
+                if (d.leechTagged) { showMessage("该卡已被标记为高频遗忘（leech）", 2000); }
+            }
+
             this._invalidateTagsCache();   // 评分后到期分布已变，标签统计缓存失效
-            this._pushAction(card, type);
             this._emitFlashcardAction(type, card);
             this._idx++;
             if (this._idx >= this._cards.length) {
@@ -2009,6 +4949,20 @@ module.exports = {
         this._rateBusy = true;
 
         try {
+            // V2 没有"单卡跳过"接口（只有会话态的 updateSessionCard），而且插件不走会话：
+            // 跳过就等于这一轮先不看——不发请求、不动排期，到期判定不变，下次仍会出现。
+            if (card._v2) {
+                this._pushAction(card, "-3");
+                this._emitFlashcardAction("-3", card);
+                this._idx++;
+                if (this._idx >= this._cards.length) {
+                    await this._fetchNextRound();
+                } else {
+                    await this._renderCard();
+                }
+                return;
+            }
+
             var res = await fetchSyncPost("/api/riff/skipReviewRiffCard", {
                 deckID: card.deckID, cardID: card.cardID
             });
@@ -2063,10 +5017,102 @@ module.exports = {
     },
 };
 
-        },
-        "./settings": function (module, exports, require) {
+    };
+    __modules["./core/render"] = function (module, exports, require) {
 /**
- * 闪卡小助手（ZY）v19.0.2 —— 设置：settings.json 读写、设置面板（SDK Setting 组件）、编辑器面包屑「复习当前文档」按钮
+ * 闪卡小助手（ZY）v21 —— V2 卡片渲染层
+ *
+ * 内核的 getRenderModel **不返回 DOM**：它只给 references（块 ID + fieldID + role）、
+ * template.frontSpec / backSpec、contextPolicy，以及各评分档的间隔文案。
+ * 所以渲染 = renderModel → 批量 getBlockDOMs → 按 frontSpec/backSpec 挑选 references 拼 HTML。
+ * （对齐官方 app/src/card/flashcardV2Session.ts 的 loadFlashcardV2DOMs 思路）
+ *
+ * 输出与旧渲染保持同形，让 review.js 的卡片区、图片处理、挖空遮盖都能直接复用：
+ *   {frontHTML, backHTML, doms, blockIDs, primaryBlockID, intervals, isSingleBlock, model}
+ */
+var api = require("./api");
+
+/** 按 spec（fieldID/fieldIDs/role/roles）挑出属于这一面的 references */
+function pickRefs(refs, spec) {
+    if (!spec) return [];
+    var fieldIDs = {};
+    (spec.fieldIDs || []).forEach(function (id) { if (id) fieldIDs[id] = 1; });
+    if (spec.fieldID) fieldIDs[spec.fieldID] = 1;
+    var roles = {};
+    (spec.roles || []).forEach(function (r) { if (r) roles[r] = 1; });
+    if (spec.role) roles[spec.role] = 1;
+    if (!Object.keys(fieldIDs).length && !Object.keys(roles).length) return [];
+    return refs.filter(function (r) {
+        return fieldIDs[r.fieldID] || roles[r.role];
+    });
+}
+
+/** ratingIntervals 的字符串键 → 1/2/3/4（review.js 的按钮 data-type 是数字） */
+function toNextDues(intervals) {
+    var map = { again: "1", hard: "2", good: "3", easy: "4" };
+    var out = {};
+    if (!intervals) return out;
+    Object.keys(intervals).forEach(function (k) {
+        var idx = map[k];
+        if (idx && intervals[k]) out[idx] = intervals[k];
+    });
+    return out;
+}
+
+module.exports = {
+    /**
+     * @param {string} cardID
+     * @param {object} opts {withIntervals:boolean}
+     * @return {Promise<object|null>}
+     */
+    build: async function (cardID, opts) {
+        var o = opts || {};
+        var res = await api.renderModel(cardID, o.withIntervals !== false);
+        if (!res || res.code !== 0 || !res.data) return null;
+
+        var model = res.data;
+        var refs = model.references || [];
+        var blockIDs = [];
+        var seen = {};
+        refs.forEach(function (r) {
+            if (r && r.entityID && !seen[r.entityID]) {
+                seen[r.entityID] = 1;
+                blockIDs.push(r.entityID);
+            }
+        });
+
+        var doms = blockIDs.length ? await api.blockDOMs(blockIDs) : {};
+        var htmlOf = function (list) {
+            return list.map(function (r) { return doms[r.entityID] || ""; }).join("");
+        };
+
+        var tpl = model.template || {};
+        var frontRefs = pickRefs(refs, tpl.frontSpec);
+        var backRefs = pickRefs(refs, tpl.backSpec);
+        // legacy-quick 的 frontSpec/backSpec 只有 {side,type}，没有 fieldID/role：
+        // 此时整块既是正面也是背面（答案在块内部靠挖空/遮挡处理），与旧行为一致。
+        if (!frontRefs.length) frontRefs = refs;
+        if (!backRefs.length) backRefs = refs;
+
+        return {
+            model: model,
+            cardID: cardID,
+            doms: doms,
+            blockIDs: blockIDs,
+            primaryBlockID: blockIDs[0] || "",
+            frontHTML: htmlOf(frontRefs),
+            backHTML: htmlOf(backRefs),
+            intervals: toNextDues(model.ratingIntervals),
+            isSingleBlock: blockIDs.length <= 1,
+            answerMode: (tpl.answerMode || "auto")
+        };
+    }
+};
+
+    };
+    __modules["./settings"] = function (module, exports, require) {
+/**
+ * 闪卡小助手（ZY）v20.0.3 —— 设置：settings.json 读写、设置面板（SDK Setting 组件）、编辑器面包屑「复习当前文档」按钮
  * 源码模块：由 build.js 打包合并进 index.js，请勿直接修改 index.js。
  */
 var fetchSyncPost = require("siyuan").fetchSyncPost;
@@ -2074,6 +5120,7 @@ var Setting = require("siyuan").Setting;
 var C = require("./common");
 var isMobile = C.isMobile;
 var SETTINGS_PATH = C.SETTINGS_PATH;
+var NOTES_PATH = C.NOTES_PATH;
 
 module.exports = {
     _loadSettings: async function () {
@@ -2083,11 +5130,19 @@ module.exports = {
             var obj = res && res.data && typeof res.data === "object" ? res.data : res;
             if (obj && typeof obj === "object" && !Array.isArray(obj)) {
                 if (typeof obj.hideBall === "boolean") { this._hideBall = obj.hideBall; }
-                if (obj.defaultTab === "doc" || obj.defaultTab === "tag") { this._defaultTab = obj.defaultTab; }
+                if (obj.defaultTab === "doc" || obj.defaultTab === "source" ||
+                    obj.defaultTab === "tag" || obj.defaultTab === "deck") {
+                    // "doc" 是 20.x 的旧值，30 版起「按文档」并入「按来源」
+                    this._defaultTab = obj.defaultTab === "doc" ? "source" : obj.defaultTab;
+                }
                 if (typeof obj.tagsCacheMs === "number") { this._tagsCacheMs = obj.tagsCacheMs; }
+                if (obj.listDensity === "compact") { this._listDensity = "compact"; }
+                if (typeof obj.hideZeroDue === "boolean") { this._hideZeroDue = obj.hideZeroDue; }
                 if (obj.doneAction === "stay" || obj.doneAction === "close") { this._doneAction = obj.doneAction; }
                 if (typeof obj.showBreadcrumb === "boolean") { this._showBreadcrumb = obj.showBreadcrumb; }
                 if (typeof obj.breadcrumbScale === "number") { this._breadcrumbScale = Math.min(4, Math.max(1, obj.breadcrumbScale)); }
+                if (typeof obj.overdueResetCycles === "number") { this._overdueResetCycles = Math.min(20, Math.max(0, Math.floor(obj.overdueResetCycles))); }
+                if (typeof obj.collectDeckID === "string") { this._collectDeckID = obj.collectDeckID; }
             }
         } catch (e) { console.warn("[FlashcardPC] 读取设置失败:", e); }
     },
@@ -2099,10 +5154,14 @@ module.exports = {
             var payload = {
                 hideBall: !!this._hideBall,
                 defaultTab: this._defaultTab,
+                listDensity: this._listDensity,
+                hideZeroDue: !!this._hideZeroDue,
                 tagsCacheMs: this._tagsCacheMs,
                 doneAction: this._doneAction,
                 showBreadcrumb: this._showBreadcrumb !== false,
-                breadcrumbScale: this._breadcrumbScale
+                breadcrumbScale: this._breadcrumbScale,
+                overdueResetCycles: this._overdueResetCycles,
+                collectDeckID: this._collectDeckID || ""
             };
             var blob = new Blob([JSON.stringify(payload)], { type: "application/json" });
             var fd = new FormData();
@@ -2115,8 +5174,51 @@ module.exports = {
         }
     },
 
-    /** 切换悬浮球显示（设置对话框调用）；关闭后仍可从 Alt+F / 启动器胶囊进入 */
+    /**
+     * 卡片点评（「点评」功能）：单独存 notes.json，不塞进 settings.json。
+     * 结构 { cardID: { items: [{text, updatedAt}...] } }（时间正序，最新在末尾）；
+     * 旧格式 { cardID: {text, updatedAt} } 读取时自动迁移成单条 items。
+     * 空文本条目在读取时直接丢弃。
+     * 与内核的 editLater.note 是两套东西 —— 那个字段会被「取消待编辑」清空，不能拿来存点评。
+     */
+    _loadNotes: async function () {
+        this._notes = {};
+        try {
+            var res = await fetchSyncPost("/api/file/getFile", { path: NOTES_PATH });
+            if (res && res.code === 404) return;
+            var obj = res && res.data && typeof res.data === "object" ? res.data : res;
+            if (obj && typeof obj === "object" && !Array.isArray(obj)) {
+                var self = this;
+                Object.keys(obj).forEach(function (k) {
+                    var v = obj[k] || {};
+                    var items = [];
+                    if (Array.isArray(v.items)) {
+                        v.items.forEach(function (it) {
+                            if (it && typeof it.text === "string" && it.text.trim()) {
+                                items.push({ text: it.text, updatedAt: it.updatedAt || 0 });
+                            }
+                        });
+                    } else if (typeof v.text === "string" && v.text.trim()) {
+                        items.push({ text: v.text, updatedAt: v.updatedAt || 0 });   // 旧格式 → 单条时间线
+                    }
+                    if (items.length) { self._notes[k] = { items: items }; }
+                });
+            }
+        } catch (e) { console.warn("[FlashcardPC] 读取点评失败:", e); }
+    },
 
+    _saveNotes: async function () {
+        try {
+            var blob = new Blob([JSON.stringify(this._notes || {})], { type: "application/json" });
+            var fd = new FormData();
+            fd.append("path", NOTES_PATH);
+            fd.append("file", new File([blob], "notes.json"));
+            fd.append("isDir", "false");
+            await fetch("/api/file/putFile", { method: "POST", body: fd });
+        } catch (e) { console.warn("[FlashcardPC] 保存点评失败:", e); }
+    },
+
+    /** 切换悬浮球显示（设置对话框调用）；关闭后仍可从 Alt+F / 启动器胶囊进入 */
     _setHideBall: function (hide) {
         this._hideBall = !!hide;
         if (this._hideBall) {
@@ -2160,7 +5262,8 @@ module.exports = {
                 el.className = "b3-select";
                 var opts = [
                     { v: "tag", t: "按标签" },
-                    { v: "doc", t: "按文档" }
+                    { v: "source", t: "按来源（笔记本/文档）" },
+                    { v: "deck", t: "按复习集" }
                 ];
                 for (var i = 0; i < opts.length; i++) {
                     var o = document.createElement("option");
@@ -2172,6 +5275,63 @@ module.exports = {
                 el.addEventListener("change", function() {
                     self._defaultTab = el.value;
                     self._saveSettings();   // 变更即时落盘：不点「确定」直接关面板也不丢失
+                });
+                return el;
+            }
+        });
+
+        setting.addItem({
+            title: "筛选列表密度",
+            direction: "row",
+            description: "「分组卡片」每项带到期/总量进度条，逐项分明；「紧凑卡片」（C-lite）压扁卡片、去掉进度条，同屏能多放几项。两种都保留卡片边界，层级一样清楚。",
+            createActionElement: function() {
+                var el = document.createElement("select");
+                el.className = "b3-select";
+                var opts = [
+                    { v: "card", t: "分组卡片（带进度条）" },
+                    { v: "compact", t: "紧凑卡片（C-lite）" }
+                ];
+                for (var i = 0; i < opts.length; i++) {
+                    var o = document.createElement("option");
+                    o.value = opts[i].v;
+                    o.textContent = opts[i].t;
+                    if (opts[i].v === (self._listDensity || "card")) { o.selected = true; }
+                    el.appendChild(o);
+                }
+                el.addEventListener("change", function() {
+                    self._listDensity = el.value === "compact" ? "compact" : "card";
+                    self._saveSettings();
+                    // 面板 / Dock 若开着，立刻按新密度重画
+                    if (self._panel) { self._closePanel(); }
+                    if (self._dock) { self._refreshDock(false); }
+                });
+                return el;
+            }
+        });
+
+        setting.addItem({
+            title: "筛选列表过滤",
+            direction: "row",
+            description: "选「只显示有到期的」后，当前没有到期卡的复习集/笔记本/标签不再占位，列表更短。顶部的总卡数与到期数统计不受影响。",
+            createActionElement: function() {
+                var el = document.createElement("select");
+                el.className = "b3-select";
+                var opts = [
+                    { v: "all", t: "显示全部" },
+                    { v: "due", t: "只显示有到期的" }
+                ];
+                for (var i = 0; i < opts.length; i++) {
+                    var o = document.createElement("option");
+                    o.value = opts[i].v;
+                    o.textContent = opts[i].t;
+                    if ((opts[i].v === "due") === !!self._hideZeroDue) { o.selected = true; }
+                    el.appendChild(o);
+                }
+                el.addEventListener("change", function() {
+                    self._hideZeroDue = el.value === "due";
+                    self._saveSettings();
+                    if (self._panel) { self._closePanel(); }
+                    if (self._dock) { self._refreshDock(false); }
                 });
                 return el;
             }
@@ -2202,6 +5362,42 @@ module.exports = {
                     self._tagsCacheMs = parseInt(el.value, 10) || 60;
                     self._invalidateTagsCache();   // 缓存策略变化，立即失效重算
                     self._saveSettings();     // 变更即时落盘
+                });
+                return el;
+            }
+        });
+
+        setting.addItem({
+            title: "逾期按重学处理",
+            direction: "row",
+            description:
+                "打开复习时，逾期超过「上次间隔 × 这里的倍数」的复习卡会被重置为新卡（复习次数清零，不可撤销），" +
+                "之后按内核当前的 FSRS 排期重新学。阈值随每张卡自己的间隔变化：上次排 6 天、选 3 就是逾期满 18 天触发；" +
+                "上次排 30 天则要满 90 天。" +
+                "⚠️ 闪卡内核无法只改这一次的计算，开启后会真的重置卡片（与 IrReader 端只改计算不同），" +
+                "库里逾期卡多时一次可能命中上百张。此功能只对经本插件打开的复习生效（悬浮球 / Dock / Alt+F / 面包屑按钮），" +
+                "直接从思源原生闪卡面板复习不会处理。" +
+                "（思源 3.9 新版闪卡下，判断依据改为卡片自身的到期时间与上次间隔，重置走批量接口，比旧版更快。）",
+            createActionElement: function() {
+                var el = document.createElement("select");
+                el.className = "b3-select";
+                var opts = [
+                    { v: "0", t: "关闭" },
+                    { v: "2", t: "2 个周期" },
+                    { v: "3", t: "3 个周期（默认）" },
+                    { v: "5", t: "5 个周期" },
+                    { v: "8", t: "8 个周期" }
+                ];
+                for (var i = 0; i < opts.length; i++) {
+                    var o = document.createElement("option");
+                    o.value = opts[i].v;
+                    o.textContent = opts[i].t;
+                    if (parseInt(opts[i].v, 10) === self._overdueResetCycles) { o.selected = true; }
+                    el.appendChild(o);
+                }
+                el.addEventListener("change", function() {
+                    self._overdueResetCycles = parseInt(el.value, 10) || 0;
+                    self._saveSettings();   // 变更即时落盘
                 });
                 return el;
             }
@@ -2475,14 +5671,496 @@ module.exports = {
 
 };
 
-        },
-        "./ui": function (module, exports, require) {
+    };
+    __modules["./overdue"] = function (module, exports, require) {
 /**
- * 闪卡小助手（ZY）v19.0.2 —— 界面：悬浮球、选择复习范围面板（按文档/按标签、置顶、拖动排序）、Dock 栏闪卡筛选面板
+ * 闪卡小助手（ZY）—— 逾期按重学处理
+ * 源码模块：由 build.js 打包合并进 index.js，请勿直接修改 index.js。
+ *
+ * ## 为什么思源端只能"重置"而不能像 IrReader 那样只改计算
+ *
+ * IrReader 用的是本地 ts-fsrs：可以在评分那一刻把 S/D 归零再算，卡片的历史
+ * （复习次数、遗忘次数）原样保留。思源的评分在**内核**里跑（/api/riff/reviewRiffCard），
+ * 前端拿不到下一次的 stability，也无法只改"这一次的算法输入"。能落地的等价手段只有
+ * /api/riff/resetRiffCards（原生「重置」菜单用的就是它）—— 把卡变回新卡，复习次数清零。
+ *
+ * 所以这个功能的语义是**物理重置**，不是"这一次按重学算"。设置项里必须写清代价，
+ * 并允许 0（关闭）。
+ *
+ * ## 怎么判断"逾期了几个周期"
+ *
+ * 优先用 `storage/riff/*.cards` 里的**真实** `Due` 与 `ScheduledDays`（见 cardstore.js）：
+ * `(now - due) > 倍数 × scheduledDays`，和 IrReader 端完全同一口径。
+ *
+ * 读不到存储时（权限 / 格式变更），退回 `nextDues["3"]`（良好档）近似：
+ * FSRS 里 R=90% 的间隔就是 stability，四档里的良好档最接近"上次给的间隔"。
+ * ⚠️ 但良好档是**评分后**的值，逾期越久膨胀越多，会系统性抬高阈值、漏判
+ * （2026-11-24 实测：真实口径该命中 67 张，近似口径只命中 41 张），所以它只是兜底。
+ *
+ * nextDues 的文案由内核生成（"5 分钟" / "20 天" / "1 个月 4 天"），解析见 _parseIntervalDays。
+ * 内核若换了文案格式，最坏结果是解析成 0 → 该卡不参与重置（安全失败），不会误伤。
+ */
+var fetchSyncPost = require("siyuan").fetchSyncPost;
+var showMessage = require("siyuan").showMessage;
+var C = require("./common");
+var MODE = require("./core/mode");
+var api = require("./core/api");
+var CS = require("./cardstore");
+var QUICK_DECK_ID = C.QUICK_DECK_ID;
+
+var DAY_MS = 86400000;
+/** Go 的零值时间（毫秒）。新卡 / 未复习过的卡 lastReview 就是这个值 */
+var GO_ZERO_MS = -62135596800000;
+
+module.exports = {
+    /** 把内核的间隔文案换算成天："1 个月 4 天" → 34；"5 分钟" → 0.0035 */
+    _parseIntervalDays: function (txt) {
+        if (!txt || typeof txt !== "string") return 0;
+        var days = 0;
+        var m;
+        if ((m = /(\d+)\s*年/.exec(txt))) days += parseInt(m[1], 10) * 365;
+        // "个月" 与 "月" 都要认（内核文案是「1 个月 4 天」）
+        if ((m = /(\d+)\s*个?\s*月/.exec(txt))) days += parseInt(m[1], 10) * 30;
+        if ((m = /(\d+)\s*天/.exec(txt))) days += parseInt(m[1], 10);
+        if ((m = /(\d+)\s*小时/.exec(txt))) days += parseInt(m[1], 10) / 24;
+        if ((m = /(\d+)\s*分钟/.exec(txt))) days += parseInt(m[1], 10) / 1440;
+        if ((m = /(\d+)\s*秒/.exec(txt))) days += parseInt(m[1], 10) / 86400;
+        return days;
+    },
+
+    /**
+     * 挑出"逾期超过 cycles 个周期"的复习卡（纯函数，便于单独验证）。
+     * 新卡（state 0）与 lastReview 缺失/为零值的卡直接跳过。
+     *
+     * @param {Object} store cardstore.load() 的结果（blockID → {due, sched, state}）；
+     *                       为 null 时退回 nextDues 近似
+     */
+    _pickOverdueCards: function (cards, cycles, now, store) {
+        var hits = [];
+        var n = Number(cycles) || 0;
+        if (!cards || !cards.length || n <= 0) return hits;
+        var t = typeof now === "number" ? now : Date.now();
+        for (var i = 0; i < cards.length; i++) {
+            var card = cards[i];
+            if (!card || !card.blockID || card.state === 0) continue;
+
+            // ① 真实排期：due 与 scheduledDays 都来自 storage/riff 的 .cards
+            var rec = store && store[card.blockID];
+            if (rec && rec.state !== 0 && rec.due > 0 && rec.sched > 0) {
+                var overdueExact = (t - rec.due) / DAY_MS;
+                if (overdueExact > n * rec.sched) {
+                    hits.push({ card: card, interval: rec.sched, overdue: overdueExact, exact: true });
+                }
+                continue;   // 有真实数据就以它为准，不再用近似
+            }
+
+            // ② 兜底：良好档近似（见文件头说明，会偏松）
+            var last = Number(card.lastReview);
+            if (!isFinite(last) || last <= 0 || last === GO_ZERO_MS) continue;
+            var interval = this._parseIntervalDays(card.nextDues && card.nextDues["3"]);
+            if (!(interval > 0)) continue;   // 文案解析不出来 → 安全跳过
+            var elapsed = (t - last) / DAY_MS;
+            if (elapsed - interval > n * interval) {
+                hits.push({ card: card, interval: interval, overdue: elapsed - interval, exact: false });
+            }
+        }
+        return hits;
+    },
+
+    /**
+     * 对一批刚拉到的到期卡执行"逾期按重学"：命中就调 resetRiffCards，并把本地卡片对象
+     * 同步成新卡（否则同一次会话里还会显示旧的复习次数、四档预览也不对）。
+     *
+     * 返回实际重置的张数；失败只提示、不动本地状态（避免"界面说重置了、库里没重置"）。
+     */
+    _applyOverdueReset: async function (cardsData) {
+        var cycles = Number(this._overdueResetCycles) || 0;
+        if (cycles <= 0 || !cardsData || !cardsData.cards || !cardsData.cards.length) return 0;
+
+        // ===== V2：判据直接取 reviewState 的 due / scheduledDays，不再读 .cards =====
+        // 迁移后 storage/riff/*.cards 已冻结（内核 Decks 置空、不再回写），
+        // 继续读文件会拿到迁移前一刻的旧值——这正是"静默算错"的来源。
+        if ((await MODE.get()) === MODE.V2) {
+            var nowV2 = Date.now();
+            var DAY = 86400000;
+            var hitIds = [];
+            var byId = {};
+            cardsData.cards.forEach(function (c) {
+                if (!c || !c._v2 || !c.cardID) return;
+                if (!c.scheduledDays || c.scheduledDays <= 0 || !c.due) return;
+                var over = (nowV2 - c.due) / DAY;
+                if (over > cycles * c.scheduledDays) {
+                    hitIds.push(c.cardID);
+                    byId[c.cardID] = c;
+                }
+            });
+            if (!hitIds.length) return 0;
+
+            var doneV2 = 0;
+            for (var i = 0; i < hitIds.length; i += 200) {
+                var chunk = hitIds.slice(i, i + 200);
+                try {
+                    var r = await api.manage({ action: "reset", cardIDs: chunk });
+                    if (r && r.code === 0) {
+                        doneV2 += chunk.length;
+                        chunk.forEach(function (id) {
+                            var c = byId[id];
+                            if (!c) return;
+                            c.state = 0;
+                            c.stateName = "new";
+                            c.due = 0;
+                            c.scheduledDays = 0;
+                            c.reps = 0;
+                            c.lapses = 0;
+                            c.stateRevisionID = "";
+                        });
+                    }
+                } catch (e) { /* 单批失败不影响其它批 */ }
+            }
+            if (doneV2) {
+                this._invalidateV2Cards();
+                this._invalidateTagsCache();
+                if (this._v2Render) { this._v2Render = {}; }
+            }
+            return doneV2;
+        }
+
+        // 先读真实排期；读不到时 store 为 null，_pickOverdueCards 自动退回近似
+        var store = await CS.load();
+        var hits = this._pickOverdueCards(cardsData.cards, cycles, Date.now(), store);
+        if (!hits.length) return 0;
+
+        // 按卡包分组：resetRiffCards 以 deckID 定位存储文件，跨卡包的卡必须分开提交
+        var byDeck = {};
+        var self = this;
+        hits.forEach(function (h) {
+            var deckID = h.card.deckID || QUICK_DECK_ID;
+            if (!byDeck[deckID]) byDeck[deckID] = [];
+            byDeck[deckID].push(h.card.blockID);
+        });
+
+        var done = {};
+        var failed = 0;
+        var deckIds = Object.keys(byDeck);
+        for (var i = 0; i < deckIds.length; i++) {
+            var deckID = deckIds[i];
+            try {
+                var res = await fetchSyncPost("/api/riff/resetRiffCards", {
+                    // type "all" + 明确 deckID：与原生「重置」同一条路径，不受当前复习范围
+                    // （全部 / 文档 / 标签 / 卡包）影响
+                    type: "all",
+                    id: "",
+                    deckID: deckID,
+                    blockIDs: byDeck[deckID]
+                });
+                if (res && res.code === 0) {
+                    byDeck[deckID].forEach(function (b) { done[b] = 1; });
+                } else {
+                    failed += byDeck[deckID].length;
+                }
+            } catch (e) {
+                failed += byDeck[deckID].length;
+            }
+        }
+
+        var n = 0;
+        for (var j = 0; j < hits.length; j++) {
+            var card = hits[j].card;
+            if (!done[card.blockID]) continue;
+            card.lapses = 0;
+            card.reps = 0;
+            card.state = 0;
+            card.lastReview = GO_ZERO_MS;
+            card.nextDues = { "1": "1 分钟", "2": "5 分钟", "3": "10 分钟", "4": "6 天" };
+            n++;
+        }
+
+        if (n > 0) {
+            CS.invalidate();   // 存储已改，缓存里的 due/scheduledDays 作废
+            // 计数同步：复习卡 → 新卡（顶栏「剩余 x 张」与新卡/老卡分布都靠这两个字段）
+            cardsData.unreviewedOldCardCount = Math.max(0, (cardsData.unreviewedOldCardCount || 0) - n);
+            cardsData.unreviewedNewCardCount = (cardsData.unreviewedNewCardCount || 0) + n;
+            if (self._invalidateTagsCache) self._invalidateTagsCache();
+            showMessage("已按重学处理 " + n + " 张逾期卡（复习次数已清零）", 3000);
+        }
+        if (failed > 0) {
+            showMessage("有 " + failed + " 张逾期卡重置失败，可在卡片「更多」菜单里手动重置", 4000);
+        }
+        return n;
+    }
+};
+
+    };
+    __modules["./cardstore"] = function (module, exports, require) {
+/**
+ * 闪卡小助手（ZY）—— 读取思源闪卡存储（storage/riff/*.cards）
+ * 源码模块：由 build.js 打包合并进 index.js，请勿直接修改 index.js。
+ *
+ * ## 为什么不用 API 而要读文件
+ *
+ * `/api/riff/getRiffDueCards` 返回的卡片只有 cardID / blockID / deckID / state / reps /
+ * lapses / lastReview / nextDues —— **没有 due，也没有 scheduledDays**。而"逾期了几个周期"
+ * 恰恰需要这两个值。此前用 `nextDues["3"]`（良好档）近似"上次间隔"，但良好档是**评分后**
+ * 的膨胀值，逾期越久膨胀越多，于是阈值被抬高、该重置的卡漏判（实测漏了一半）。
+ *
+ * 真实数据在 `data/storage/riff/<deckID>.cards`：MessagePack，map<CID, {CID,BID,NDues,C}>，
+ * `C` 里才有 Due / ScheduledDays / Reps / State。`/api/file/getFile` 能直接取到这份二进制
+ * （POST JSON 拿 arrayBuffer，不是 base64）。
+ *
+ * ## 失败即降级
+ *
+ * 目录读不到、文件损坏、内核改了格式 —— 全部返回 null，由 overdue.js 退回
+ * nextDues 近似。宁可少判，也不要用错位数据去重置卡片。
+ */
+var MP = require("./msgpack");
+
+var DIR = "/data/storage/riff";
+var CACHE_TTL_MS = 30 * 1000;   // 同一批复习里只读一次；30s 后重读，避免刚重置又用旧值
+var cache = { at: 0, map: null };
+
+async function postJSON(url, body) {
+    var res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+    });
+    if (!res.ok) throw new Error("[fqa-cardstore] http " + res.status + " " + url);
+    return res.json();
+}
+
+/** 取二进制文件：思源对二进制直接返回原始内容；文件不存在时返回 JSON（{"code":404}） */
+async function readBinary(path) {
+    var res = await fetch("/api/file/getFile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ path: path })
+    });
+    if (!res.ok) throw new Error("[fqa-cardstore] http " + res.status);
+    var ct = (res.headers.get("content-type") || "").toLowerCase();
+    if (ct.indexOf("json") >= 0) throw new Error("[fqa-cardstore] 不是二进制：" + path);
+    return new Uint8Array(await res.arrayBuffer());
+}
+
+function mergeDeck(map, root) {
+    if (!root || typeof root !== "object") return 0;
+    var n = 0;
+    for (var cid in root) {
+        var item = root[cid];
+        if (!item || !item.C || !item.BID) continue;
+        var c = item.C;
+        var due = Number(c.Due) || 0;
+        var rec = {
+            due: due > 0 ? due : 0,                 // 毫秒；零值时间视为无
+            sched: Number(c.ScheduledDays) || 0,
+            reps: Number(c.Reps) || 0,
+            state: Number(c.State) || 0,
+            stability: Number(c.Stability) || 0
+        };
+        var prev = map[item.BID];
+        // 同一块理论上只有一张卡；真有重复时取"最早到期"的那张（最容易命中重置）
+        if (!prev || (rec.due > 0 && (!prev.due || rec.due < prev.due))) map[item.BID] = rec;
+        n++;
+    }
+    return n;
+}
+
+module.exports = {
+    /**
+     * @param {boolean} force 忽略缓存（例如刚重置完要复核时）
+     * @return {Promise<Object|null>} blockID → {due, sched, reps, state, stability}；失败为 null
+     */
+    load: async function (force) {
+        var now = Date.now();
+        if (!force && cache.map && now - cache.at < CACHE_TTL_MS) return cache.map;
+        try {
+            var dir = await postJSON("/api/file/readDir", { path: DIR });
+            var list = (dir && dir.code === 0 && dir.data) || [];
+            if (!list.length) throw new Error("[fqa-cardstore] 目录为空或不可读");
+            var map = {};
+            var files = 0;
+            for (var i = 0; i < list.length; i++) {
+                var name = (list[i] && list[i].name) || "";
+                if (list[i] && list[i].isDir) continue;
+                if (!/\.cards$/.test(name)) continue;   // logs/ 里是审计日志，不参与
+                try {
+                    var buf = await readBinary(DIR + "/" + name);
+                    mergeDeck(map, MP.decode(buf));
+                    files++;
+                } catch (e) {
+                    console.warn("[fqa-cardstore] 跳过", name, e);
+                }
+            }
+            if (!files) throw new Error("[fqa-cardstore] 没有可解析的 .cards");
+            cache = { at: now, map: map };
+            return map;
+        } catch (e) {
+            console.warn("[fqa-cardstore] 读取失败，降级为四档近似：", e);
+            return null;
+        }
+    },
+
+    /** 清缓存（重置后强制下次重读） */
+    invalidate: function () {
+        cache = { at: 0, map: null };
+    }
+};
+
+    };
+    __modules["./msgpack"] = function (module, exports, require) {
+/**
+ * 闪卡小助手（ZY）—— 极简 MessagePack 解码器
+ * 源码模块：由 build.js 打包合并进 index.js，请勿直接修改 index.js。
+ *
+ * 只服务于 `storage/riff/<deckID>.cards` 这一种输入，不是通用实现：
+ * 支持 map / array / str / uint / int / float / bool / nil / bin / ext（含 timestamp），
+ * 其余类型直接抛错，由调用方降级（宁可不处理，也不要用错位的数据去重置卡片）。
+ *
+ * 时间戳按 msgpack 规范解成**毫秒**：ext type -1，长度 4 / 8 / 12。
+ * 8 字节格式是 `(nano << 34) | sec`，拆位时用 hi/lo 两个 32 位整数算，
+ * 不能拼成 64 位 Number（会超过 2^53 丢精度，秒数会错）。
+ */
+module.exports = {
+    /** Uint8Array → JS 值。map 解成普通对象，二进制解成 Uint8Array */
+    decode: function (buf) {
+        var dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+        var pos = 0;
+        var len = buf.byteLength;
+
+        function need(n) {
+            if (pos + n > len) throw new Error("[fqa-msgpack] 数据截断 @" + pos);
+        }
+        function u8() { need(1); return dv.getUint8(pos++); }
+        function u16() { need(2); var v = dv.getUint16(pos); pos += 2; return v; }
+        function u32() { need(4); var v = dv.getUint32(pos); pos += 4; return v; }
+        function str(n) {
+            need(n);
+            var s = "";
+            // 逐段解码，避免大文件一次性构造超长字符串
+            var CHUNK = 8192;
+            for (var i = 0; i < n; i += CHUNK) {
+                var end = Math.min(n, i + CHUNK);
+                s += String.fromCharCode.apply(null, buf.subarray(pos + i, pos + end));
+            }
+            pos += n;
+            return decodeURIComponent(escape(s));
+        }
+        function ts(n) {
+            need(n);
+            var start = pos;
+            pos += n;
+            if (n === 4) return dv.getUint32(start) * 1000;                 // 秒
+            if (n === 8) {
+                var hi = dv.getUint32(start);
+                var lo = dv.getUint32(start + 4);
+                var sec = ((hi & 3) * 4294967296) + lo;                     // 低 34 位
+                var nano = hi >>> 2;                                        // 高 30 位
+                return sec * 1000 + Math.floor(nano / 1e6);
+            }
+            if (n === 12) {
+                var nano2 = dv.getUint32(start);
+                var hi2 = dv.getInt32(start + 4);
+                var lo2 = dv.getUint32(start + 8);
+                return (hi2 * 4294967296 + lo2) * 1000 + Math.floor(nano2 / 1e6);
+            }
+            return 0;
+        }
+        function value() {
+            var c = u8();
+            if (c <= 0x7f) return c;
+            if (c >= 0xe0) return c - 0x100;
+            if (c >= 0x80 && c <= 0x8f) return map(c & 0x0f);
+            if (c >= 0x90 && c <= 0x9f) return arr(c & 0x0f);
+            if (c >= 0xa0 && c <= 0xbf) return str(c & 0x1f);
+            switch (c) {
+                case 0xc0: return null;
+                case 0xc2: return false;
+                case 0xc3: return true;
+                case 0xc4: return bin(u8());
+                case 0xc5: return bin(u16());
+                case 0xc6: return bin(u32());
+                case 0xc7: return ext(u8());
+                case 0xc8: return ext(u16());
+                case 0xc9: return ext(u32());
+                case 0xca: need(4); var f32 = dv.getFloat32(pos); pos += 4; return f32;
+                case 0xcb: need(8); var f64 = dv.getFloat64(pos); pos += 8; return f64;
+                case 0xcc: return u8();
+                case 0xcd: return u16();
+                case 0xce: return u32();
+                case 0xcf: {
+                    var h = u32(), l = u32();
+                    return h * 4294967296 + l;
+                }
+                case 0xd0: need(1); var i8 = dv.getInt8(pos); pos += 1; return i8;
+                case 0xd1: need(2); var i16 = dv.getInt16(pos); pos += 2; return i16;
+                case 0xd2: need(4); var i32 = dv.getInt32(pos); pos += 4; return i32;
+                case 0xd3: {
+                    var h2 = u32(), l2 = u32();
+                    return h2 * 4294967296 + l2;
+                }
+                case 0xd4: return extData(1);
+                case 0xd5: return extData(2);
+                case 0xd6: return extData(4);
+                case 0xd7: return extData(8);
+                case 0xd8: return extData(16);
+                case 0xd9: return str(u8());
+                case 0xda: return str(u16());
+                case 0xdb: return str(u32());
+                case 0xdc: return arr(u16());
+                case 0xdd: return arr(u32());
+                case 0xde: return map(u16());
+                case 0xdf: return map(u32());
+            }
+            throw new Error("[fqa-msgpack] 不支持的字节 0x" + c.toString(16) + " @" + (pos - 1));
+        }
+        function map(n) {
+            var o = {};
+            for (var i = 0; i < n; i++) {
+                var k = value();
+                o[typeof k === "string" ? k : String(k)] = value();
+            }
+            return o;
+        }
+        function arr(n) {
+            var a = new Array(n);
+            for (var i = 0; i < n; i++) a[i] = value();
+            return a;
+        }
+        function bin(n) {
+            need(n);
+            var b = buf.subarray(pos, pos + n);
+            pos += n;
+            return b;
+        }
+        function ext(n) {
+            var type = u8();
+            return extBody(type, n);
+        }
+        function extData(n) {
+            var type = u8();
+            return extBody(type, n);
+        }
+        function extBody(type, n) {
+            // type -1（0xff）是 msgpack 标准 timestamp；其余扩展类型这里用不到
+            if (type === 0xff) return ts(n);
+            return bin(n);
+        }
+
+        var v = value();
+        if (pos !== len) throw new Error("[fqa-msgpack] 尾部有 " + (len - pos) + " 字节未消费");
+        return v;
+    }
+};
+
+    };
+    __modules["./ui"] = function (module, exports, require) {
+/**
+ * 闪卡小助手（ZY）v20.0.3 —— 界面：悬浮球、选择复习范围面板（按文档/按标签、置顶、拖动排序）、Dock 栏闪卡筛选面板
  * 源码模块：由 build.js 打包合并进 index.js，请勿直接修改 index.js。
  */
 var fetchSyncPost = require("siyuan").fetchSyncPost;
 var Dialog = require("siyuan").Dialog;
+var showMessage = require("siyuan").showMessage;
+var api = require("./core/api");
 var C = require("./common");
 var isMobile = C.isMobile;
 var SZ = C.SZ;
@@ -2689,10 +6367,13 @@ module.exports = {
         var self = this;
         this._dock = {
             element: element,
-            nbs: [],
+            sets: [],
+            sources: [],
             tags: [],
-            pinned: { docs: [], tags: [] },
-            currentTab: this._defaultTab || "tag"
+            flashTags: null,
+            managed: null,
+            pinned: { decks: [], docs: [], tags: [] },
+            currentTab: this._filterTabOf(this._defaultTab)
         };
         element.classList.add("fqa-dock");
         element.innerHTML =
@@ -2701,8 +6382,9 @@ module.exports = {
                 '<button class="fqa-dock-refresh" title="刷新"><svg viewBox="0 0 24 24" width="14" height="14"><use xlink:href="#iconRefresh"></use></svg></button>' +
             '</div>' +
             '<div class="fqa-panel-tabs">' +
-                '<button class="fqa-panel-tab" data-tab="doc">📄 按文档</button>' +
-                '<button class="fqa-panel-tab" data-tab="tag">🏷️ 按标签</button>' +
+                '<button class="fqa-panel-tab" data-tab="deck">🗃️ 复习集</button>' +
+                '<button class="fqa-panel-tab" data-tab="source">📄 来源</button>' +
+                '<button class="fqa-panel-tab" data-tab="tag">🏷️ 标签</button>' +
             '</div>' +
             '<div class="fqa-tag-list"></div>' +
             '<div class="fqa-panel-foot">加载中…</div>';
@@ -2722,7 +6404,7 @@ module.exports = {
                 // 切页签时重读置顶列表，避免 Dock 内存中的 pinned 与磁盘不同步
                 self._loadPinned().then(function(p) {
                     self._dock.pinned = p;
-                    self._renderFilterTab(element, tabName, self._dock.nbs, self._dock.tags, p);
+                    self._renderFilterTab(element, tabName, self._dock, p);
                 });
             });
         });
@@ -2730,65 +6412,89 @@ module.exports = {
         await this._refreshDock(false);
     },
 
-    /** 刷新 Dock 数据（拉笔记本 / 标签 / 置顶，重渲染当前页签） */
+    /** 页签名归一化：兼容旧配置里的 "doc"（= 现在的「来源」） */
+    _filterTabOf: function (tab) {
+        if (tab === "tag" || tab === "deck") return tab;
+        return "source";
+    },
+
+    /** 刷新 Dock 数据（拉复习集 / 来源 / 标签 / 置顶，重渲染当前页签） */
 
     _refreshDock: async function (forceTags) {
         if (!this._dock) return;
         var element = this._dock.element;
         var foot = element.querySelector(".fqa-panel-foot");
         if (foot) foot.textContent = "加载中…";
-        var pack = await Promise.all([
-            this._fetchFlashcardNotebooks(),
-            this._fetchTags(!!forceTags),
-            this._loadPinned()
-        ]);
-        var nbs = pack[0];
-        var tags = pack[1];
-        var pinned = pack[2];
-        this._dock.nbs = nbs;
-        this._dock.tags = tags;
-        this._dock.pinned = pinned;
-        var start = this._dock.currentTab === "tag" ? "tag" : "doc";
+        var pack;
+        try {
+            pack = await Promise.all([
+                this._fetchReviewSets(!!forceTags),
+                this._fetchSources(),
+                this._fetchTags(!!forceTags),
+                this._loadPinned(),
+                this._v2ManagedCounts(),
+                this._fetchFlashTags()
+            ]);
+        } catch (e) {
+            // 数据层任何一环抛错都不能让 Dock 整块初始化失败（骨架先留着，让用户能点刷新）
+            console.error("[FlashcardPC] Dock 数据加载失败:", e);
+            if (foot) foot.textContent = "加载失败，点右上角刷新重试";
+            return;
+        }
+        this._dock.sets = pack[0] || [];
+        this._dock.sources = pack[1] || [];
+        this._dock.tags = pack[2] || [];
+        this._dock.pinned = pack[3] || { decks: [], docs: [], tags: [] };
+        this._dock.managed = pack[4] || { suspended: 0, editLater: 0 };
+        this._dock.flashTags = pack[5] || [];
+        var start = this._filterTabOf(this._dock.currentTab);
+        this._dock.currentTab = start;
         element.querySelectorAll(".fqa-panel-tab").forEach(function(t) {
             t.classList.toggle("is-active", t.getAttribute("data-tab") === start);
         });
-        this._renderFilterTab(element, start, nbs, tags, pinned);
+        this._renderFilterTab(element, start, this._dock, this._dock.pinned);
     },
 
     // ==================== 置顶文档 / 置顶标签（持久化到 pinned.json） ====================
 
-    /** 读取置顶列表。返回 { docs: [id...], tags: [name...] } */
+    /** 读取置顶列表。返回 { decks: [id...], docs: [id...], tags: [name...] }（缺字段按空处理，兼容旧 pinned.json） */
 
     _loadPinned: async function () {
-        if (this._pinned && Array.isArray(this._pinned.docs) && Array.isArray(this._pinned.tags)) {
-            return { docs: this._pinned.docs.slice(), tags: this._pinned.tags.slice() };
+        function norm(o) {
+            return {
+                decks: (o && Array.isArray(o.decks)) ? o.decks.slice() : [],
+                docs: (o && Array.isArray(o.docs)) ? o.docs.slice() : [],
+                tags: (o && Array.isArray(o.tags)) ? o.tags.slice() : []
+            };
         }
+        if (this._pinned) { return norm(this._pinned); }
         try {
             // getFile 成功时直接返回文件内容（JSON 文件 → 解析后的对象）；
             // 文件不存在时返回 { code: 404, ... }
             var res = await fetchSyncPost("/api/file/getFile", { path: PINNED_PATH });
             if (res && res.code === 404) {
-                this._pinned = { docs: [], tags: [] };
-                return { docs: [], tags: [] };
+                this._pinned = { decks: [], docs: [], tags: [] };
+                return norm(this._pinned);
             }
             var obj = res && res.data && typeof res.data === "object" ? res.data : res;
-            if (obj && Array.isArray(obj.docs) && Array.isArray(obj.tags)) {
-                this._pinned = { docs: obj.docs.slice(), tags: obj.tags.slice() };
-                return { docs: this._pinned.docs.slice(), tags: this._pinned.tags.slice() };
+            if (obj && (Array.isArray(obj.docs) || Array.isArray(obj.tags) || Array.isArray(obj.decks))) {
+                this._pinned = norm(obj);
+                return norm(this._pinned);
             }
         } catch (e) {
             console.warn("[FlashcardPC] 读取置顶列表失败:", e);
         }
-        this._pinned = { docs: [], tags: [] };
-        return { docs: [], tags: [] };
+        this._pinned = { decks: [], docs: [], tags: [] };
+        return norm(this._pinned);
     },
 
     /** 保存置顶列表到 pinned.json */
 
     _savePinned: async function (pinned) {
         this._pinned = {
-            docs: (pinned && pinned.docs) ? pinned.docs.slice() : [],
-            tags: (pinned && pinned.tags) ? pinned.tags.slice() : []
+            decks: (pinned && Array.isArray(pinned.decks)) ? pinned.decks.slice() : [],
+            docs: (pinned && Array.isArray(pinned.docs)) ? pinned.docs.slice() : [],
+            tags: (pinned && Array.isArray(pinned.tags)) ? pinned.tags.slice() : []
         };
         try {
             var blob = new Blob([JSON.stringify(this._pinned)], { type: "application/json" });
@@ -2800,6 +6506,17 @@ module.exports = {
         } catch (e) {
             console.warn("[FlashcardPC] 保存置顶列表失败:", e);
         }
+    },
+
+    /** 切换复习集置顶状态，返回保存后的完整置顶列表（调用方直接用于重渲染） */
+
+    _togglePinDeck: async function (deckId) {
+        var pinned = await this._loadPinned();
+        var idx = pinned.decks.indexOf(deckId);
+        if (idx >= 0) { pinned.decks.splice(idx, 1); }
+        else { pinned.decks.unshift(deckId); }
+        await this._savePinned(pinned);
+        return pinned;
     },
 
     /** 切换文档置顶状态，返回保存后的完整置顶列表（调用方直接用于重渲染） */
@@ -2825,15 +6542,17 @@ module.exports = {
     },
 
     /**
-     * 选择复习范围面板：双页签 ——「按文档」/「按标签」。
-     * 默认页签由 defaultTab 决定（"doc" | "tag"）。
+     * 选择复习范围面板：三页签 ——「复习集」/「来源」/「标签」。
+     * 默认页签由 defaultTab 决定（"deck" | "source" | "tag"，旧的 "doc" 自动映射到 source）。
+     * 来源页签支持下钻：笔记本 → 展开文档 → 复习单篇；标签页签点选即复习该标签下全部卡。
      */
 
     _showFilterPanel: async function (defaultTab) {
         var self = this;
         this._closePanel();
-        var start = defaultTab === "tag" ? "tag" : "doc";
-        var state = { nbs: null, tags: null, pinned: { docs: [], tags: [] } };
+        var start = this._filterTabOf(defaultTab);
+        var data = { sets: null, sources: null, tags: null, flashTags: null };
+        this._srcExpanded = {};   // 展开状态只在本面板生命周期内有效
 
         var panel = document.createElement("div");
         panel.className = "fqa-panel" + (isMobile() ? " fqa-panel--fullscreen" : "");
@@ -2843,8 +6562,9 @@ module.exports = {
                 '<button class="fqa-panel-close">✕</button>' +
             '</div>' +
             '<div class="fqa-panel-tabs">' +
-                '<button class="fqa-panel-tab" data-tab="doc">📄 按文档</button>' +
-                '<button class="fqa-panel-tab" data-tab="tag">🏷️ 按标签</button>' +
+                '<button class="fqa-panel-tab" data-tab="deck">🗃️ 复习集</button>' +
+                '<button class="fqa-panel-tab" data-tab="source">📄 来源</button>' +
+                '<button class="fqa-panel-tab" data-tab="tag">🏷️ 标签</button>' +
             '</div>' +
             '<div class="fqa-tag-list"></div>' +
             '<div class="fqa-panel-foot">加载中…</div>';
@@ -2874,59 +6594,62 @@ module.exports = {
                 panel.querySelectorAll(".fqa-panel-tab").forEach(function(t) {
                     t.classList.toggle("is-active", t === tab);
                 });
-                self._renderFilterTab(panel, tab.getAttribute("data-tab"), state.nbs, state.tags, state.pinned);
+                self._renderFilterTab(panel, tab.getAttribute("data-tab"), data, self._panelPinned || null);
             });
         });
 
         panel.querySelectorAll(".fqa-panel-tab").forEach(function(t) {
             t.classList.toggle("is-active", t.getAttribute("data-tab") === start);
         });
-        this._renderFilterTab(panel, start, state.nbs, state.tags, state.pinned);
+        this._renderFilterTab(panel, start, data, null);
         this._bindOutsideClick(panel);
         this._bindEsc(function() { self._closePanel(); });
 
-        var nbsP = this._fetchFlashcardNotebooks();
+        var setsP = this._fetchReviewSets();
+        var srcP = this._fetchSources();
         var tagsP = this._fetchTags();
         var pinP = this._loadPinned();
+        var mgP = this._v2ManagedCounts();
+        var flashP = this._fetchFlashTags();
 
+        // 谁先回来先画，避免一个慢接口卡住整个面板
         function paint(tabName) {
             if (self._panel !== panel) return;
             var active = panel.querySelector(".fqa-panel-tab.is-active");
             var cur = (active && active.getAttribute("data-tab")) || start;
             if (!tabName || tabName === cur) {
-                self._renderFilterTab(panel, cur, state.nbs, state.tags, state.pinned);
+                self._renderFilterTab(panel, cur, data, self._panelPinned || null);
             }
-            if (!isMobile() && ((state.nbs && state.nbs.length) || (state.tags && state.tags.length))) {
-                var n = Math.max(state.nbs.length + 1, (state.tags && state.tags.length) || 0);
-                var ph2 = Math.min(520, Math.max(n * 46 + 140, 360));
-                panel.style.maxHeight = ph2 + "px";
+            if (!isMobile()) {
+                var rows = Math.max(
+                    (data.sources && data.sources.length) || 0,
+                    (data.tags && data.tags.length) || 0,
+                    (data.sets && data.sets.length) || 0
+                );
+                if (rows > 0) {
+                    panel.style.maxHeight = Math.min(520, Math.max(rows * 46 + 140, 360)) + "px";
+                }
             }
         }
 
-        if (start === "doc") {
-            Promise.all([nbsP, pinP]).then(function(arr) {
-                state.nbs = arr[0] || [];
-                state.pinned = arr[1] || state.pinned;
-                paint("doc");
-            }).catch(function() { /* 保持加载中 */ });
-            tagsP.then(function(t) {
-                state.tags = t || [];
-                paint("tag");
-            }).catch(function() { state.tags = []; paint("tag"); });
+        pinP.then(function (p) { self._panelPinned = p; paint(); }).catch(function () { /* 用空置顶 */ });
+        mgP.then(function (v) { data.managed = v; paint(); }).catch(function () { /* 入口不显示 */ });
+        flashP.then(function (v) { data.flashTags = v || []; paint("tag"); })
+            .catch(function () { data.flashTags = []; paint("tag"); });
+
+        if (start === "source") {
+            srcP.then(function (v) { data.sources = v || []; paint("source"); }).catch(function () { data.sources = []; paint("source"); });
+            Promise.all([setsP, tagsP]).then(function (arr) { data.sets = arr[0] || []; data.tags = arr[1] || []; paint(); }).catch(function () {});
+        } else if (start === "deck") {
+            setsP.then(function (v) { data.sets = v || []; paint("deck"); }).catch(function () { data.sets = []; paint("deck"); });
+            Promise.all([srcP, tagsP]).then(function (arr) { data.sources = arr[0] || []; data.tags = arr[1] || []; paint(); }).catch(function () {});
         } else {
-            Promise.all([nbsP, tagsP, pinP]).then(function(arr) {
-                state.nbs = arr[0] || [];
-                state.tags = arr[1] || [];
-                state.pinned = arr[2] || state.pinned;
-                paint();
-            }).catch(function() {
-                state.tags = [];
-                paint();
-            });
+            tagsP.then(function (v) { data.tags = v || []; paint("tag"); }).catch(function () { data.tags = []; paint("tag"); });
+            Promise.all([setsP, srcP]).then(function (arr) { data.sets = arr[0] || []; data.sources = arr[1] || []; paint(); }).catch(function () {});
         }
     },
 
-    /** 渲染指定页签的列表 */
+    /** 渲染指定页签的列表（data = {sets, sources, tags}） */
 
     /** 筛选行右侧：卡数 / 到期 / 置顶。固定三列右对齐，短数字往左缩。 */
 
@@ -2941,152 +6664,789 @@ module.exports = {
         return '<span class="fqa-tag-meta">' + count + due + pin + '</span>';
     },
 
-    _renderFilterTab: function (panel, tabName, nbs, tags, pinned) {
+    _renderFilterTab: function (panel, tabName, data, pinned) {
         var self = this;
         var list = panel.querySelector(".fqa-tag-list");
         var foot = panel.querySelector(".fqa-panel-foot");
-        list.innerHTML = "";
-        pinned = pinned || { docs: [], tags: [] };
+        if (!list) return;
 
-        if (tabName === "tag") {
-            // tags === null：统计还在拉取（面板已先弹出）
-            if (tags == null) {
-                foot.textContent = "加载标签统计中…";
-                return;
-            }
-            // 按标签页签：列出全部标签（含卡数/到期数）→ 点选标签直接复习该标签下所有文档的闪卡
-            if (!tags.length) {
-                foot.textContent = "没有可用的标签";
-                return;
-            }
-            // 置顶的标签排最前（保持置顶顺序），其余按原排序
-            var pinnedTags = [];
-            var otherTags = [];
-            tags.forEach(function(t) {
-                if (pinned.tags.indexOf(t.name) >= 0) pinnedTags.push(t);
-                else otherTags.push(t);
-            });
-            pinnedTags.sort(function(a, b) {
-                return pinned.tags.indexOf(a.name) - pinned.tags.indexOf(b.name);
-            });
-            var ordered = pinnedTags.concat(otherTags);
-            ordered.forEach(function(t) {
-                var isPin = pinned.tags.indexOf(t.name) >= 0;
-                var item = document.createElement("div");
-                item.className = "fqa-tag-item" + (isPin ? " is-pinned" : "");
-                item.dataset.key = t.name;
-                var subtitle = (t.count || 0) > 0 ? t.count + " 卡" : "0 卡";
-                var extra = (t.due || 0) > 0 ? "到期 " + t.due : "";
-                item.innerHTML =
-                    '<span class="fqa-tag-icon">🏷️</span>' +
-                    '<span class="fqa-tag-name">' + self._esc(t.name) + '</span>' +
-                    self._filterMetaHtml(subtitle, extra,
-                        '<span class="fqa-pin-btn' + (isPin ? " is-pinned" : "") + '" title="' + (isPin ? "取消置顶" : "置顶") + '">📌</span>');
-                item.addEventListener("click", function(e) {
-                    e.stopPropagation();
-                    self._closePanel();
-                    self._openTagReview(t.name);
-                });
-                item.querySelector(".fqa-pin-btn").addEventListener("click", function(e) {
-                    e.stopPropagation();
-                    self._togglePinTag(t.name).then(function(p) {
-                        self._renderFilterTab(panel, "tag", nbs, tags, p);
-                    });
-                });
-                list.appendChild(item);
-            });
-            this._bindDragSort(list, pinned.tags, function(ordered) {
-                pinned.tags = ordered;
-                self._savePinned(pinned).then(function() {
-                    self._renderFilterTab(panel, "tag", nbs, tags, pinned);
-                });
-            });
-            foot.textContent = "共 " + tags.length + " 个标签（📌 可置顶，置顶项可拖动排序）";
-            return;
+        // 密度变体：card = 分组卡片（带进度条）/ compact = C-lite（压扁、去进度条）
+        if (panel.classList) {
+            panel.classList.toggle("fqa-density-compact", (this._listDensity || "card") === "compact");
         }
 
-        // 按文档页签：全部闪卡 + 各含卡笔记本
-        if (nbs == null) {
-            foot.textContent = "加载中…";
-            return;
-        }
-        var total = 0, dueTotal = 0;
-        nbs.forEach(function(n) {
-            total += n.flashcardCount || 0;
-            dueTotal += n.dueFlashcardCount || 0;
-        });
-        // 置顶的笔记本排最前（保持置顶顺序），其余按原排序
-        var pinnedNbs = [];
-        var otherNbs = [];
-        nbs.forEach(function(n) {
-            if (pinned.docs.indexOf(n.id) >= 0) pinnedNbs.push(n);
-            else otherNbs.push(n);
-        });
-        pinnedNbs.sort(function(a, b) {
-            return pinned.docs.indexOf(a.id) - pinned.docs.indexOf(b.id);
-        });
-        var orderedNbs = pinnedNbs.concat(otherNbs);
-        var items = [{
-            _idx: 0,
-            icon: "🗂️",
-            title: "全部闪卡",
-            subtitle: total > 0 ? total + " 卡" : "",
-            extra: dueTotal > 0 ? "到期 " + dueTotal : "",
-            all: true
-        }].concat(orderedNbs.map(function(n, i) {
-            var subtitle = n.flashcardCount + " 卡";
-            var extra = (n.dueFlashcardCount || 0) > 0 ? "到期 " + n.dueFlashcardCount : "";
-            return {
-                _idx: i + 1,
-                icon: self._nbIcon(n.icon),
-                title: n.name,
-                subtitle: subtitle,
-                extra: extra,
-                id: n.id,
-                name: n.name,
-                pinned: pinned.docs.indexOf(n.id) >= 0
-            };
-        }));
-        items.forEach(function(nb) {
-            var item = document.createElement("div");
-            item.className = "fqa-tag-item" + (nb.pinned ? " is-pinned" : "");
-            item.dataset.idx = nb._idx;
-            if (!nb.all) item.dataset.key = nb.id;
-            item.innerHTML =
-                '<span class="fqa-tag-icon">' + (nb.icon || "📚") + '</span>' +
-                '<span class="fqa-tag-name">' + self._esc(nb.title) + '</span>' +
-                self._filterMetaHtml(nb.subtitle, nb.extra, !nb.all
-                    ? '<span class="fqa-pin-btn' + (nb.pinned ? " is-pinned" : "") + '" title="' + (nb.pinned ? "取消置顶" : "置顶") + '">📌</span>'
-                    : '');
-            item.addEventListener("click", function(e) {
+        data = data || {};
+        pinned = pinned || { decks: [], docs: [], tags: [] };
+        this._srcExpanded = this._srcExpanded || {};
+
+        var pack = this._filterBodyHtml(tabName, data, pinned);
+        var managedHtml = this._managedEntryHtml(data.managed);
+        list.innerHTML = managedHtml + pack.html;
+        foot.textContent = pack.foot;
+        if (!pack.bind) return;
+
+        // 统一事件委托：列表元素是复用的，逐个 addEventListener 会在每次重渲染后累积
+        list.onclick = function (e) {
+            var t = e.target;
+            if (!t || !t.closest) return;
+
+            // 「已暂停 / 待编辑 / 我的点评」入口（也是 .fqa-card，所以要排在卡片判定之前）
+            var mgEl = t.closest(".fqa-managed-entry");
+            if (mgEl) {
                 e.stopPropagation();
-                self._closePanel();
-                if (nb.all) {
-                    // 全部闪卡复习（PC 页签 / 移动端 Dialog）
-                    if (isMobile()) { self._openAllNative(); }
-                    else { self._openTabReview("all", "", "全部闪卡"); }
-                } else {
-                    self._pickNotebook(nb);
+                var mgKind = mgEl.dataset.managed;
+                if (mgKind === "notes") { self._openNoteList(); }
+                else { self._openManagedList(mgKind); }
+                return;
+            }
+
+            // 「＋ 新建复习集」操作条
+            var newEl = t.closest("[data-deck-act='new']");
+            if (newEl) {
+                e.stopPropagation();
+                self._openDeckCreate(panel, tabName, data, pinned);
+                return;
+            }
+
+            // 复习集卡片的 ⋯（改名 / 加卡 / 删除）——必须在卡片判定之前
+            var moreEl = t.closest(".fqa-card-more");
+            if (moreEl) {
+                e.stopPropagation();
+                var setId = moreEl.getAttribute("data-deck-more");
+                var hitSet = null;
+                (data.sets || []).forEach(function (s) { if (s.id === setId) hitSet = s; });
+                if (hitSet) self._openDeckManage(hitSet, panel, tabName, data, pinned);
+                return;
+            }
+
+            var pinEl = t.closest(".fqa-pin-btn");
+            if (pinEl && pinEl.dataset.key) {
+                e.stopPropagation();
+                var key = pinEl.dataset.key;
+                var kind = pinEl.dataset.pin;
+                var job = kind === "deck" ? self._togglePinDeck(key)
+                    : (kind === "tag" ? self._togglePinTag(key) : self._togglePinDoc(key));
+                job.then(function (p) {
+                    if (self._panel === panel) { self._panelPinned = p; }
+                    else if (self._dock) { self._dock.pinned = p; }
+                    self._renderFilterTab(panel, tabName, data, p);
+                });
+                return;
+            }
+
+            var subEl = t.closest(".fqa-card-item");
+            if (subEl) {
+                e.stopPropagation();
+                if (subEl.dataset.whole === "1") {
+                    self._closePanel();
+                    self._pickNotebook({ id: subEl.dataset.id, name: subEl.dataset.name });
+                } else if (subEl.dataset.doc) {
+                    self._closePanel();
+                    self._reopenReview("doc", subEl.dataset.doc, subEl.dataset.name || subEl.dataset.doc);
                 }
+                return;
+            }
+
+            var cardEl = t.closest(".fqa-card");
+            if (!cardEl) return;
+            var k = cardEl.dataset.kind;
+            if (k === "all") {
+                self._closePanel();
+                if (isMobile()) { self._openAllNative(); }
+                else { self._openTabReview("all", "", "全部闪卡"); }
+            } else if (k === "set") {
+                self._closePanel();
+                self._reopenReview("deck", cardEl.dataset.id, cardEl.dataset.name);
+            } else if (k === "tag") {
+                self._closePanel();
+                self._openTagReview(cardEl.dataset.name);
+            } else if (k === "ftag") {
+                // 闪卡标签：按 tagID 直接筛卡（卡上或卡源上挂了都算）
+                self._closePanel();
+                self._reopenReview("ftag", cardEl.dataset.id, cardEl.dataset.name);
+            } else if (k === "nb") {
+                if (cardEl.dataset.drill === "1") {
+                    self._srcExpanded[cardEl.dataset.id] = !self._srcExpanded[cardEl.dataset.id];
+                    self._renderFilterTab(panel, tabName, data, pinned);
+                } else {
+                    // 旧内核没有文档层：点卡片直接复习整本
+                    self._closePanel();
+                    self._pickNotebook({ id: cardEl.dataset.id, name: cardEl.dataset.name });
+                }
+            }
+        };
+
+        var keys = tabName === "tag" ? pinned.tags : (tabName === "deck" ? pinned.decks : pinned.docs);
+        this._bindDragSort(list, keys, function (orderedKeys) {
+            if (tabName === "tag") { pinned.tags = orderedKeys; }
+            else if (tabName === "deck") { pinned.decks = orderedKeys; }
+            else { pinned.docs = orderedKeys; }
+            self._savePinned(pinned).then(function () {
+                self._renderFilterTab(panel, tabName, data, pinned);
             });
-            var pinBtn = item.querySelector(".fqa-pin-btn:not(.fqa-pin-btn--spacer)");
-            if (pinBtn) {
-                pinBtn.addEventListener("click", function(e) {
-                    e.stopPropagation();
-                    self._togglePinDoc(nb.id).then(function(p) {
-                        self._renderFilterTab(panel, "doc", nbs, tags, p);
+        });
+    },
+
+    /** 「已暂停 / 待编辑 / 我的点评」入口（有数量才出现）：这三类内容不进复习队列，必须单独给入口 */
+    _managedEntryHtml: function (managed) {
+        var out = "";
+        if (managed) {
+            if (managed.suspended > 0) {
+                out += '<div class="fqa-card is-plain fqa-managed-entry" data-managed="suspended">' +
+                    '<div class="fqa-card-head">' +
+                        '<span class="fqa-card-ico">⏸</span>' +
+                        '<span class="fqa-card-name">已暂停的卡片</span>' +
+                        '<span class="fqa-card-num"><b>' + managed.suspended + '</b> 张</span>' +
+                    '</div></div>';
+            }
+            if (managed.editLater > 0) {
+                out += '<div class="fqa-card is-plain fqa-managed-entry" data-managed="editLater">' +
+                    '<div class="fqa-card-head">' +
+                        '<span class="fqa-card-ico">✎</span>' +
+                        '<span class="fqa-card-name">待编辑的卡片</span>' +
+                        '<span class="fqa-card-num"><b>' + managed.editLater + '</b> 张</span>' +
+                    '</div></div>';
+            }
+        }
+        // 点评数据在内存里（notes.json 随插件启动加载），不依赖 V2 计数接口
+        var noteCount = Object.keys(this._notes || {}).length;
+        if (noteCount > 0) {
+            out += '<div class="fqa-card is-plain fqa-managed-entry" data-managed="notes">' +
+                '<div class="fqa-card-head">' +
+                    '<span class="fqa-card-ico">✍</span>' +
+                    '<span class="fqa-card-name">我的点评</span>' +
+                    '<span class="fqa-card-num"><b>' + noteCount + '</b> 张</span>' +
+                '</div></div>';
+        }
+        return out;
+    },
+
+    /** 页签 → {html, foot, bind}。html 为空且 bind=false 表示还在加载或确实没内容 */
+    _filterBodyHtml: function (tabName, data, pinned) {
+        if (tabName === "tag") return this._tagBody(data, pinned);
+        if (tabName === "deck") return this._deckBody(data, pinned);
+        return this._sourceBody(data, pinned);
+    },
+
+    /** 置顶项排前并保持置顶顺序，其余保持原序 */
+    _orderByPin: function (arr, field, pinArr) {
+        var head = [], rest = [];
+        (arr || []).forEach(function (x) {
+            if (pinArr.indexOf(x[field]) >= 0) { head.push(x); } else { rest.push(x); }
+        });
+        head.sort(function (a, b) { return pinArr.indexOf(a[field]) - pinArr.indexOf(b[field]); });
+        return head.concat(rest);
+    },
+
+    /**
+     * 一张卡片（方案 C）。o:
+     *   kind=all|set|tag|nb；id/name/icon
+     *   cards/due → 「到期 / 总量」+ 进度条宽度
+     *   plain     → 轻卡片（全部闪卡、标签：无进度条、无底色区分）
+     *   bar       → 是否画进度条
+     *   key/pinKind/isPin → 置顶与拖动排序
+     *   open/drill/items  → 展开层（items: {icon,name,due,whole?,doc?}）
+     */
+    _cardHtml: function (o) {
+        var cards = o.cards || 0;
+        var due = o.due || 0;
+        var pct = cards > 0 ? Math.round(Math.min(1, due / cards) * 100) : 0;
+        var cls = "fqa-card";
+        if (o.plain) cls += " is-plain";
+        if (o.isPin) cls += " is-pinned";
+        if (o.open) cls += " is-open";
+
+        var attrs = ' data-kind="' + o.kind + '"';
+        if (o.id) attrs += ' data-id="' + this._esc(o.id) + '"';
+        attrs += ' data-name="' + this._esc(o.name) + '"';
+        if (o.drill) attrs += ' data-drill="1"';
+        if (o.key) attrs += ' data-key="' + this._esc(o.key) + '"';
+
+        var num = cards > 0 ? '<b>' + due + '</b> / ' + cards : (due > 0 ? '<b>' + due + '</b>' : "");
+        var moreHtml = o.more
+            ? '<span class="fqa-card-more" data-deck-more="' + this._esc(o.key) + '" title="改名 / 加卡 / 删除">⋯</span>'
+            : "";
+        var pinHtml = o.pinKind
+            ? '<span class="fqa-pin-btn' + (o.isPin ? " is-pinned" : "") + '" data-pin="' + o.pinKind +
+              '" data-key="' + this._esc(o.key) + '" title="' + (o.isPin ? "取消置顶" : "置顶") + '">📌</span>'
+            : "";
+
+        var html = '<div class="' + cls + '"' + attrs + '>' +
+            '<div class="fqa-card-head">' +
+                '<span class="fqa-card-ico">' + (o.icon || "") + '</span>' +
+                '<span class="fqa-card-name" title="' + this._esc(o.name) + '">' + this._esc(o.name) + '</span>' +
+                '<span class="fqa-card-num">' + num + '</span>' + moreHtml + pinHtml +
+            '</div>';
+
+        if (o.bar && !o.plain && cards > 0) {
+            html += '<div class="fqa-card-bar"><i style="width:' + pct + '%"></i></div>';
+        }
+        // 复习集的每日上限（只读展示）；注意它对插件自身不生效，所以带悬停说明避免误导
+        if (o.policy) {
+            var hint = o.policyHint || "";
+            html += '<div class="fqa-card-policy"' + (hint ? ' title="' + this._esc(hint) + '"' : "") + '>' +
+                this._esc(o.policy) + '</div>';
+        }
+
+        if (o.open && o.items && o.items.length) {
+            html += '<div class="fqa-card-items">' + o.items.map(function (it) {
+                var a = ' data-name="' + this._esc(it.name) + '"';
+                if (it.whole) { a += ' data-whole="1" data-id="' + this._esc(o.id) + '"'; }
+                else if (it.doc) { a += ' data-doc="' + this._esc(it.doc) + '"'; }
+                return '<div class="fqa-card-item' + (it.whole ? " is-whole" : "") + '"' + a + '>' +
+                    '<span class="fqa-card-item-ico">' + (it.icon || "") + '</span>' +
+                    '<span class="fqa-card-item-nm" title="' + this._esc(it.name) + '">' + this._esc(it.name) + '</span>' +
+                    '<em>' + (it.due || 0) + '</em></div>';
+            }, this).join("") + '</div>';
+        }
+        return html + '</div>';
+    },
+
+    /** 分组标题（标签页签用：闪卡标签 / 笔记标签 两个体系分开） */
+    _groupHead: function (icon, label, count, hint) {
+        return '<div class="fqa-group">' +
+            '<span class="fqa-group-ico">' + icon + '</span>' +
+            '<span class="fqa-group-name">' + label + '</span>' +
+            '<span class="fqa-group-count">' + count + '</span>' +
+            (hint ? '<span class="fqa-group-hint">' + hint + '</span>' : '') +
+        '</div>';
+    },
+
+    /**
+     * 标签页签 = 两个分组的单列表（方案 C）：
+     *   ① 闪卡标签（挂在卡/卡源上，只在闪卡体系内）
+     *   ② 笔记标签（文档上的 #标签#，思源全局可见）
+     * 两者语义不同，用分组标题 + 不同图标 + 一句说明区分，避免被当成同一套。
+     */
+    _tagBody: function (data, pinned) {
+        var self = this;
+        var note = data.tags;
+        var flash = data.flashTags;
+        if (note == null && flash == null) {
+            return { html: "", foot: "加载标签统计中…", bind: false };
+        }
+        if ((!note || !note.length) && (!flash || !flash.length)) {
+            return { html: "", foot: "没有可用的标签", bind: false };
+        }
+
+        var html = "";
+
+        html += this._groupHead("⚡", "闪卡标签", flash ? flash.length : 0, "挂在卡片上");
+        if (flash == null) {
+            html += '<div class="fqa-group-empty">加载中…</div>';
+        } else if (!flash.length) {
+            html += '<div class="fqa-group-empty">还没有闪卡标签 · 复习页「更多 → 标签」里新建</div>';
+        } else {
+            var ordFAll = this._orderByPin(flash, "key", pinned.tags);
+            var ordF = ordFAll.filter(function (t) { return !self._hideZeroDue || (t.due || 0) > 0; });
+            if (!ordF.length) {
+                html += '<div class="fqa-group-empty">' + ordFAll.length + ' 个闪卡标签都没有到期卡（已按设置隐藏）</div>';
+            } else {
+                html += ordF.map(function (t) {
+                    return self._cardHtml({
+                        kind: "ftag", id: t.id, name: t.name, icon: "⚡",
+                        cards: t.cards || 0, due: t.due || 0, plain: true,
+                        key: t.key, pinKind: "tag", isPin: pinned.tags.indexOf(t.key) >= 0
                     });
+                }).join("");
+            }
+        }
+
+        html += this._groupHead("🏷️", "笔记标签", note ? note.length : 0, "文档里的 #标签#");
+        if (note == null) {
+            html += '<div class="fqa-group-empty">加载中…</div>';
+        } else if (!note.length) {
+            html += '<div class="fqa-group-empty">文档里还没有 #标签#</div>';
+        } else {
+            var ordNAll = this._orderByPin(note, "name", pinned.tags);
+            var ordN = ordNAll.filter(function (t) { return !self._hideZeroDue || (t.due || 0) > 0; });
+            if (!ordN.length) {
+                html += '<div class="fqa-group-empty">' + ordNAll.length + ' 个笔记标签都没有到期卡（已按设置隐藏）</div>';
+            } else {
+                html += ordN.map(function (t) {
+                    return self._cardHtml({
+                        kind: "tag", id: t.name, name: t.name, icon: "🏷️",
+                        cards: t.count || 0, due: t.due || 0, plain: true,
+                        key: t.name, pinKind: "tag", isPin: pinned.tags.indexOf(t.name) >= 0
+                    });
+                }).join("");
+            }
+        }
+
+        return {
+            html: html,
+            foot: "闪卡 " + (flash ? flash.length : 0) + " 个 · 笔记 " + (note ? note.length : 0) + " 个（📌 可置顶，置顶项可拖动排序）",
+            bind: true
+        };
+    },
+
+    /** 复习集页签。sets 里带 legacy:true 的是旧内核卡包（只读，不能建也不能改） */
+    _deckBody: function (data, pinned) {
+        var self = this;
+        var sets = data.sets;
+        if (sets == null) return { html: "", foot: "加载复习集…", bind: false };
+        var sumCards = 0, sumDue = 0;
+        (sets || []).forEach(function (s) { sumCards += s.cards || 0; sumDue += s.due || 0; });
+        // 「全部闪卡」要去重：一张卡可以同时属于多个集合，直接累加会把同一张卡算两次。
+        // 去重口径由来源页签顺带算出（data.sources.__unique / 各项 due 之和），没到就先用集合之和顶着。
+        var hasUnique = !!(data.sources && typeof data.sources.__unique === "number");
+        var total = hasUnique ? data.sources.__unique : sumCards;
+        var dueTotal = hasUnique
+            ? data.sources.reduce(function (a, x) { return a + (x.due || 0); }, 0)
+            : sumDue;
+        var canManage = !(sets[0] && sets[0].legacy);
+
+        var html = this._cardHtml({
+            kind: "all", icon: "🗂️", name: "全部闪卡", cards: total, due: dueTotal, plain: true
+        });
+        if (canManage) {
+            html += '<div class="fqa-deck-actions">' +
+                '<button class="fqa-deck-new" data-deck-act="new">＋ 新建复习集</button>' +
+            '</div>';
+        }
+        var ordered = this._orderByPin(sets || [], "id", pinned.decks);
+        // 空集合始终显示：刚从「新建」出来的集合 due=0，若被"隐藏无到期"规则吃掉就找不到入口了
+        var shown = ordered.filter(function (s) {
+            return !self._hideZeroDue || (s.due || 0) > 0 || !(s.cards > 0);
+        });
+        shown.forEach(function (s) {
+            var policy = "";
+            if (s.newLimit || s.reviewLimit) {
+                policy = "每日上限：新卡 " + (s.newLimit || 0) + " · 复习 " + (s.reviewLimit || 0);
+            }
+            html += self._cardHtml({
+                kind: "set", id: s.id, name: s.name, icon: "🗃️",
+                cards: s.cards || 0, due: s.due || 0, bar: true, policy: policy,
+                policyHint: "这是复习集的每日上限，只在思源原生「间隔重复」里生效；本插件按自己的队列复习全部到期卡，不受它限制。",
+                key: s.id, pinKind: "deck", isPin: pinned.decks.indexOf(s.id) >= 0,
+                more: canManage
+            });
+        });
+        if (!shown.length && ordered.length) {
+            html += '<div class="fqa-group-empty">' + ordered.length + ' 个复习集都没有到期卡（已按设置隐藏）</div>';
+        }
+        return {
+            html: html,
+            foot: "共 " + (sets || []).length + " 个复习集" +
+                (canManage ? " · 点 ⋯ 可改名 / 加卡" : "") +
+                (this._hideZeroDue ? "，仅显示有到期的" : " · 📌 置顶可拖动排序"),
+            bind: true
+        };
+    },
+
+    /**
+     * 复习集增删改之后重画当前页签。
+     * 必须清 V2 卡缓存：_v2AllCards 有 30s 缓存，不清的话来源/标签页签仍按旧归属算卡数。
+     */
+    _reloadDeck: function (panel, tabName, data, pinned) {
+        var self = this;
+        this._invalidateV2Cards();
+        return this._fetchReviewSets(true).then(function (sets) {
+            data.sets = sets || [];
+            return Promise.all([self._fetchSources(), self._fetchTags(true)]);
+        }).then(function (arr) {
+            data.sources = arr[0] || [];
+            data.tags = arr[1] || [];
+            if (panel === self._panel) { self._panelPinned = pinned; }
+            else if (self._dock && panel === self._dock.element) { self._dock.pinned = pinned; }
+            self._renderFilterTab(panel, tabName, data, pinned);
+        }, function () {
+            showMessage("刷新复习集失败", 3000);
+        });
+    },
+
+    /** 新建复习集 */
+    _openDeckCreate: function (panel, tabName, data, pinned) {
+        var self = this;
+        var dlg;
+        try {
+            dlg = new Dialog({
+                title: "新建复习集",
+                width: isMobile() ? "92vw" : "420px",
+                content: '<div class="b3-dialog__content">' +
+                    '<label class="b3-label"><div class="b3-label__text">名称</div>' +
+                    '<input class="b3-text-field fn__block" id="fqa-set-name" maxlength="60" placeholder="如：英语语料 / 专业课 / 工作复盘"></label>' +
+                    '<div class="fqa-deck-tip">建好后点这个集合的 ⋯ →「添加卡片」，把卡按文档 / 笔记本 / 标签批量放进来。</div>' +
+                    '</div><div class="b3-dialog__action">' +
+                    '<button class="b3-button b3-button--cancel" id="fqa-set-cancel">取消</button><div class="fn__space"></div>' +
+                    '<button class="b3-button b3-button--text" id="fqa-set-ok">新建</button>' +
+                    '</div>'
+            });
+        } catch (e) { showMessage("无法打开对话框", 2000); return; }
+
+        var nameEl = dlg.element.querySelector("#fqa-set-name");
+        var okBtn = dlg.element.querySelector("#fqa-set-ok");
+        dlg.element.querySelector("#fqa-set-cancel").addEventListener("click", function () { dlg.destroy(); });
+
+        function submit() {
+            var name = (nameEl.value || "").trim();
+            if (!name) { nameEl.focus(); return; }
+            okBtn.disabled = true;
+            api.createReviewSet({ name: name }).then(function (res) {
+                okBtn.disabled = false;
+                if (!res || res.code !== 0) {
+                    showMessage("新建失败：" + ((res && res.msg) || "未知错误"), 3000);
+                    return;
+                }
+                dlg.destroy();
+                showMessage("已新建「" + name + "」", 1800);
+                self._reloadDeck(panel, tabName, data, pinned);
+            }, function () {
+                okBtn.disabled = false;
+                showMessage("新建失败", 3000);
+            });
+        }
+        okBtn.addEventListener("click", submit);
+        nameEl.addEventListener("keydown", function (e) {
+            if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); submit(); }
+        });
+        nameEl.focus();
+    },
+
+    /**
+     * 管理一个复习集：改名 / 每日限额 / 批量加卡 / 删除。
+     * 改名走内核的"整实体覆盖"，所以 payload 必须基于 listEntities 原样复制再改，
+     * 只传 {name} 会把 queryAST、排序、限额一并清空。
+     */
+    _openDeckManage: function (set, panel, tabName, data, pinned) {
+        var self = this;
+        var p = set.payload || {};
+        var isBuiltin = !!set.legacyDeckID;   // 迁移后的默认归属集合，删掉卡片就无处可去
+        var dlg;
+        try {
+            dlg = new Dialog({
+                title: "复习集 · " + set.name,
+                width: isMobile() ? "92vw" : "440px",
+                content: '<div class="b3-dialog__content">' +
+                    '<label class="b3-label"><div class="b3-label__text">名称</div>' +
+                    '<input class="b3-text-field fn__block" id="fqa-dset-name" maxlength="60"></label>' +
+                    '<div class="fqa-dset-row">' +
+                        '<label class="fqa-dset-col"><div class="b3-label__text">每日新卡</div>' +
+                        '<input class="b3-text-field fn__block" id="fqa-dset-new" type="number" min="0" max="999"></label>' +
+                        '<label class="fqa-dset-col"><div class="b3-label__text">每日复习</div>' +
+                        '<input class="b3-text-field fn__block" id="fqa-dset-rev" type="number" min="0" max="9999"></label>' +
+                    '</div>' +
+                    '<div class="fqa-deck-tip">这两个上限只在思源原生「间隔重复」界面生效；本插件按自己的队列复习，不受它约束。</div>' +
+                    '</div><div class="b3-dialog__action">' +
+                    (isBuiltin ? '' : '<button class="b3-button b3-button--outline" id="fqa-dset-del">删除</button>') +
+                    '<span class="fn__flex-1"></span>' +
+                    '<button class="b3-button b3-button--outline" id="fqa-dset-add">添加卡片…</button><div class="fn__space"></div>' +
+                    '<button class="b3-button b3-button--cancel" id="fqa-dset-cancel">取消</button><div class="fn__space"></div>' +
+                    '<button class="b3-button b3-button--text" id="fqa-dset-save">保存</button>' +
+                    '</div>'
+            });
+        } catch (e) { showMessage("无法打开对话框", 2000); return; }
+
+        var nameEl = dlg.element.querySelector("#fqa-dset-name");
+        var newEl = dlg.element.querySelector("#fqa-dset-new");
+        var revEl = dlg.element.querySelector("#fqa-dset-rev");
+        var saveBtn = dlg.element.querySelector("#fqa-dset-save");
+        nameEl.value = set.name || "";
+        newEl.value = String(typeof p.newLimit === "number" ? p.newLimit : 20);
+        revEl.value = String(typeof p.reviewLimit === "number" ? p.reviewLimit : 200);
+        dlg.element.querySelector("#fqa-dset-cancel").addEventListener("click", function () { dlg.destroy(); });
+
+        saveBtn.addEventListener("click", function () {
+            var name = (nameEl.value || "").trim();
+            if (!name) { nameEl.focus(); return; }
+            var payload = {};
+            // 显式浅拷贝：内核会用 payload 整体替换实体，漏掉的键就丢了
+            Object.keys(p).forEach(function (k) { payload[k] = p[k]; });
+            payload.name = name;
+            payload.newLimit = Math.max(0, parseInt(newEl.value, 10) || 0);
+            payload.reviewLimit = Math.max(0, parseInt(revEl.value, 10) || 0);
+            saveBtn.disabled = true;
+            api.updateReviewSet({ id: set.id, expectedRevisionID: set.revisionID, payload: payload })
+                .then(function (res) {
+                    saveBtn.disabled = false;
+                    if (!res || res.code !== 0) {
+                        showMessage("保存失败：" + ((res && res.msg) || "未知错误"), 3000);
+                        return;
+                    }
+                    dlg.destroy();
+                    showMessage("已保存", 1500);
+                    self._reloadDeck(panel, tabName, data, pinned);
+                }, function () {
+                    saveBtn.disabled = false;
+                    showMessage("保存失败", 3000);
+                });
+        });
+
+        dlg.element.querySelector("#fqa-dset-add").addEventListener("click", function () {
+            self._openDeckPickCards(set, data.sets, function () {
+                dlg.destroy();
+                self._reloadDeck(panel, tabName, data, pinned);
+            });
+        });
+
+        var delBtn = dlg.element.querySelector("#fqa-dset-del");
+        if (delBtn) {
+            delBtn.addEventListener("click", function () {
+                var confirmDlg;
+                try {
+                    confirmDlg = new Dialog({
+                        title: "删除复习集",
+                        width: isMobile() ? "92vw" : "400px",
+                        content: '<div class="b3-dialog__content"><div class="b3-label__text">' +
+                            '删除「' + self._esc(set.name) + '」？卡片本身不会被删，只是这个集合没了，' +
+                            '里面的卡仍留在「全部闪卡」里。</div></div>' +
+                            '<div class="b3-dialog__action">' +
+                            '<button class="b3-button b3-button--cancel" id="fqa-set-del-cancel">取消</button><div class="fn__space"></div>' +
+                            '<button class="b3-button b3-button--text" id="fqa-set-del-ok">删除</button></div>'
+                    });
+                } catch (e) { return; }
+                confirmDlg.element.querySelector("#fqa-set-del-cancel").addEventListener("click", function () { confirmDlg.destroy(); });
+                confirmDlg.element.querySelector("#fqa-set-del-ok").addEventListener("click", function () {
+                    api.deleteReviewSet({ id: set.id, expectedRevisionID: set.revisionID }).then(function (res) {
+                        if (!res || res.code !== 0) {
+                            showMessage("删除失败：" + ((res && res.msg) || "未知错误"), 3000);
+                            return;
+                        }
+                        confirmDlg.destroy();
+                        dlg.destroy();
+                        showMessage("已删除复习集", 1600);
+                        self._reloadDeck(panel, tabName, data, pinned);
+                    }, function () { showMessage("删除失败", 3000); });
+                });
+            });
+        }
+    },
+
+    /**
+     * 批量把卡片放进某个复习集。
+     * 选卡只提供「文档 / 笔记本 / 标签」三种现成聚合（插件已有这些数据），不做全量卡片多选器。
+     * 勾上「同时从 Built-in Deck 移出」才是真正的"移动"——内核侧是 include + exclude 两次提交。
+     */
+    _openDeckPickCards: function (set, sets, onDone) {
+        var self = this;
+        var builtin = null;
+        (sets || []).forEach(function (s) {
+            if (!builtin && s.legacyDeckID && s.id !== set.id) builtin = s;
+        });
+
+        showMessage("正在读取卡片…", 1200);
+        Promise.all([this._v2AllCards(), this._fetchSources(), this._fetchFlashTags()]).then(function (arr) {
+            // 同一张卡可能属于多个复习集，_v2AllCards 会重复返回；不去重会让"文档 N 张"虚高
+            var all = self._uniqCards(arr[0] || []);
+            var sources = arr[1] || [];
+            var ftags = arr[2] || [];
+            if (!all.length) { showMessage("没有卡片可添加", 2500); return; }
+
+            var docMap = {}, nbMap = {}, tagMap = {};
+            all.forEach(function (c) {
+                if (c.sourceRootID) { (docMap[c.sourceRootID] = docMap[c.sourceRootID] || []).push(c.cardID); }
+                if (c.sourceNotebookID) { (nbMap[c.sourceNotebookID] = nbMap[c.sourceNotebookID] || []).push(c.cardID); }
+                var ids = {};
+                (c.cardTagIDs || []).forEach(function (x) { ids[x] = 1; });
+                (c.sourceTagIDs || []).forEach(function (x) { ids[x] = 1; });
+                Object.keys(ids).forEach(function (x) { (tagMap[x] = tagMap[x] || []).push(c.cardID); });
+            });
+
+            var nbName = {};
+            sources.forEach(function (s) { nbName[s.id] = s.name; });
+            var tagName = {};
+            ftags.forEach(function (t) { tagName[t.id] = t.name; });
+
+            self._docTitles(Object.keys(docMap)).then(function (titles) {
+                var buckets = {
+                    doc: Object.keys(docMap).map(function (id) {
+                        return { id: id, name: titles[id] || id, cardIDs: docMap[id] };
+                    }),
+                    nb: Object.keys(nbMap).map(function (id) {
+                        return { id: id, name: nbName[id] || id, cardIDs: nbMap[id] };
+                    }),
+                    tag: Object.keys(tagMap).map(function (id) {
+                        return { id: id, name: tagName[id] || id, cardIDs: tagMap[id] };
+                    })
+                };
+                ["doc", "nb", "tag"].forEach(function (k) {
+                    buckets[k].sort(function (a, b) { return b.cardIDs.length - a.cardIDs.length; });
+                });
+                self._deckPickDialog(set, builtin, buckets, onDone);
+            });
+        }, function () {
+            showMessage("读取卡片失败", 3000);
+        });
+    },
+
+    /** 批量加卡的实际对话框（数据已备好，这里只管交互） */
+    _deckPickDialog: function (set, builtin, buckets, onDone) {
+        var self = this;
+        var cur = "doc";
+        var sel = {};       // 当前维度已勾选：id → cardIDs
+        var dlg;
+        try {
+            dlg = new Dialog({
+                title: "添加卡片到「" + set.name + "」",
+                width: isMobile() ? "92vw" : "500px",
+                content: '<div class="b3-dialog__content fqa-pick">' +
+                    '<div class="fqa-pick-tabs">' +
+                        '<button class="fqa-pick-tab is-active" data-pick-tab="doc">文档</button>' +
+                        '<button class="fqa-pick-tab" data-pick-tab="nb">笔记本</button>' +
+                        '<button class="fqa-pick-tab" data-pick-tab="tag">标签</button>' +
+                    '</div>' +
+                    '<input class="b3-text-field fn__block" id="fqa-pick-q" placeholder="搜索名称…">' +
+                    '<div class="fqa-pick-list" id="fqa-pick-list"></div>' +
+                    (builtin
+                        ? '<label class="fqa-pick-opt"><input type="checkbox" id="fqa-pick-move" checked>' +
+                          '<span>同时从「' + self._esc(builtin.name) + '」移出（真正的移动）</span></label>'
+                        : '') +
+                    '</div><div class="b3-dialog__action">' +
+                    '<span class="fqa-pick-count" id="fqa-pick-count">已选 0 张</span>' +
+                    '<span class="fn__flex-1"></span>' +
+                    '<button class="b3-button b3-button--cancel" id="fqa-pick-cancel">取消</button><div class="fn__space"></div>' +
+                    '<button class="b3-button b3-button--text" id="fqa-pick-ok">添加</button>' +
+                    '</div>'
+            });
+        } catch (e) { showMessage("无法打开对话框", 2000); return; }
+
+        var listEl = dlg.element.querySelector("#fqa-pick-list");
+        var qEl = dlg.element.querySelector("#fqa-pick-q");
+        var countEl = dlg.element.querySelector("#fqa-pick-count");
+        var okBtn = dlg.element.querySelector("#fqa-pick-ok");
+        var moveEl = dlg.element.querySelector("#fqa-pick-move");
+
+        function pickedIDs() {
+            var seen = {}, out = [];
+            Object.keys(sel).forEach(function (k) {
+                (sel[k] || []).forEach(function (id) {
+                    if (!seen[id]) { seen[id] = 1; out.push(id); }
+                });
+            });
+            return out;
+        }
+
+        function refreshCount() {
+            var n = pickedIDs().length;
+            countEl.textContent = "已选 " + n + " 张";
+            okBtn.disabled = n === 0;
+            return n;
+        }
+
+        function renderList() {
+            var q = (qEl.value || "").trim().toLowerCase();
+            var arr = (buckets[cur] || []).filter(function (x) {
+                return !q || String(x.name || "").toLowerCase().indexOf(q) >= 0;
+            });
+            if (!arr.length) {
+                listEl.innerHTML = '<div class="fqa-pick-empty">' +
+                    (buckets[cur] && buckets[cur].length ? "没有匹配项" : "这个维度下没有卡片") + '</div>';
+                return;
+            }
+            listEl.innerHTML = arr.map(function (x) {
+                var on = sel[x.id] ? " checked" : "";
+                return '<label class="fqa-pick-item">' +
+                    '<input type="checkbox" data-pick-id="' + self._esc(x.id) + '"' + on + '>' +
+                    '<span class="fqa-pick-name" title="' + self._esc(x.name) + '">' + self._esc(x.name) + '</span>' +
+                    '<em>' + x.cardIDs.length + '</em>' +
+                '</label>';
+            }).join("");
+        }
+
+        dlg.element.querySelectorAll(".fqa-pick-tab").forEach(function (tab) {
+            tab.addEventListener("click", function (e) {
+                e.stopPropagation();
+                cur = tab.getAttribute("data-pick-tab");
+                sel = {};   // 切维度清空：跨维度混选容易算错张数，也让"移动"语义变模糊
+                dlg.element.querySelectorAll(".fqa-pick-tab").forEach(function (t) {
+                    t.classList.toggle("is-active", t === tab);
+                });
+                qEl.value = "";
+                renderList();
+                refreshCount();
+            });
+        });
+
+        qEl.addEventListener("input", renderList);
+
+        listEl.addEventListener("change", function (e) {
+            var cb = e.target;
+            if (!cb || cb.type !== "checkbox") return;
+            var id = cb.getAttribute("data-pick-id");
+            var hit = (buckets[cur] || []).filter(function (x) { return x.id === id; })[0];
+            if (!hit) return;
+            if (cb.checked) { sel[id] = hit.cardIDs; } else { delete sel[id]; }
+            refreshCount();
+        });
+
+        dlg.element.querySelector("#fqa-pick-cancel").addEventListener("click", function () { dlg.destroy(); });
+
+        okBtn.addEventListener("click", function () {
+            var ids = pickedIDs();
+            if (!ids.length) return;
+            var move = !!(moveEl && moveEl.checked && builtin);
+            okBtn.disabled = true;
+            okBtn.textContent = "处理中…";
+
+            function stepExclude() {
+                if (!move) { return Promise.resolve({ code: 0 }); }
+                return api.setMemberships({ reviewSetID: builtin.id, cardIDs: ids, mode: "exclude" });
+            }
+            // 先 include 后 exclude：万一第二步失败，卡至少进了新集合，不会凭空消失
+            api.setMemberships({ reviewSetID: set.id, cardIDs: ids, mode: "include" })
+                .then(function (res) {
+                    if (!res || res.code !== 0) { throw (res && res.msg) || "未知错误"; }
+                    return stepExclude();
+                })
+                .then(function (res2) {
+                    if (res2 && res2.code !== 0) {
+                        showMessage("已加入，但移出原集合失败：" + (res2.msg || "未知错误"), 3500);
+                    } else {
+                        showMessage("已" + (move ? "移入" : "加入") + " " + ids.length + " 张卡", 2000);
+                    }
+                    dlg.destroy();
+                    if (onDone) onDone();
+                }, function (err) {
+                    okBtn.disabled = false;
+                    okBtn.textContent = "添加";
+                    showMessage("操作失败：" + (typeof err === "string" ? err : "未知错误"), 3000);
+                });
+        });
+
+        renderList();
+        refreshCount();
+    },
+
+    /** 来源页签：笔记本卡片可展开到文档 */
+    _sourceBody: function (data, pinned) {
+        var self = this;
+        var sources = data.sources;
+        if (sources == null) return { html: "", foot: "加载来源…", bind: false };
+        var total = 0, dueTotal = 0;
+        (sources || []).forEach(function (s) { total += s.cards || 0; dueTotal += s.due || 0; });
+
+        var html = this._cardHtml({
+            kind: "all", icon: "🗂️", name: "全部闪卡", cards: total, due: dueTotal, plain: true
+        });
+        var ordered = this._orderByPin(sources || [], "id", pinned.docs);
+        var shown = ordered.filter(function (nb) { return !self._hideZeroDue || (nb.due || 0) > 0; });
+        shown.forEach(function (nb) {
+            var canDrill = !!(nb.docs && nb.docs.length);
+            var open = !!self._srcExpanded[nb.id];
+            var items = null;
+            if (open && canDrill) {
+                items = [{ icon: "📚", name: "整本复习", due: nb.due, whole: true }];
+                nb.docs.forEach(function (d) {
+                    items.push({ icon: "📄", name: d.name || d.id, due: d.due, doc: d.id });
                 });
             }
-            list.appendChild(item);
-        });
-        this._bindDragSort(list, pinned.docs, function(ordered) {
-            pinned.docs = ordered;
-            self._savePinned(pinned).then(function() {
-                self._renderFilterTab(panel, "doc", nbs, tags, pinned);
+            html += self._cardHtml({
+                kind: "nb", id: nb.id, name: nb.name,
+                icon: canDrill ? (open ? "▾" : "▸") : self._nbIcon(nb.icon),
+                cards: nb.cards || 0, due: nb.due || 0, bar: true,
+                key: nb.id, pinKind: "doc", isPin: pinned.docs.indexOf(nb.id) >= 0,
+                open: open, drill: canDrill, items: items
             });
         });
-        foot.textContent = "共 " + items.length + " 项（📌 可置顶，置顶项可拖动排序）";
+        if (!shown.length && ordered.length) {
+            html += '<div class="fqa-group-empty">' + ordered.length + ' 个笔记本都没有到期卡（已按设置隐藏）</div>';
+        }
+        return {
+            html: html,
+            foot: "共 " + (sources || []).length + " 个笔记本" +
+                (this._hideZeroDue ? "，仅显示有到期的" : "（点卡片展开文档）"),
+            bind: true
+        };
     },
 
     /**
@@ -3100,13 +7460,16 @@ module.exports = {
         var draggingKey = null;
         var dragEl = null;
 
-        list.querySelectorAll(".fqa-tag-item.is-pinned").forEach(function(el) {
+        list.querySelectorAll("[data-key].is-pinned").forEach(function(el) {
             el.setAttribute("draggable", "true");
             el.classList.add("is-draggable");
         });
 
-        list.addEventListener("dragstart", function(e) {
-            var el = e.target.closest ? e.target.closest(".fqa-tag-item") : null;
+        // 用 on* 属性而不是 addEventListener：list 元素在重渲染时复用，addEventListener
+        // 会不断累积旧闭包（每次都捕获当时的 keyList），展开/收起笔记本后尤其明显。
+        // on* 赋值天然覆盖，只保留最新一份。
+        list.ondragstart = function(e) {
+            var el = e.target.closest ? e.target.closest("[data-key]") : null;
             if (!el || !el.dataset.key) return;
             if (keyList.indexOf(el.dataset.key) < 0) return;   // 仅置顶项可拖
             draggingKey = el.dataset.key;
@@ -3114,25 +7477,25 @@ module.exports = {
             try { e.dataTransfer.setData("text/plain", draggingKey); } catch (err) {}
             if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
             el.classList.add("is-dragging");
-        });
+        };
 
-        list.addEventListener("dragover", function(e) {
+        list.ondragover = function(e) {
             if (!draggingKey) return;
-            var el = e.target.closest ? e.target.closest(".fqa-tag-item") : null;
+            var el = e.target.closest ? e.target.closest("[data-key]") : null;
             if (!el || !el.dataset.key) return;
             if (keyList.indexOf(el.dataset.key) < 0) return;   // 只能落在置顶项上
             e.preventDefault();
             e.stopPropagation();
             if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
-            list.querySelectorAll(".fqa-tag-item.is-drop-target").forEach(function(x) {
+            list.querySelectorAll("[data-key].is-drop-target").forEach(function(x) {
                 x.classList.remove("is-drop-target");
             });
             el.classList.add("is-drop-target");
-        });
+        };
 
-        list.addEventListener("drop", function(e) {
+        list.ondrop = function(e) {
             if (!draggingKey || !dragEl) return;
-            var el = e.target.closest ? e.target.closest(".fqa-tag-item") : null;
+            var el = e.target.closest ? e.target.closest("[data-key]") : null;
             if (!el || !el.dataset.key) return;
             if (keyList.indexOf(el.dataset.key) < 0) return;
             e.preventDefault();
@@ -3157,22 +7520,22 @@ module.exports = {
             self._clearDragHints(list);
             draggingKey = null; dragEl = null;
             onOrdered(ordered);
-        });
+        };
 
-        list.addEventListener("dragend", function() {
+        list.ondragend = function() {
             self._clearDragHints(list);
             draggingKey = null; dragEl = null;
-        });
+        };
 
-        list.addEventListener("dragleave", function(e) {
+        list.ondragleave = function(e) {
             if (!e.target || !e.target.classList) return;
             e.target.classList.remove("is-drop-target");
-        });
+        };
     },
 
 
     _clearDragHints: function (list) {
-        list.querySelectorAll(".fqa-tag-item.is-dragging, .fqa-tag-item.is-drop-target").forEach(function(x) {
+        list.querySelectorAll("[data-key].is-dragging, [data-key].is-drop-target").forEach(function(x) {
             x.classList.remove("is-dragging", "is-drop-target");
         });
     },
@@ -3187,17 +7550,36 @@ module.exports = {
      */
 };
 
-        },
     };
     var __cache = {};
+    // 相对依赖按调用方所在目录解析："./core/api" 里的 require("./render") → "./core/render"
+    function __norm(fromId, dep) {
+        if (dep.slice(0, 2) !== "./") { return dep; }
+        var slash = fromId.lastIndexOf("/");
+        var dir = slash > 0 ? fromId.slice(0, slash) : "";
+        var parts = ((dir ? dir + "/" : "") + dep.slice(2)).split("/");
+        var out = [];
+        for (var i = 0; i < parts.length; i++) {
+            var p = parts[i];
+            if (!p || p === ".") { continue; }
+            if (p === "..") { out.pop(); continue; }
+            out.push(p);
+        }
+        return "./" + out.join("/");
+    }
+    function __mkRequire(fromId) {
+        return function (dep) {
+            if (dep === "siyuan") { return require("siyuan"); }
+            return __require(__norm(fromId, dep));
+        };
+    }
     function __require(id) {
-        if (id === "siyuan") { return require("siyuan"); }
         if (__cache[id]) { return __cache[id].exports; }
         var fn = __modules[id];
         if (!fn) { throw new Error("[fqa-build] Cannot find module '" + id + "'"); }
         var mod = { exports: {} };
         __cache[id] = mod;
-        fn(mod, mod.exports, __require);
+        fn(mod, mod.exports, __mkRequire(id));
         return mod.exports;
     }
     module.exports = __require("./main");

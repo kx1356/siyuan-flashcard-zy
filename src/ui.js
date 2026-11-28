@@ -1,9 +1,11 @@
 /**
- * 闪卡小助手（ZY）v19.0.2 —— 界面：悬浮球、选择复习范围面板（按文档/按标签、置顶、拖动排序）、Dock 栏闪卡筛选面板
+ * 闪卡小助手（ZY）v20.0.3 —— 界面：悬浮球、选择复习范围面板（按文档/按标签、置顶、拖动排序）、Dock 栏闪卡筛选面板
  * 源码模块：由 build.js 打包合并进 index.js，请勿直接修改 index.js。
  */
 var fetchSyncPost = require("siyuan").fetchSyncPost;
 var Dialog = require("siyuan").Dialog;
+var showMessage = require("siyuan").showMessage;
+var api = require("./core/api");
 var C = require("./common");
 var isMobile = C.isMobile;
 var SZ = C.SZ;
@@ -210,10 +212,13 @@ module.exports = {
         var self = this;
         this._dock = {
             element: element,
-            nbs: [],
+            sets: [],
+            sources: [],
             tags: [],
-            pinned: { docs: [], tags: [] },
-            currentTab: this._defaultTab || "tag"
+            flashTags: null,
+            managed: null,
+            pinned: { decks: [], docs: [], tags: [] },
+            currentTab: this._filterTabOf(this._defaultTab)
         };
         element.classList.add("fqa-dock");
         element.innerHTML =
@@ -222,8 +227,9 @@ module.exports = {
                 '<button class="fqa-dock-refresh" title="刷新"><svg viewBox="0 0 24 24" width="14" height="14"><use xlink:href="#iconRefresh"></use></svg></button>' +
             '</div>' +
             '<div class="fqa-panel-tabs">' +
-                '<button class="fqa-panel-tab" data-tab="doc">📄 按文档</button>' +
-                '<button class="fqa-panel-tab" data-tab="tag">🏷️ 按标签</button>' +
+                '<button class="fqa-panel-tab" data-tab="deck">🗃️ 复习集</button>' +
+                '<button class="fqa-panel-tab" data-tab="source">📄 来源</button>' +
+                '<button class="fqa-panel-tab" data-tab="tag">🏷️ 标签</button>' +
             '</div>' +
             '<div class="fqa-tag-list"></div>' +
             '<div class="fqa-panel-foot">加载中…</div>';
@@ -243,7 +249,7 @@ module.exports = {
                 // 切页签时重读置顶列表，避免 Dock 内存中的 pinned 与磁盘不同步
                 self._loadPinned().then(function(p) {
                     self._dock.pinned = p;
-                    self._renderFilterTab(element, tabName, self._dock.nbs, self._dock.tags, p);
+                    self._renderFilterTab(element, tabName, self._dock, p);
                 });
             });
         });
@@ -251,65 +257,89 @@ module.exports = {
         await this._refreshDock(false);
     },
 
-    /** 刷新 Dock 数据（拉笔记本 / 标签 / 置顶，重渲染当前页签） */
+    /** 页签名归一化：兼容旧配置里的 "doc"（= 现在的「来源」） */
+    _filterTabOf: function (tab) {
+        if (tab === "tag" || tab === "deck") return tab;
+        return "source";
+    },
+
+    /** 刷新 Dock 数据（拉复习集 / 来源 / 标签 / 置顶，重渲染当前页签） */
 
     _refreshDock: async function (forceTags) {
         if (!this._dock) return;
         var element = this._dock.element;
         var foot = element.querySelector(".fqa-panel-foot");
         if (foot) foot.textContent = "加载中…";
-        var pack = await Promise.all([
-            this._fetchFlashcardNotebooks(),
-            this._fetchTags(!!forceTags),
-            this._loadPinned()
-        ]);
-        var nbs = pack[0];
-        var tags = pack[1];
-        var pinned = pack[2];
-        this._dock.nbs = nbs;
-        this._dock.tags = tags;
-        this._dock.pinned = pinned;
-        var start = this._dock.currentTab === "tag" ? "tag" : "doc";
+        var pack;
+        try {
+            pack = await Promise.all([
+                this._fetchReviewSets(!!forceTags),
+                this._fetchSources(),
+                this._fetchTags(!!forceTags),
+                this._loadPinned(),
+                this._v2ManagedCounts(),
+                this._fetchFlashTags()
+            ]);
+        } catch (e) {
+            // 数据层任何一环抛错都不能让 Dock 整块初始化失败（骨架先留着，让用户能点刷新）
+            console.error("[FlashcardPC] Dock 数据加载失败:", e);
+            if (foot) foot.textContent = "加载失败，点右上角刷新重试";
+            return;
+        }
+        this._dock.sets = pack[0] || [];
+        this._dock.sources = pack[1] || [];
+        this._dock.tags = pack[2] || [];
+        this._dock.pinned = pack[3] || { decks: [], docs: [], tags: [] };
+        this._dock.managed = pack[4] || { suspended: 0, editLater: 0 };
+        this._dock.flashTags = pack[5] || [];
+        var start = this._filterTabOf(this._dock.currentTab);
+        this._dock.currentTab = start;
         element.querySelectorAll(".fqa-panel-tab").forEach(function(t) {
             t.classList.toggle("is-active", t.getAttribute("data-tab") === start);
         });
-        this._renderFilterTab(element, start, nbs, tags, pinned);
+        this._renderFilterTab(element, start, this._dock, this._dock.pinned);
     },
 
     // ==================== 置顶文档 / 置顶标签（持久化到 pinned.json） ====================
 
-    /** 读取置顶列表。返回 { docs: [id...], tags: [name...] } */
+    /** 读取置顶列表。返回 { decks: [id...], docs: [id...], tags: [name...] }（缺字段按空处理，兼容旧 pinned.json） */
 
     _loadPinned: async function () {
-        if (this._pinned && Array.isArray(this._pinned.docs) && Array.isArray(this._pinned.tags)) {
-            return { docs: this._pinned.docs.slice(), tags: this._pinned.tags.slice() };
+        function norm(o) {
+            return {
+                decks: (o && Array.isArray(o.decks)) ? o.decks.slice() : [],
+                docs: (o && Array.isArray(o.docs)) ? o.docs.slice() : [],
+                tags: (o && Array.isArray(o.tags)) ? o.tags.slice() : []
+            };
         }
+        if (this._pinned) { return norm(this._pinned); }
         try {
             // getFile 成功时直接返回文件内容（JSON 文件 → 解析后的对象）；
             // 文件不存在时返回 { code: 404, ... }
             var res = await fetchSyncPost("/api/file/getFile", { path: PINNED_PATH });
             if (res && res.code === 404) {
-                this._pinned = { docs: [], tags: [] };
-                return { docs: [], tags: [] };
+                this._pinned = { decks: [], docs: [], tags: [] };
+                return norm(this._pinned);
             }
             var obj = res && res.data && typeof res.data === "object" ? res.data : res;
-            if (obj && Array.isArray(obj.docs) && Array.isArray(obj.tags)) {
-                this._pinned = { docs: obj.docs.slice(), tags: obj.tags.slice() };
-                return { docs: this._pinned.docs.slice(), tags: this._pinned.tags.slice() };
+            if (obj && (Array.isArray(obj.docs) || Array.isArray(obj.tags) || Array.isArray(obj.decks))) {
+                this._pinned = norm(obj);
+                return norm(this._pinned);
             }
         } catch (e) {
             console.warn("[FlashcardPC] 读取置顶列表失败:", e);
         }
-        this._pinned = { docs: [], tags: [] };
-        return { docs: [], tags: [] };
+        this._pinned = { decks: [], docs: [], tags: [] };
+        return norm(this._pinned);
     },
 
     /** 保存置顶列表到 pinned.json */
 
     _savePinned: async function (pinned) {
         this._pinned = {
-            docs: (pinned && pinned.docs) ? pinned.docs.slice() : [],
-            tags: (pinned && pinned.tags) ? pinned.tags.slice() : []
+            decks: (pinned && Array.isArray(pinned.decks)) ? pinned.decks.slice() : [],
+            docs: (pinned && Array.isArray(pinned.docs)) ? pinned.docs.slice() : [],
+            tags: (pinned && Array.isArray(pinned.tags)) ? pinned.tags.slice() : []
         };
         try {
             var blob = new Blob([JSON.stringify(this._pinned)], { type: "application/json" });
@@ -321,6 +351,17 @@ module.exports = {
         } catch (e) {
             console.warn("[FlashcardPC] 保存置顶列表失败:", e);
         }
+    },
+
+    /** 切换复习集置顶状态，返回保存后的完整置顶列表（调用方直接用于重渲染） */
+
+    _togglePinDeck: async function (deckId) {
+        var pinned = await this._loadPinned();
+        var idx = pinned.decks.indexOf(deckId);
+        if (idx >= 0) { pinned.decks.splice(idx, 1); }
+        else { pinned.decks.unshift(deckId); }
+        await this._savePinned(pinned);
+        return pinned;
     },
 
     /** 切换文档置顶状态，返回保存后的完整置顶列表（调用方直接用于重渲染） */
@@ -346,15 +387,17 @@ module.exports = {
     },
 
     /**
-     * 选择复习范围面板：双页签 ——「按文档」/「按标签」。
-     * 默认页签由 defaultTab 决定（"doc" | "tag"）。
+     * 选择复习范围面板：三页签 ——「复习集」/「来源」/「标签」。
+     * 默认页签由 defaultTab 决定（"deck" | "source" | "tag"，旧的 "doc" 自动映射到 source）。
+     * 来源页签支持下钻：笔记本 → 展开文档 → 复习单篇；标签页签点选即复习该标签下全部卡。
      */
 
     _showFilterPanel: async function (defaultTab) {
         var self = this;
         this._closePanel();
-        var start = defaultTab === "tag" ? "tag" : "doc";
-        var state = { nbs: null, tags: null, pinned: { docs: [], tags: [] } };
+        var start = this._filterTabOf(defaultTab);
+        var data = { sets: null, sources: null, tags: null, flashTags: null };
+        this._srcExpanded = {};   // 展开状态只在本面板生命周期内有效
 
         var panel = document.createElement("div");
         panel.className = "fqa-panel" + (isMobile() ? " fqa-panel--fullscreen" : "");
@@ -364,8 +407,9 @@ module.exports = {
                 '<button class="fqa-panel-close">✕</button>' +
             '</div>' +
             '<div class="fqa-panel-tabs">' +
-                '<button class="fqa-panel-tab" data-tab="doc">📄 按文档</button>' +
-                '<button class="fqa-panel-tab" data-tab="tag">🏷️ 按标签</button>' +
+                '<button class="fqa-panel-tab" data-tab="deck">🗃️ 复习集</button>' +
+                '<button class="fqa-panel-tab" data-tab="source">📄 来源</button>' +
+                '<button class="fqa-panel-tab" data-tab="tag">🏷️ 标签</button>' +
             '</div>' +
             '<div class="fqa-tag-list"></div>' +
             '<div class="fqa-panel-foot">加载中…</div>';
@@ -395,59 +439,62 @@ module.exports = {
                 panel.querySelectorAll(".fqa-panel-tab").forEach(function(t) {
                     t.classList.toggle("is-active", t === tab);
                 });
-                self._renderFilterTab(panel, tab.getAttribute("data-tab"), state.nbs, state.tags, state.pinned);
+                self._renderFilterTab(panel, tab.getAttribute("data-tab"), data, self._panelPinned || null);
             });
         });
 
         panel.querySelectorAll(".fqa-panel-tab").forEach(function(t) {
             t.classList.toggle("is-active", t.getAttribute("data-tab") === start);
         });
-        this._renderFilterTab(panel, start, state.nbs, state.tags, state.pinned);
+        this._renderFilterTab(panel, start, data, null);
         this._bindOutsideClick(panel);
         this._bindEsc(function() { self._closePanel(); });
 
-        var nbsP = this._fetchFlashcardNotebooks();
+        var setsP = this._fetchReviewSets();
+        var srcP = this._fetchSources();
         var tagsP = this._fetchTags();
         var pinP = this._loadPinned();
+        var mgP = this._v2ManagedCounts();
+        var flashP = this._fetchFlashTags();
 
+        // 谁先回来先画，避免一个慢接口卡住整个面板
         function paint(tabName) {
             if (self._panel !== panel) return;
             var active = panel.querySelector(".fqa-panel-tab.is-active");
             var cur = (active && active.getAttribute("data-tab")) || start;
             if (!tabName || tabName === cur) {
-                self._renderFilterTab(panel, cur, state.nbs, state.tags, state.pinned);
+                self._renderFilterTab(panel, cur, data, self._panelPinned || null);
             }
-            if (!isMobile() && ((state.nbs && state.nbs.length) || (state.tags && state.tags.length))) {
-                var n = Math.max(state.nbs.length + 1, (state.tags && state.tags.length) || 0);
-                var ph2 = Math.min(520, Math.max(n * 46 + 140, 360));
-                panel.style.maxHeight = ph2 + "px";
+            if (!isMobile()) {
+                var rows = Math.max(
+                    (data.sources && data.sources.length) || 0,
+                    (data.tags && data.tags.length) || 0,
+                    (data.sets && data.sets.length) || 0
+                );
+                if (rows > 0) {
+                    panel.style.maxHeight = Math.min(520, Math.max(rows * 46 + 140, 360)) + "px";
+                }
             }
         }
 
-        if (start === "doc") {
-            Promise.all([nbsP, pinP]).then(function(arr) {
-                state.nbs = arr[0] || [];
-                state.pinned = arr[1] || state.pinned;
-                paint("doc");
-            }).catch(function() { /* 保持加载中 */ });
-            tagsP.then(function(t) {
-                state.tags = t || [];
-                paint("tag");
-            }).catch(function() { state.tags = []; paint("tag"); });
+        pinP.then(function (p) { self._panelPinned = p; paint(); }).catch(function () { /* 用空置顶 */ });
+        mgP.then(function (v) { data.managed = v; paint(); }).catch(function () { /* 入口不显示 */ });
+        flashP.then(function (v) { data.flashTags = v || []; paint("tag"); })
+            .catch(function () { data.flashTags = []; paint("tag"); });
+
+        if (start === "source") {
+            srcP.then(function (v) { data.sources = v || []; paint("source"); }).catch(function () { data.sources = []; paint("source"); });
+            Promise.all([setsP, tagsP]).then(function (arr) { data.sets = arr[0] || []; data.tags = arr[1] || []; paint(); }).catch(function () {});
+        } else if (start === "deck") {
+            setsP.then(function (v) { data.sets = v || []; paint("deck"); }).catch(function () { data.sets = []; paint("deck"); });
+            Promise.all([srcP, tagsP]).then(function (arr) { data.sources = arr[0] || []; data.tags = arr[1] || []; paint(); }).catch(function () {});
         } else {
-            Promise.all([nbsP, tagsP, pinP]).then(function(arr) {
-                state.nbs = arr[0] || [];
-                state.tags = arr[1] || [];
-                state.pinned = arr[2] || state.pinned;
-                paint();
-            }).catch(function() {
-                state.tags = [];
-                paint();
-            });
+            tagsP.then(function (v) { data.tags = v || []; paint("tag"); }).catch(function () { data.tags = []; paint("tag"); });
+            Promise.all([setsP, srcP]).then(function (arr) { data.sets = arr[0] || []; data.sources = arr[1] || []; paint(); }).catch(function () {});
         }
     },
 
-    /** 渲染指定页签的列表 */
+    /** 渲染指定页签的列表（data = {sets, sources, tags}） */
 
     /** 筛选行右侧：卡数 / 到期 / 置顶。固定三列右对齐，短数字往左缩。 */
 
@@ -462,152 +509,789 @@ module.exports = {
         return '<span class="fqa-tag-meta">' + count + due + pin + '</span>';
     },
 
-    _renderFilterTab: function (panel, tabName, nbs, tags, pinned) {
+    _renderFilterTab: function (panel, tabName, data, pinned) {
         var self = this;
         var list = panel.querySelector(".fqa-tag-list");
         var foot = panel.querySelector(".fqa-panel-foot");
-        list.innerHTML = "";
-        pinned = pinned || { docs: [], tags: [] };
+        if (!list) return;
 
-        if (tabName === "tag") {
-            // tags === null：统计还在拉取（面板已先弹出）
-            if (tags == null) {
-                foot.textContent = "加载标签统计中…";
-                return;
-            }
-            // 按标签页签：列出全部标签（含卡数/到期数）→ 点选标签直接复习该标签下所有文档的闪卡
-            if (!tags.length) {
-                foot.textContent = "没有可用的标签";
-                return;
-            }
-            // 置顶的标签排最前（保持置顶顺序），其余按原排序
-            var pinnedTags = [];
-            var otherTags = [];
-            tags.forEach(function(t) {
-                if (pinned.tags.indexOf(t.name) >= 0) pinnedTags.push(t);
-                else otherTags.push(t);
-            });
-            pinnedTags.sort(function(a, b) {
-                return pinned.tags.indexOf(a.name) - pinned.tags.indexOf(b.name);
-            });
-            var ordered = pinnedTags.concat(otherTags);
-            ordered.forEach(function(t) {
-                var isPin = pinned.tags.indexOf(t.name) >= 0;
-                var item = document.createElement("div");
-                item.className = "fqa-tag-item" + (isPin ? " is-pinned" : "");
-                item.dataset.key = t.name;
-                var subtitle = (t.count || 0) > 0 ? t.count + " 卡" : "0 卡";
-                var extra = (t.due || 0) > 0 ? "到期 " + t.due : "";
-                item.innerHTML =
-                    '<span class="fqa-tag-icon">🏷️</span>' +
-                    '<span class="fqa-tag-name">' + self._esc(t.name) + '</span>' +
-                    self._filterMetaHtml(subtitle, extra,
-                        '<span class="fqa-pin-btn' + (isPin ? " is-pinned" : "") + '" title="' + (isPin ? "取消置顶" : "置顶") + '">📌</span>');
-                item.addEventListener("click", function(e) {
-                    e.stopPropagation();
-                    self._closePanel();
-                    self._openTagReview(t.name);
-                });
-                item.querySelector(".fqa-pin-btn").addEventListener("click", function(e) {
-                    e.stopPropagation();
-                    self._togglePinTag(t.name).then(function(p) {
-                        self._renderFilterTab(panel, "tag", nbs, tags, p);
-                    });
-                });
-                list.appendChild(item);
-            });
-            this._bindDragSort(list, pinned.tags, function(ordered) {
-                pinned.tags = ordered;
-                self._savePinned(pinned).then(function() {
-                    self._renderFilterTab(panel, "tag", nbs, tags, pinned);
-                });
-            });
-            foot.textContent = "共 " + tags.length + " 个标签（📌 可置顶，置顶项可拖动排序）";
-            return;
+        // 密度变体：card = 分组卡片（带进度条）/ compact = C-lite（压扁、去进度条）
+        if (panel.classList) {
+            panel.classList.toggle("fqa-density-compact", (this._listDensity || "card") === "compact");
         }
 
-        // 按文档页签：全部闪卡 + 各含卡笔记本
-        if (nbs == null) {
-            foot.textContent = "加载中…";
-            return;
-        }
-        var total = 0, dueTotal = 0;
-        nbs.forEach(function(n) {
-            total += n.flashcardCount || 0;
-            dueTotal += n.dueFlashcardCount || 0;
-        });
-        // 置顶的笔记本排最前（保持置顶顺序），其余按原排序
-        var pinnedNbs = [];
-        var otherNbs = [];
-        nbs.forEach(function(n) {
-            if (pinned.docs.indexOf(n.id) >= 0) pinnedNbs.push(n);
-            else otherNbs.push(n);
-        });
-        pinnedNbs.sort(function(a, b) {
-            return pinned.docs.indexOf(a.id) - pinned.docs.indexOf(b.id);
-        });
-        var orderedNbs = pinnedNbs.concat(otherNbs);
-        var items = [{
-            _idx: 0,
-            icon: "🗂️",
-            title: "全部闪卡",
-            subtitle: total > 0 ? total + " 卡" : "",
-            extra: dueTotal > 0 ? "到期 " + dueTotal : "",
-            all: true
-        }].concat(orderedNbs.map(function(n, i) {
-            var subtitle = n.flashcardCount + " 卡";
-            var extra = (n.dueFlashcardCount || 0) > 0 ? "到期 " + n.dueFlashcardCount : "";
-            return {
-                _idx: i + 1,
-                icon: self._nbIcon(n.icon),
-                title: n.name,
-                subtitle: subtitle,
-                extra: extra,
-                id: n.id,
-                name: n.name,
-                pinned: pinned.docs.indexOf(n.id) >= 0
-            };
-        }));
-        items.forEach(function(nb) {
-            var item = document.createElement("div");
-            item.className = "fqa-tag-item" + (nb.pinned ? " is-pinned" : "");
-            item.dataset.idx = nb._idx;
-            if (!nb.all) item.dataset.key = nb.id;
-            item.innerHTML =
-                '<span class="fqa-tag-icon">' + (nb.icon || "📚") + '</span>' +
-                '<span class="fqa-tag-name">' + self._esc(nb.title) + '</span>' +
-                self._filterMetaHtml(nb.subtitle, nb.extra, !nb.all
-                    ? '<span class="fqa-pin-btn' + (nb.pinned ? " is-pinned" : "") + '" title="' + (nb.pinned ? "取消置顶" : "置顶") + '">📌</span>'
-                    : '');
-            item.addEventListener("click", function(e) {
+        data = data || {};
+        pinned = pinned || { decks: [], docs: [], tags: [] };
+        this._srcExpanded = this._srcExpanded || {};
+
+        var pack = this._filterBodyHtml(tabName, data, pinned);
+        var managedHtml = this._managedEntryHtml(data.managed);
+        list.innerHTML = managedHtml + pack.html;
+        foot.textContent = pack.foot;
+        if (!pack.bind) return;
+
+        // 统一事件委托：列表元素是复用的，逐个 addEventListener 会在每次重渲染后累积
+        list.onclick = function (e) {
+            var t = e.target;
+            if (!t || !t.closest) return;
+
+            // 「已暂停 / 待编辑 / 我的点评」入口（也是 .fqa-card，所以要排在卡片判定之前）
+            var mgEl = t.closest(".fqa-managed-entry");
+            if (mgEl) {
                 e.stopPropagation();
-                self._closePanel();
-                if (nb.all) {
-                    // 全部闪卡复习（PC 页签 / 移动端 Dialog）
-                    if (isMobile()) { self._openAllNative(); }
-                    else { self._openTabReview("all", "", "全部闪卡"); }
-                } else {
-                    self._pickNotebook(nb);
+                var mgKind = mgEl.dataset.managed;
+                if (mgKind === "notes") { self._openNoteList(); }
+                else { self._openManagedList(mgKind); }
+                return;
+            }
+
+            // 「＋ 新建复习集」操作条
+            var newEl = t.closest("[data-deck-act='new']");
+            if (newEl) {
+                e.stopPropagation();
+                self._openDeckCreate(panel, tabName, data, pinned);
+                return;
+            }
+
+            // 复习集卡片的 ⋯（改名 / 加卡 / 删除）——必须在卡片判定之前
+            var moreEl = t.closest(".fqa-card-more");
+            if (moreEl) {
+                e.stopPropagation();
+                var setId = moreEl.getAttribute("data-deck-more");
+                var hitSet = null;
+                (data.sets || []).forEach(function (s) { if (s.id === setId) hitSet = s; });
+                if (hitSet) self._openDeckManage(hitSet, panel, tabName, data, pinned);
+                return;
+            }
+
+            var pinEl = t.closest(".fqa-pin-btn");
+            if (pinEl && pinEl.dataset.key) {
+                e.stopPropagation();
+                var key = pinEl.dataset.key;
+                var kind = pinEl.dataset.pin;
+                var job = kind === "deck" ? self._togglePinDeck(key)
+                    : (kind === "tag" ? self._togglePinTag(key) : self._togglePinDoc(key));
+                job.then(function (p) {
+                    if (self._panel === panel) { self._panelPinned = p; }
+                    else if (self._dock) { self._dock.pinned = p; }
+                    self._renderFilterTab(panel, tabName, data, p);
+                });
+                return;
+            }
+
+            var subEl = t.closest(".fqa-card-item");
+            if (subEl) {
+                e.stopPropagation();
+                if (subEl.dataset.whole === "1") {
+                    self._closePanel();
+                    self._pickNotebook({ id: subEl.dataset.id, name: subEl.dataset.name });
+                } else if (subEl.dataset.doc) {
+                    self._closePanel();
+                    self._reopenReview("doc", subEl.dataset.doc, subEl.dataset.name || subEl.dataset.doc);
                 }
+                return;
+            }
+
+            var cardEl = t.closest(".fqa-card");
+            if (!cardEl) return;
+            var k = cardEl.dataset.kind;
+            if (k === "all") {
+                self._closePanel();
+                if (isMobile()) { self._openAllNative(); }
+                else { self._openTabReview("all", "", "全部闪卡"); }
+            } else if (k === "set") {
+                self._closePanel();
+                self._reopenReview("deck", cardEl.dataset.id, cardEl.dataset.name);
+            } else if (k === "tag") {
+                self._closePanel();
+                self._openTagReview(cardEl.dataset.name);
+            } else if (k === "ftag") {
+                // 闪卡标签：按 tagID 直接筛卡（卡上或卡源上挂了都算）
+                self._closePanel();
+                self._reopenReview("ftag", cardEl.dataset.id, cardEl.dataset.name);
+            } else if (k === "nb") {
+                if (cardEl.dataset.drill === "1") {
+                    self._srcExpanded[cardEl.dataset.id] = !self._srcExpanded[cardEl.dataset.id];
+                    self._renderFilterTab(panel, tabName, data, pinned);
+                } else {
+                    // 旧内核没有文档层：点卡片直接复习整本
+                    self._closePanel();
+                    self._pickNotebook({ id: cardEl.dataset.id, name: cardEl.dataset.name });
+                }
+            }
+        };
+
+        var keys = tabName === "tag" ? pinned.tags : (tabName === "deck" ? pinned.decks : pinned.docs);
+        this._bindDragSort(list, keys, function (orderedKeys) {
+            if (tabName === "tag") { pinned.tags = orderedKeys; }
+            else if (tabName === "deck") { pinned.decks = orderedKeys; }
+            else { pinned.docs = orderedKeys; }
+            self._savePinned(pinned).then(function () {
+                self._renderFilterTab(panel, tabName, data, pinned);
             });
-            var pinBtn = item.querySelector(".fqa-pin-btn:not(.fqa-pin-btn--spacer)");
-            if (pinBtn) {
-                pinBtn.addEventListener("click", function(e) {
-                    e.stopPropagation();
-                    self._togglePinDoc(nb.id).then(function(p) {
-                        self._renderFilterTab(panel, "doc", nbs, tags, p);
+        });
+    },
+
+    /** 「已暂停 / 待编辑 / 我的点评」入口（有数量才出现）：这三类内容不进复习队列，必须单独给入口 */
+    _managedEntryHtml: function (managed) {
+        var out = "";
+        if (managed) {
+            if (managed.suspended > 0) {
+                out += '<div class="fqa-card is-plain fqa-managed-entry" data-managed="suspended">' +
+                    '<div class="fqa-card-head">' +
+                        '<span class="fqa-card-ico">⏸</span>' +
+                        '<span class="fqa-card-name">已暂停的卡片</span>' +
+                        '<span class="fqa-card-num"><b>' + managed.suspended + '</b> 张</span>' +
+                    '</div></div>';
+            }
+            if (managed.editLater > 0) {
+                out += '<div class="fqa-card is-plain fqa-managed-entry" data-managed="editLater">' +
+                    '<div class="fqa-card-head">' +
+                        '<span class="fqa-card-ico">✎</span>' +
+                        '<span class="fqa-card-name">待编辑的卡片</span>' +
+                        '<span class="fqa-card-num"><b>' + managed.editLater + '</b> 张</span>' +
+                    '</div></div>';
+            }
+        }
+        // 点评数据在内存里（notes.json 随插件启动加载），不依赖 V2 计数接口
+        var noteCount = Object.keys(this._notes || {}).length;
+        if (noteCount > 0) {
+            out += '<div class="fqa-card is-plain fqa-managed-entry" data-managed="notes">' +
+                '<div class="fqa-card-head">' +
+                    '<span class="fqa-card-ico">✍</span>' +
+                    '<span class="fqa-card-name">我的点评</span>' +
+                    '<span class="fqa-card-num"><b>' + noteCount + '</b> 张</span>' +
+                '</div></div>';
+        }
+        return out;
+    },
+
+    /** 页签 → {html, foot, bind}。html 为空且 bind=false 表示还在加载或确实没内容 */
+    _filterBodyHtml: function (tabName, data, pinned) {
+        if (tabName === "tag") return this._tagBody(data, pinned);
+        if (tabName === "deck") return this._deckBody(data, pinned);
+        return this._sourceBody(data, pinned);
+    },
+
+    /** 置顶项排前并保持置顶顺序，其余保持原序 */
+    _orderByPin: function (arr, field, pinArr) {
+        var head = [], rest = [];
+        (arr || []).forEach(function (x) {
+            if (pinArr.indexOf(x[field]) >= 0) { head.push(x); } else { rest.push(x); }
+        });
+        head.sort(function (a, b) { return pinArr.indexOf(a[field]) - pinArr.indexOf(b[field]); });
+        return head.concat(rest);
+    },
+
+    /**
+     * 一张卡片（方案 C）。o:
+     *   kind=all|set|tag|nb；id/name/icon
+     *   cards/due → 「到期 / 总量」+ 进度条宽度
+     *   plain     → 轻卡片（全部闪卡、标签：无进度条、无底色区分）
+     *   bar       → 是否画进度条
+     *   key/pinKind/isPin → 置顶与拖动排序
+     *   open/drill/items  → 展开层（items: {icon,name,due,whole?,doc?}）
+     */
+    _cardHtml: function (o) {
+        var cards = o.cards || 0;
+        var due = o.due || 0;
+        var pct = cards > 0 ? Math.round(Math.min(1, due / cards) * 100) : 0;
+        var cls = "fqa-card";
+        if (o.plain) cls += " is-plain";
+        if (o.isPin) cls += " is-pinned";
+        if (o.open) cls += " is-open";
+
+        var attrs = ' data-kind="' + o.kind + '"';
+        if (o.id) attrs += ' data-id="' + this._esc(o.id) + '"';
+        attrs += ' data-name="' + this._esc(o.name) + '"';
+        if (o.drill) attrs += ' data-drill="1"';
+        if (o.key) attrs += ' data-key="' + this._esc(o.key) + '"';
+
+        var num = cards > 0 ? '<b>' + due + '</b> / ' + cards : (due > 0 ? '<b>' + due + '</b>' : "");
+        var moreHtml = o.more
+            ? '<span class="fqa-card-more" data-deck-more="' + this._esc(o.key) + '" title="改名 / 加卡 / 删除">⋯</span>'
+            : "";
+        var pinHtml = o.pinKind
+            ? '<span class="fqa-pin-btn' + (o.isPin ? " is-pinned" : "") + '" data-pin="' + o.pinKind +
+              '" data-key="' + this._esc(o.key) + '" title="' + (o.isPin ? "取消置顶" : "置顶") + '">📌</span>'
+            : "";
+
+        var html = '<div class="' + cls + '"' + attrs + '>' +
+            '<div class="fqa-card-head">' +
+                '<span class="fqa-card-ico">' + (o.icon || "") + '</span>' +
+                '<span class="fqa-card-name" title="' + this._esc(o.name) + '">' + this._esc(o.name) + '</span>' +
+                '<span class="fqa-card-num">' + num + '</span>' + moreHtml + pinHtml +
+            '</div>';
+
+        if (o.bar && !o.plain && cards > 0) {
+            html += '<div class="fqa-card-bar"><i style="width:' + pct + '%"></i></div>';
+        }
+        // 复习集的每日上限（只读展示）；注意它对插件自身不生效，所以带悬停说明避免误导
+        if (o.policy) {
+            var hint = o.policyHint || "";
+            html += '<div class="fqa-card-policy"' + (hint ? ' title="' + this._esc(hint) + '"' : "") + '>' +
+                this._esc(o.policy) + '</div>';
+        }
+
+        if (o.open && o.items && o.items.length) {
+            html += '<div class="fqa-card-items">' + o.items.map(function (it) {
+                var a = ' data-name="' + this._esc(it.name) + '"';
+                if (it.whole) { a += ' data-whole="1" data-id="' + this._esc(o.id) + '"'; }
+                else if (it.doc) { a += ' data-doc="' + this._esc(it.doc) + '"'; }
+                return '<div class="fqa-card-item' + (it.whole ? " is-whole" : "") + '"' + a + '>' +
+                    '<span class="fqa-card-item-ico">' + (it.icon || "") + '</span>' +
+                    '<span class="fqa-card-item-nm" title="' + this._esc(it.name) + '">' + this._esc(it.name) + '</span>' +
+                    '<em>' + (it.due || 0) + '</em></div>';
+            }, this).join("") + '</div>';
+        }
+        return html + '</div>';
+    },
+
+    /** 分组标题（标签页签用：闪卡标签 / 笔记标签 两个体系分开） */
+    _groupHead: function (icon, label, count, hint) {
+        return '<div class="fqa-group">' +
+            '<span class="fqa-group-ico">' + icon + '</span>' +
+            '<span class="fqa-group-name">' + label + '</span>' +
+            '<span class="fqa-group-count">' + count + '</span>' +
+            (hint ? '<span class="fqa-group-hint">' + hint + '</span>' : '') +
+        '</div>';
+    },
+
+    /**
+     * 标签页签 = 两个分组的单列表（方案 C）：
+     *   ① 闪卡标签（挂在卡/卡源上，只在闪卡体系内）
+     *   ② 笔记标签（文档上的 #标签#，思源全局可见）
+     * 两者语义不同，用分组标题 + 不同图标 + 一句说明区分，避免被当成同一套。
+     */
+    _tagBody: function (data, pinned) {
+        var self = this;
+        var note = data.tags;
+        var flash = data.flashTags;
+        if (note == null && flash == null) {
+            return { html: "", foot: "加载标签统计中…", bind: false };
+        }
+        if ((!note || !note.length) && (!flash || !flash.length)) {
+            return { html: "", foot: "没有可用的标签", bind: false };
+        }
+
+        var html = "";
+
+        html += this._groupHead("⚡", "闪卡标签", flash ? flash.length : 0, "挂在卡片上");
+        if (flash == null) {
+            html += '<div class="fqa-group-empty">加载中…</div>';
+        } else if (!flash.length) {
+            html += '<div class="fqa-group-empty">还没有闪卡标签 · 复习页「更多 → 标签」里新建</div>';
+        } else {
+            var ordFAll = this._orderByPin(flash, "key", pinned.tags);
+            var ordF = ordFAll.filter(function (t) { return !self._hideZeroDue || (t.due || 0) > 0; });
+            if (!ordF.length) {
+                html += '<div class="fqa-group-empty">' + ordFAll.length + ' 个闪卡标签都没有到期卡（已按设置隐藏）</div>';
+            } else {
+                html += ordF.map(function (t) {
+                    return self._cardHtml({
+                        kind: "ftag", id: t.id, name: t.name, icon: "⚡",
+                        cards: t.cards || 0, due: t.due || 0, plain: true,
+                        key: t.key, pinKind: "tag", isPin: pinned.tags.indexOf(t.key) >= 0
                     });
+                }).join("");
+            }
+        }
+
+        html += this._groupHead("🏷️", "笔记标签", note ? note.length : 0, "文档里的 #标签#");
+        if (note == null) {
+            html += '<div class="fqa-group-empty">加载中…</div>';
+        } else if (!note.length) {
+            html += '<div class="fqa-group-empty">文档里还没有 #标签#</div>';
+        } else {
+            var ordNAll = this._orderByPin(note, "name", pinned.tags);
+            var ordN = ordNAll.filter(function (t) { return !self._hideZeroDue || (t.due || 0) > 0; });
+            if (!ordN.length) {
+                html += '<div class="fqa-group-empty">' + ordNAll.length + ' 个笔记标签都没有到期卡（已按设置隐藏）</div>';
+            } else {
+                html += ordN.map(function (t) {
+                    return self._cardHtml({
+                        kind: "tag", id: t.name, name: t.name, icon: "🏷️",
+                        cards: t.count || 0, due: t.due || 0, plain: true,
+                        key: t.name, pinKind: "tag", isPin: pinned.tags.indexOf(t.name) >= 0
+                    });
+                }).join("");
+            }
+        }
+
+        return {
+            html: html,
+            foot: "闪卡 " + (flash ? flash.length : 0) + " 个 · 笔记 " + (note ? note.length : 0) + " 个（📌 可置顶，置顶项可拖动排序）",
+            bind: true
+        };
+    },
+
+    /** 复习集页签。sets 里带 legacy:true 的是旧内核卡包（只读，不能建也不能改） */
+    _deckBody: function (data, pinned) {
+        var self = this;
+        var sets = data.sets;
+        if (sets == null) return { html: "", foot: "加载复习集…", bind: false };
+        var sumCards = 0, sumDue = 0;
+        (sets || []).forEach(function (s) { sumCards += s.cards || 0; sumDue += s.due || 0; });
+        // 「全部闪卡」要去重：一张卡可以同时属于多个集合，直接累加会把同一张卡算两次。
+        // 去重口径由来源页签顺带算出（data.sources.__unique / 各项 due 之和），没到就先用集合之和顶着。
+        var hasUnique = !!(data.sources && typeof data.sources.__unique === "number");
+        var total = hasUnique ? data.sources.__unique : sumCards;
+        var dueTotal = hasUnique
+            ? data.sources.reduce(function (a, x) { return a + (x.due || 0); }, 0)
+            : sumDue;
+        var canManage = !(sets[0] && sets[0].legacy);
+
+        var html = this._cardHtml({
+            kind: "all", icon: "🗂️", name: "全部闪卡", cards: total, due: dueTotal, plain: true
+        });
+        if (canManage) {
+            html += '<div class="fqa-deck-actions">' +
+                '<button class="fqa-deck-new" data-deck-act="new">＋ 新建复习集</button>' +
+            '</div>';
+        }
+        var ordered = this._orderByPin(sets || [], "id", pinned.decks);
+        // 空集合始终显示：刚从「新建」出来的集合 due=0，若被"隐藏无到期"规则吃掉就找不到入口了
+        var shown = ordered.filter(function (s) {
+            return !self._hideZeroDue || (s.due || 0) > 0 || !(s.cards > 0);
+        });
+        shown.forEach(function (s) {
+            var policy = "";
+            if (s.newLimit || s.reviewLimit) {
+                policy = "每日上限：新卡 " + (s.newLimit || 0) + " · 复习 " + (s.reviewLimit || 0);
+            }
+            html += self._cardHtml({
+                kind: "set", id: s.id, name: s.name, icon: "🗃️",
+                cards: s.cards || 0, due: s.due || 0, bar: true, policy: policy,
+                policyHint: "这是复习集的每日上限，只在思源原生「间隔重复」里生效；本插件按自己的队列复习全部到期卡，不受它限制。",
+                key: s.id, pinKind: "deck", isPin: pinned.decks.indexOf(s.id) >= 0,
+                more: canManage
+            });
+        });
+        if (!shown.length && ordered.length) {
+            html += '<div class="fqa-group-empty">' + ordered.length + ' 个复习集都没有到期卡（已按设置隐藏）</div>';
+        }
+        return {
+            html: html,
+            foot: "共 " + (sets || []).length + " 个复习集" +
+                (canManage ? " · 点 ⋯ 可改名 / 加卡" : "") +
+                (this._hideZeroDue ? "，仅显示有到期的" : " · 📌 置顶可拖动排序"),
+            bind: true
+        };
+    },
+
+    /**
+     * 复习集增删改之后重画当前页签。
+     * 必须清 V2 卡缓存：_v2AllCards 有 30s 缓存，不清的话来源/标签页签仍按旧归属算卡数。
+     */
+    _reloadDeck: function (panel, tabName, data, pinned) {
+        var self = this;
+        this._invalidateV2Cards();
+        return this._fetchReviewSets(true).then(function (sets) {
+            data.sets = sets || [];
+            return Promise.all([self._fetchSources(), self._fetchTags(true)]);
+        }).then(function (arr) {
+            data.sources = arr[0] || [];
+            data.tags = arr[1] || [];
+            if (panel === self._panel) { self._panelPinned = pinned; }
+            else if (self._dock && panel === self._dock.element) { self._dock.pinned = pinned; }
+            self._renderFilterTab(panel, tabName, data, pinned);
+        }, function () {
+            showMessage("刷新复习集失败", 3000);
+        });
+    },
+
+    /** 新建复习集 */
+    _openDeckCreate: function (panel, tabName, data, pinned) {
+        var self = this;
+        var dlg;
+        try {
+            dlg = new Dialog({
+                title: "新建复习集",
+                width: isMobile() ? "92vw" : "420px",
+                content: '<div class="b3-dialog__content">' +
+                    '<label class="b3-label"><div class="b3-label__text">名称</div>' +
+                    '<input class="b3-text-field fn__block" id="fqa-set-name" maxlength="60" placeholder="如：英语语料 / 专业课 / 工作复盘"></label>' +
+                    '<div class="fqa-deck-tip">建好后点这个集合的 ⋯ →「添加卡片」，把卡按文档 / 笔记本 / 标签批量放进来。</div>' +
+                    '</div><div class="b3-dialog__action">' +
+                    '<button class="b3-button b3-button--cancel" id="fqa-set-cancel">取消</button><div class="fn__space"></div>' +
+                    '<button class="b3-button b3-button--text" id="fqa-set-ok">新建</button>' +
+                    '</div>'
+            });
+        } catch (e) { showMessage("无法打开对话框", 2000); return; }
+
+        var nameEl = dlg.element.querySelector("#fqa-set-name");
+        var okBtn = dlg.element.querySelector("#fqa-set-ok");
+        dlg.element.querySelector("#fqa-set-cancel").addEventListener("click", function () { dlg.destroy(); });
+
+        function submit() {
+            var name = (nameEl.value || "").trim();
+            if (!name) { nameEl.focus(); return; }
+            okBtn.disabled = true;
+            api.createReviewSet({ name: name }).then(function (res) {
+                okBtn.disabled = false;
+                if (!res || res.code !== 0) {
+                    showMessage("新建失败：" + ((res && res.msg) || "未知错误"), 3000);
+                    return;
+                }
+                dlg.destroy();
+                showMessage("已新建「" + name + "」", 1800);
+                self._reloadDeck(panel, tabName, data, pinned);
+            }, function () {
+                okBtn.disabled = false;
+                showMessage("新建失败", 3000);
+            });
+        }
+        okBtn.addEventListener("click", submit);
+        nameEl.addEventListener("keydown", function (e) {
+            if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); submit(); }
+        });
+        nameEl.focus();
+    },
+
+    /**
+     * 管理一个复习集：改名 / 每日限额 / 批量加卡 / 删除。
+     * 改名走内核的"整实体覆盖"，所以 payload 必须基于 listEntities 原样复制再改，
+     * 只传 {name} 会把 queryAST、排序、限额一并清空。
+     */
+    _openDeckManage: function (set, panel, tabName, data, pinned) {
+        var self = this;
+        var p = set.payload || {};
+        var isBuiltin = !!set.legacyDeckID;   // 迁移后的默认归属集合，删掉卡片就无处可去
+        var dlg;
+        try {
+            dlg = new Dialog({
+                title: "复习集 · " + set.name,
+                width: isMobile() ? "92vw" : "440px",
+                content: '<div class="b3-dialog__content">' +
+                    '<label class="b3-label"><div class="b3-label__text">名称</div>' +
+                    '<input class="b3-text-field fn__block" id="fqa-dset-name" maxlength="60"></label>' +
+                    '<div class="fqa-dset-row">' +
+                        '<label class="fqa-dset-col"><div class="b3-label__text">每日新卡</div>' +
+                        '<input class="b3-text-field fn__block" id="fqa-dset-new" type="number" min="0" max="999"></label>' +
+                        '<label class="fqa-dset-col"><div class="b3-label__text">每日复习</div>' +
+                        '<input class="b3-text-field fn__block" id="fqa-dset-rev" type="number" min="0" max="9999"></label>' +
+                    '</div>' +
+                    '<div class="fqa-deck-tip">这两个上限只在思源原生「间隔重复」界面生效；本插件按自己的队列复习，不受它约束。</div>' +
+                    '</div><div class="b3-dialog__action">' +
+                    (isBuiltin ? '' : '<button class="b3-button b3-button--outline" id="fqa-dset-del">删除</button>') +
+                    '<span class="fn__flex-1"></span>' +
+                    '<button class="b3-button b3-button--outline" id="fqa-dset-add">添加卡片…</button><div class="fn__space"></div>' +
+                    '<button class="b3-button b3-button--cancel" id="fqa-dset-cancel">取消</button><div class="fn__space"></div>' +
+                    '<button class="b3-button b3-button--text" id="fqa-dset-save">保存</button>' +
+                    '</div>'
+            });
+        } catch (e) { showMessage("无法打开对话框", 2000); return; }
+
+        var nameEl = dlg.element.querySelector("#fqa-dset-name");
+        var newEl = dlg.element.querySelector("#fqa-dset-new");
+        var revEl = dlg.element.querySelector("#fqa-dset-rev");
+        var saveBtn = dlg.element.querySelector("#fqa-dset-save");
+        nameEl.value = set.name || "";
+        newEl.value = String(typeof p.newLimit === "number" ? p.newLimit : 20);
+        revEl.value = String(typeof p.reviewLimit === "number" ? p.reviewLimit : 200);
+        dlg.element.querySelector("#fqa-dset-cancel").addEventListener("click", function () { dlg.destroy(); });
+
+        saveBtn.addEventListener("click", function () {
+            var name = (nameEl.value || "").trim();
+            if (!name) { nameEl.focus(); return; }
+            var payload = {};
+            // 显式浅拷贝：内核会用 payload 整体替换实体，漏掉的键就丢了
+            Object.keys(p).forEach(function (k) { payload[k] = p[k]; });
+            payload.name = name;
+            payload.newLimit = Math.max(0, parseInt(newEl.value, 10) || 0);
+            payload.reviewLimit = Math.max(0, parseInt(revEl.value, 10) || 0);
+            saveBtn.disabled = true;
+            api.updateReviewSet({ id: set.id, expectedRevisionID: set.revisionID, payload: payload })
+                .then(function (res) {
+                    saveBtn.disabled = false;
+                    if (!res || res.code !== 0) {
+                        showMessage("保存失败：" + ((res && res.msg) || "未知错误"), 3000);
+                        return;
+                    }
+                    dlg.destroy();
+                    showMessage("已保存", 1500);
+                    self._reloadDeck(panel, tabName, data, pinned);
+                }, function () {
+                    saveBtn.disabled = false;
+                    showMessage("保存失败", 3000);
+                });
+        });
+
+        dlg.element.querySelector("#fqa-dset-add").addEventListener("click", function () {
+            self._openDeckPickCards(set, data.sets, function () {
+                dlg.destroy();
+                self._reloadDeck(panel, tabName, data, pinned);
+            });
+        });
+
+        var delBtn = dlg.element.querySelector("#fqa-dset-del");
+        if (delBtn) {
+            delBtn.addEventListener("click", function () {
+                var confirmDlg;
+                try {
+                    confirmDlg = new Dialog({
+                        title: "删除复习集",
+                        width: isMobile() ? "92vw" : "400px",
+                        content: '<div class="b3-dialog__content"><div class="b3-label__text">' +
+                            '删除「' + self._esc(set.name) + '」？卡片本身不会被删，只是这个集合没了，' +
+                            '里面的卡仍留在「全部闪卡」里。</div></div>' +
+                            '<div class="b3-dialog__action">' +
+                            '<button class="b3-button b3-button--cancel" id="fqa-set-del-cancel">取消</button><div class="fn__space"></div>' +
+                            '<button class="b3-button b3-button--text" id="fqa-set-del-ok">删除</button></div>'
+                    });
+                } catch (e) { return; }
+                confirmDlg.element.querySelector("#fqa-set-del-cancel").addEventListener("click", function () { confirmDlg.destroy(); });
+                confirmDlg.element.querySelector("#fqa-set-del-ok").addEventListener("click", function () {
+                    api.deleteReviewSet({ id: set.id, expectedRevisionID: set.revisionID }).then(function (res) {
+                        if (!res || res.code !== 0) {
+                            showMessage("删除失败：" + ((res && res.msg) || "未知错误"), 3000);
+                            return;
+                        }
+                        confirmDlg.destroy();
+                        dlg.destroy();
+                        showMessage("已删除复习集", 1600);
+                        self._reloadDeck(panel, tabName, data, pinned);
+                    }, function () { showMessage("删除失败", 3000); });
+                });
+            });
+        }
+    },
+
+    /**
+     * 批量把卡片放进某个复习集。
+     * 选卡只提供「文档 / 笔记本 / 标签」三种现成聚合（插件已有这些数据），不做全量卡片多选器。
+     * 勾上「同时从 Built-in Deck 移出」才是真正的"移动"——内核侧是 include + exclude 两次提交。
+     */
+    _openDeckPickCards: function (set, sets, onDone) {
+        var self = this;
+        var builtin = null;
+        (sets || []).forEach(function (s) {
+            if (!builtin && s.legacyDeckID && s.id !== set.id) builtin = s;
+        });
+
+        showMessage("正在读取卡片…", 1200);
+        Promise.all([this._v2AllCards(), this._fetchSources(), this._fetchFlashTags()]).then(function (arr) {
+            // 同一张卡可能属于多个复习集，_v2AllCards 会重复返回；不去重会让"文档 N 张"虚高
+            var all = self._uniqCards(arr[0] || []);
+            var sources = arr[1] || [];
+            var ftags = arr[2] || [];
+            if (!all.length) { showMessage("没有卡片可添加", 2500); return; }
+
+            var docMap = {}, nbMap = {}, tagMap = {};
+            all.forEach(function (c) {
+                if (c.sourceRootID) { (docMap[c.sourceRootID] = docMap[c.sourceRootID] || []).push(c.cardID); }
+                if (c.sourceNotebookID) { (nbMap[c.sourceNotebookID] = nbMap[c.sourceNotebookID] || []).push(c.cardID); }
+                var ids = {};
+                (c.cardTagIDs || []).forEach(function (x) { ids[x] = 1; });
+                (c.sourceTagIDs || []).forEach(function (x) { ids[x] = 1; });
+                Object.keys(ids).forEach(function (x) { (tagMap[x] = tagMap[x] || []).push(c.cardID); });
+            });
+
+            var nbName = {};
+            sources.forEach(function (s) { nbName[s.id] = s.name; });
+            var tagName = {};
+            ftags.forEach(function (t) { tagName[t.id] = t.name; });
+
+            self._docTitles(Object.keys(docMap)).then(function (titles) {
+                var buckets = {
+                    doc: Object.keys(docMap).map(function (id) {
+                        return { id: id, name: titles[id] || id, cardIDs: docMap[id] };
+                    }),
+                    nb: Object.keys(nbMap).map(function (id) {
+                        return { id: id, name: nbName[id] || id, cardIDs: nbMap[id] };
+                    }),
+                    tag: Object.keys(tagMap).map(function (id) {
+                        return { id: id, name: tagName[id] || id, cardIDs: tagMap[id] };
+                    })
+                };
+                ["doc", "nb", "tag"].forEach(function (k) {
+                    buckets[k].sort(function (a, b) { return b.cardIDs.length - a.cardIDs.length; });
+                });
+                self._deckPickDialog(set, builtin, buckets, onDone);
+            });
+        }, function () {
+            showMessage("读取卡片失败", 3000);
+        });
+    },
+
+    /** 批量加卡的实际对话框（数据已备好，这里只管交互） */
+    _deckPickDialog: function (set, builtin, buckets, onDone) {
+        var self = this;
+        var cur = "doc";
+        var sel = {};       // 当前维度已勾选：id → cardIDs
+        var dlg;
+        try {
+            dlg = new Dialog({
+                title: "添加卡片到「" + set.name + "」",
+                width: isMobile() ? "92vw" : "500px",
+                content: '<div class="b3-dialog__content fqa-pick">' +
+                    '<div class="fqa-pick-tabs">' +
+                        '<button class="fqa-pick-tab is-active" data-pick-tab="doc">文档</button>' +
+                        '<button class="fqa-pick-tab" data-pick-tab="nb">笔记本</button>' +
+                        '<button class="fqa-pick-tab" data-pick-tab="tag">标签</button>' +
+                    '</div>' +
+                    '<input class="b3-text-field fn__block" id="fqa-pick-q" placeholder="搜索名称…">' +
+                    '<div class="fqa-pick-list" id="fqa-pick-list"></div>' +
+                    (builtin
+                        ? '<label class="fqa-pick-opt"><input type="checkbox" id="fqa-pick-move" checked>' +
+                          '<span>同时从「' + self._esc(builtin.name) + '」移出（真正的移动）</span></label>'
+                        : '') +
+                    '</div><div class="b3-dialog__action">' +
+                    '<span class="fqa-pick-count" id="fqa-pick-count">已选 0 张</span>' +
+                    '<span class="fn__flex-1"></span>' +
+                    '<button class="b3-button b3-button--cancel" id="fqa-pick-cancel">取消</button><div class="fn__space"></div>' +
+                    '<button class="b3-button b3-button--text" id="fqa-pick-ok">添加</button>' +
+                    '</div>'
+            });
+        } catch (e) { showMessage("无法打开对话框", 2000); return; }
+
+        var listEl = dlg.element.querySelector("#fqa-pick-list");
+        var qEl = dlg.element.querySelector("#fqa-pick-q");
+        var countEl = dlg.element.querySelector("#fqa-pick-count");
+        var okBtn = dlg.element.querySelector("#fqa-pick-ok");
+        var moveEl = dlg.element.querySelector("#fqa-pick-move");
+
+        function pickedIDs() {
+            var seen = {}, out = [];
+            Object.keys(sel).forEach(function (k) {
+                (sel[k] || []).forEach(function (id) {
+                    if (!seen[id]) { seen[id] = 1; out.push(id); }
+                });
+            });
+            return out;
+        }
+
+        function refreshCount() {
+            var n = pickedIDs().length;
+            countEl.textContent = "已选 " + n + " 张";
+            okBtn.disabled = n === 0;
+            return n;
+        }
+
+        function renderList() {
+            var q = (qEl.value || "").trim().toLowerCase();
+            var arr = (buckets[cur] || []).filter(function (x) {
+                return !q || String(x.name || "").toLowerCase().indexOf(q) >= 0;
+            });
+            if (!arr.length) {
+                listEl.innerHTML = '<div class="fqa-pick-empty">' +
+                    (buckets[cur] && buckets[cur].length ? "没有匹配项" : "这个维度下没有卡片") + '</div>';
+                return;
+            }
+            listEl.innerHTML = arr.map(function (x) {
+                var on = sel[x.id] ? " checked" : "";
+                return '<label class="fqa-pick-item">' +
+                    '<input type="checkbox" data-pick-id="' + self._esc(x.id) + '"' + on + '>' +
+                    '<span class="fqa-pick-name" title="' + self._esc(x.name) + '">' + self._esc(x.name) + '</span>' +
+                    '<em>' + x.cardIDs.length + '</em>' +
+                '</label>';
+            }).join("");
+        }
+
+        dlg.element.querySelectorAll(".fqa-pick-tab").forEach(function (tab) {
+            tab.addEventListener("click", function (e) {
+                e.stopPropagation();
+                cur = tab.getAttribute("data-pick-tab");
+                sel = {};   // 切维度清空：跨维度混选容易算错张数，也让"移动"语义变模糊
+                dlg.element.querySelectorAll(".fqa-pick-tab").forEach(function (t) {
+                    t.classList.toggle("is-active", t === tab);
+                });
+                qEl.value = "";
+                renderList();
+                refreshCount();
+            });
+        });
+
+        qEl.addEventListener("input", renderList);
+
+        listEl.addEventListener("change", function (e) {
+            var cb = e.target;
+            if (!cb || cb.type !== "checkbox") return;
+            var id = cb.getAttribute("data-pick-id");
+            var hit = (buckets[cur] || []).filter(function (x) { return x.id === id; })[0];
+            if (!hit) return;
+            if (cb.checked) { sel[id] = hit.cardIDs; } else { delete sel[id]; }
+            refreshCount();
+        });
+
+        dlg.element.querySelector("#fqa-pick-cancel").addEventListener("click", function () { dlg.destroy(); });
+
+        okBtn.addEventListener("click", function () {
+            var ids = pickedIDs();
+            if (!ids.length) return;
+            var move = !!(moveEl && moveEl.checked && builtin);
+            okBtn.disabled = true;
+            okBtn.textContent = "处理中…";
+
+            function stepExclude() {
+                if (!move) { return Promise.resolve({ code: 0 }); }
+                return api.setMemberships({ reviewSetID: builtin.id, cardIDs: ids, mode: "exclude" });
+            }
+            // 先 include 后 exclude：万一第二步失败，卡至少进了新集合，不会凭空消失
+            api.setMemberships({ reviewSetID: set.id, cardIDs: ids, mode: "include" })
+                .then(function (res) {
+                    if (!res || res.code !== 0) { throw (res && res.msg) || "未知错误"; }
+                    return stepExclude();
+                })
+                .then(function (res2) {
+                    if (res2 && res2.code !== 0) {
+                        showMessage("已加入，但移出原集合失败：" + (res2.msg || "未知错误"), 3500);
+                    } else {
+                        showMessage("已" + (move ? "移入" : "加入") + " " + ids.length + " 张卡", 2000);
+                    }
+                    dlg.destroy();
+                    if (onDone) onDone();
+                }, function (err) {
+                    okBtn.disabled = false;
+                    okBtn.textContent = "添加";
+                    showMessage("操作失败：" + (typeof err === "string" ? err : "未知错误"), 3000);
+                });
+        });
+
+        renderList();
+        refreshCount();
+    },
+
+    /** 来源页签：笔记本卡片可展开到文档 */
+    _sourceBody: function (data, pinned) {
+        var self = this;
+        var sources = data.sources;
+        if (sources == null) return { html: "", foot: "加载来源…", bind: false };
+        var total = 0, dueTotal = 0;
+        (sources || []).forEach(function (s) { total += s.cards || 0; dueTotal += s.due || 0; });
+
+        var html = this._cardHtml({
+            kind: "all", icon: "🗂️", name: "全部闪卡", cards: total, due: dueTotal, plain: true
+        });
+        var ordered = this._orderByPin(sources || [], "id", pinned.docs);
+        var shown = ordered.filter(function (nb) { return !self._hideZeroDue || (nb.due || 0) > 0; });
+        shown.forEach(function (nb) {
+            var canDrill = !!(nb.docs && nb.docs.length);
+            var open = !!self._srcExpanded[nb.id];
+            var items = null;
+            if (open && canDrill) {
+                items = [{ icon: "📚", name: "整本复习", due: nb.due, whole: true }];
+                nb.docs.forEach(function (d) {
+                    items.push({ icon: "📄", name: d.name || d.id, due: d.due, doc: d.id });
                 });
             }
-            list.appendChild(item);
-        });
-        this._bindDragSort(list, pinned.docs, function(ordered) {
-            pinned.docs = ordered;
-            self._savePinned(pinned).then(function() {
-                self._renderFilterTab(panel, "doc", nbs, tags, pinned);
+            html += self._cardHtml({
+                kind: "nb", id: nb.id, name: nb.name,
+                icon: canDrill ? (open ? "▾" : "▸") : self._nbIcon(nb.icon),
+                cards: nb.cards || 0, due: nb.due || 0, bar: true,
+                key: nb.id, pinKind: "doc", isPin: pinned.docs.indexOf(nb.id) >= 0,
+                open: open, drill: canDrill, items: items
             });
         });
-        foot.textContent = "共 " + items.length + " 项（📌 可置顶，置顶项可拖动排序）";
+        if (!shown.length && ordered.length) {
+            html += '<div class="fqa-group-empty">' + ordered.length + ' 个笔记本都没有到期卡（已按设置隐藏）</div>';
+        }
+        return {
+            html: html,
+            foot: "共 " + (sources || []).length + " 个笔记本" +
+                (this._hideZeroDue ? "，仅显示有到期的" : "（点卡片展开文档）"),
+            bind: true
+        };
     },
 
     /**
@@ -621,13 +1305,16 @@ module.exports = {
         var draggingKey = null;
         var dragEl = null;
 
-        list.querySelectorAll(".fqa-tag-item.is-pinned").forEach(function(el) {
+        list.querySelectorAll("[data-key].is-pinned").forEach(function(el) {
             el.setAttribute("draggable", "true");
             el.classList.add("is-draggable");
         });
 
-        list.addEventListener("dragstart", function(e) {
-            var el = e.target.closest ? e.target.closest(".fqa-tag-item") : null;
+        // 用 on* 属性而不是 addEventListener：list 元素在重渲染时复用，addEventListener
+        // 会不断累积旧闭包（每次都捕获当时的 keyList），展开/收起笔记本后尤其明显。
+        // on* 赋值天然覆盖，只保留最新一份。
+        list.ondragstart = function(e) {
+            var el = e.target.closest ? e.target.closest("[data-key]") : null;
             if (!el || !el.dataset.key) return;
             if (keyList.indexOf(el.dataset.key) < 0) return;   // 仅置顶项可拖
             draggingKey = el.dataset.key;
@@ -635,25 +1322,25 @@ module.exports = {
             try { e.dataTransfer.setData("text/plain", draggingKey); } catch (err) {}
             if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
             el.classList.add("is-dragging");
-        });
+        };
 
-        list.addEventListener("dragover", function(e) {
+        list.ondragover = function(e) {
             if (!draggingKey) return;
-            var el = e.target.closest ? e.target.closest(".fqa-tag-item") : null;
+            var el = e.target.closest ? e.target.closest("[data-key]") : null;
             if (!el || !el.dataset.key) return;
             if (keyList.indexOf(el.dataset.key) < 0) return;   // 只能落在置顶项上
             e.preventDefault();
             e.stopPropagation();
             if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
-            list.querySelectorAll(".fqa-tag-item.is-drop-target").forEach(function(x) {
+            list.querySelectorAll("[data-key].is-drop-target").forEach(function(x) {
                 x.classList.remove("is-drop-target");
             });
             el.classList.add("is-drop-target");
-        });
+        };
 
-        list.addEventListener("drop", function(e) {
+        list.ondrop = function(e) {
             if (!draggingKey || !dragEl) return;
-            var el = e.target.closest ? e.target.closest(".fqa-tag-item") : null;
+            var el = e.target.closest ? e.target.closest("[data-key]") : null;
             if (!el || !el.dataset.key) return;
             if (keyList.indexOf(el.dataset.key) < 0) return;
             e.preventDefault();
@@ -678,22 +1365,22 @@ module.exports = {
             self._clearDragHints(list);
             draggingKey = null; dragEl = null;
             onOrdered(ordered);
-        });
+        };
 
-        list.addEventListener("dragend", function() {
+        list.ondragend = function() {
             self._clearDragHints(list);
             draggingKey = null; dragEl = null;
-        });
+        };
 
-        list.addEventListener("dragleave", function(e) {
+        list.ondragleave = function(e) {
             if (!e.target || !e.target.classList) return;
             e.target.classList.remove("is-drop-target");
-        });
+        };
     },
 
 
     _clearDragHints: function (list) {
-        list.querySelectorAll(".fqa-tag-item.is-dragging, .fqa-tag-item.is-drop-target").forEach(function(x) {
+        list.querySelectorAll("[data-key].is-dragging, [data-key].is-drop-target").forEach(function(x) {
             x.classList.remove("is-dragging", "is-drop-target");
         });
     },

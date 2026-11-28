@@ -1,5 +1,5 @@
 /**
- * 闪卡小助手（ZY）v19.0.2 —— 设置：settings.json 读写、设置面板（SDK Setting 组件）、编辑器面包屑「复习当前文档」按钮
+ * 闪卡小助手（ZY）v20.0.3 —— 设置：settings.json 读写、设置面板（SDK Setting 组件）、编辑器面包屑「复习当前文档」按钮
  * 源码模块：由 build.js 打包合并进 index.js，请勿直接修改 index.js。
  */
 var fetchSyncPost = require("siyuan").fetchSyncPost;
@@ -7,6 +7,7 @@ var Setting = require("siyuan").Setting;
 var C = require("./common");
 var isMobile = C.isMobile;
 var SETTINGS_PATH = C.SETTINGS_PATH;
+var NOTES_PATH = C.NOTES_PATH;
 
 module.exports = {
     _loadSettings: async function () {
@@ -16,11 +17,19 @@ module.exports = {
             var obj = res && res.data && typeof res.data === "object" ? res.data : res;
             if (obj && typeof obj === "object" && !Array.isArray(obj)) {
                 if (typeof obj.hideBall === "boolean") { this._hideBall = obj.hideBall; }
-                if (obj.defaultTab === "doc" || obj.defaultTab === "tag") { this._defaultTab = obj.defaultTab; }
+                if (obj.defaultTab === "doc" || obj.defaultTab === "source" ||
+                    obj.defaultTab === "tag" || obj.defaultTab === "deck") {
+                    // "doc" 是 20.x 的旧值，30 版起「按文档」并入「按来源」
+                    this._defaultTab = obj.defaultTab === "doc" ? "source" : obj.defaultTab;
+                }
                 if (typeof obj.tagsCacheMs === "number") { this._tagsCacheMs = obj.tagsCacheMs; }
+                if (obj.listDensity === "compact") { this._listDensity = "compact"; }
+                if (typeof obj.hideZeroDue === "boolean") { this._hideZeroDue = obj.hideZeroDue; }
                 if (obj.doneAction === "stay" || obj.doneAction === "close") { this._doneAction = obj.doneAction; }
                 if (typeof obj.showBreadcrumb === "boolean") { this._showBreadcrumb = obj.showBreadcrumb; }
                 if (typeof obj.breadcrumbScale === "number") { this._breadcrumbScale = Math.min(4, Math.max(1, obj.breadcrumbScale)); }
+                if (typeof obj.overdueResetCycles === "number") { this._overdueResetCycles = Math.min(20, Math.max(0, Math.floor(obj.overdueResetCycles))); }
+                if (typeof obj.collectDeckID === "string") { this._collectDeckID = obj.collectDeckID; }
             }
         } catch (e) { console.warn("[FlashcardPC] 读取设置失败:", e); }
     },
@@ -32,10 +41,14 @@ module.exports = {
             var payload = {
                 hideBall: !!this._hideBall,
                 defaultTab: this._defaultTab,
+                listDensity: this._listDensity,
+                hideZeroDue: !!this._hideZeroDue,
                 tagsCacheMs: this._tagsCacheMs,
                 doneAction: this._doneAction,
                 showBreadcrumb: this._showBreadcrumb !== false,
-                breadcrumbScale: this._breadcrumbScale
+                breadcrumbScale: this._breadcrumbScale,
+                overdueResetCycles: this._overdueResetCycles,
+                collectDeckID: this._collectDeckID || ""
             };
             var blob = new Blob([JSON.stringify(payload)], { type: "application/json" });
             var fd = new FormData();
@@ -48,8 +61,51 @@ module.exports = {
         }
     },
 
-    /** 切换悬浮球显示（设置对话框调用）；关闭后仍可从 Alt+F / 启动器胶囊进入 */
+    /**
+     * 卡片点评（「点评」功能）：单独存 notes.json，不塞进 settings.json。
+     * 结构 { cardID: { items: [{text, updatedAt}...] } }（时间正序，最新在末尾）；
+     * 旧格式 { cardID: {text, updatedAt} } 读取时自动迁移成单条 items。
+     * 空文本条目在读取时直接丢弃。
+     * 与内核的 editLater.note 是两套东西 —— 那个字段会被「取消待编辑」清空，不能拿来存点评。
+     */
+    _loadNotes: async function () {
+        this._notes = {};
+        try {
+            var res = await fetchSyncPost("/api/file/getFile", { path: NOTES_PATH });
+            if (res && res.code === 404) return;
+            var obj = res && res.data && typeof res.data === "object" ? res.data : res;
+            if (obj && typeof obj === "object" && !Array.isArray(obj)) {
+                var self = this;
+                Object.keys(obj).forEach(function (k) {
+                    var v = obj[k] || {};
+                    var items = [];
+                    if (Array.isArray(v.items)) {
+                        v.items.forEach(function (it) {
+                            if (it && typeof it.text === "string" && it.text.trim()) {
+                                items.push({ text: it.text, updatedAt: it.updatedAt || 0 });
+                            }
+                        });
+                    } else if (typeof v.text === "string" && v.text.trim()) {
+                        items.push({ text: v.text, updatedAt: v.updatedAt || 0 });   // 旧格式 → 单条时间线
+                    }
+                    if (items.length) { self._notes[k] = { items: items }; }
+                });
+            }
+        } catch (e) { console.warn("[FlashcardPC] 读取点评失败:", e); }
+    },
 
+    _saveNotes: async function () {
+        try {
+            var blob = new Blob([JSON.stringify(this._notes || {})], { type: "application/json" });
+            var fd = new FormData();
+            fd.append("path", NOTES_PATH);
+            fd.append("file", new File([blob], "notes.json"));
+            fd.append("isDir", "false");
+            await fetch("/api/file/putFile", { method: "POST", body: fd });
+        } catch (e) { console.warn("[FlashcardPC] 保存点评失败:", e); }
+    },
+
+    /** 切换悬浮球显示（设置对话框调用）；关闭后仍可从 Alt+F / 启动器胶囊进入 */
     _setHideBall: function (hide) {
         this._hideBall = !!hide;
         if (this._hideBall) {
@@ -93,7 +149,8 @@ module.exports = {
                 el.className = "b3-select";
                 var opts = [
                     { v: "tag", t: "按标签" },
-                    { v: "doc", t: "按文档" }
+                    { v: "source", t: "按来源（笔记本/文档）" },
+                    { v: "deck", t: "按复习集" }
                 ];
                 for (var i = 0; i < opts.length; i++) {
                     var o = document.createElement("option");
@@ -105,6 +162,63 @@ module.exports = {
                 el.addEventListener("change", function() {
                     self._defaultTab = el.value;
                     self._saveSettings();   // 变更即时落盘：不点「确定」直接关面板也不丢失
+                });
+                return el;
+            }
+        });
+
+        setting.addItem({
+            title: "筛选列表密度",
+            direction: "row",
+            description: "「分组卡片」每项带到期/总量进度条，逐项分明；「紧凑卡片」（C-lite）压扁卡片、去掉进度条，同屏能多放几项。两种都保留卡片边界，层级一样清楚。",
+            createActionElement: function() {
+                var el = document.createElement("select");
+                el.className = "b3-select";
+                var opts = [
+                    { v: "card", t: "分组卡片（带进度条）" },
+                    { v: "compact", t: "紧凑卡片（C-lite）" }
+                ];
+                for (var i = 0; i < opts.length; i++) {
+                    var o = document.createElement("option");
+                    o.value = opts[i].v;
+                    o.textContent = opts[i].t;
+                    if (opts[i].v === (self._listDensity || "card")) { o.selected = true; }
+                    el.appendChild(o);
+                }
+                el.addEventListener("change", function() {
+                    self._listDensity = el.value === "compact" ? "compact" : "card";
+                    self._saveSettings();
+                    // 面板 / Dock 若开着，立刻按新密度重画
+                    if (self._panel) { self._closePanel(); }
+                    if (self._dock) { self._refreshDock(false); }
+                });
+                return el;
+            }
+        });
+
+        setting.addItem({
+            title: "筛选列表过滤",
+            direction: "row",
+            description: "选「只显示有到期的」后，当前没有到期卡的复习集/笔记本/标签不再占位，列表更短。顶部的总卡数与到期数统计不受影响。",
+            createActionElement: function() {
+                var el = document.createElement("select");
+                el.className = "b3-select";
+                var opts = [
+                    { v: "all", t: "显示全部" },
+                    { v: "due", t: "只显示有到期的" }
+                ];
+                for (var i = 0; i < opts.length; i++) {
+                    var o = document.createElement("option");
+                    o.value = opts[i].v;
+                    o.textContent = opts[i].t;
+                    if ((opts[i].v === "due") === !!self._hideZeroDue) { o.selected = true; }
+                    el.appendChild(o);
+                }
+                el.addEventListener("change", function() {
+                    self._hideZeroDue = el.value === "due";
+                    self._saveSettings();
+                    if (self._panel) { self._closePanel(); }
+                    if (self._dock) { self._refreshDock(false); }
                 });
                 return el;
             }
@@ -135,6 +249,42 @@ module.exports = {
                     self._tagsCacheMs = parseInt(el.value, 10) || 60;
                     self._invalidateTagsCache();   // 缓存策略变化，立即失效重算
                     self._saveSettings();     // 变更即时落盘
+                });
+                return el;
+            }
+        });
+
+        setting.addItem({
+            title: "逾期按重学处理",
+            direction: "row",
+            description:
+                "打开复习时，逾期超过「上次间隔 × 这里的倍数」的复习卡会被重置为新卡（复习次数清零，不可撤销），" +
+                "之后按内核当前的 FSRS 排期重新学。阈值随每张卡自己的间隔变化：上次排 6 天、选 3 就是逾期满 18 天触发；" +
+                "上次排 30 天则要满 90 天。" +
+                "⚠️ 闪卡内核无法只改这一次的计算，开启后会真的重置卡片（与 IrReader 端只改计算不同），" +
+                "库里逾期卡多时一次可能命中上百张。此功能只对经本插件打开的复习生效（悬浮球 / Dock / Alt+F / 面包屑按钮），" +
+                "直接从思源原生闪卡面板复习不会处理。" +
+                "（思源 3.9 新版闪卡下，判断依据改为卡片自身的到期时间与上次间隔，重置走批量接口，比旧版更快。）",
+            createActionElement: function() {
+                var el = document.createElement("select");
+                el.className = "b3-select";
+                var opts = [
+                    { v: "0", t: "关闭" },
+                    { v: "2", t: "2 个周期" },
+                    { v: "3", t: "3 个周期（默认）" },
+                    { v: "5", t: "5 个周期" },
+                    { v: "8", t: "8 个周期" }
+                ];
+                for (var i = 0; i < opts.length; i++) {
+                    var o = document.createElement("option");
+                    o.value = opts[i].v;
+                    o.textContent = opts[i].t;
+                    if (parseInt(opts[i].v, 10) === self._overdueResetCycles) { o.selected = true; }
+                    el.appendChild(o);
+                }
+                el.addEventListener("change", function() {
+                    self._overdueResetCycles = parseInt(el.value, 10) || 0;
+                    self._saveSettings();   // 变更即时落盘
                 });
                 return el;
             }

@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>闪卡小助手 v21 · 筛选面板三方案</title>
+<style>
+/* 令牌抄自插件 index.css（Material 3 Expressive），保证和真实插件同色同圆角 */
+:root{
+  --fqa-font:"Roboto","Google Sans","Noto Sans SC","Microsoft YaHei UI",sans-serif;
+  --fqa-ease:cubic-bezier(.05,.7,.1,1);
+  --fqa-spring:cubic-bezier(.38,1.21,.22,1);
+  --fqa-primary:#4c6ef5;
+  --fqa-on-primary:#fff;
+  --fqa-container:color-mix(in srgb,var(--fqa-primary) 22%,#fff);
+  --fqa-container-high:color-mix(in srgb,var(--fqa-primary) 36%,#fff);
+  --fqa-tonal:color-mix(in srgb,var(--fqa-primary) 8%,#f8f9fc);
+  --fqa-surface:#fff;
+  --fqa-surface-dim:#f3f5fb;
+  --fqa-outline:rgba(28,27,31,.12);
+  --fqa-elev-3:0 8px 24px rgba(28,27,31,.12),0 2px 6px rgba(28,27,31,.08);
+  --fqa-error:#e53935;
+  --fqa-tertiary:#fb8c00;
+  --fqa-success:#43a047;
+  --ink:#1c1b1f;
+  --ink-2:#5c5a63;
+  --ink-3:#8d8a94;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;padding:28px 24px 48px;
+  background:linear-gradient(180deg,#eef1f7 0%,#e7ebf4 100%);
+  font-family:var(--fqa-font);color:var(--ink);
+  -webkit-font-smoothing:antialiased;
+}
+h1{font-size:19px;margin:0 0 6px;letter-spacing:-.2px}
+.sub{font-size:13px;color:var(--ink-2);margin:0 0 22px;line-height:1.6}
+.sub code{background:#fff;border:1px solid var(--fqa-outline);border-radius:5px;padding:1px 5px;font-size:12px}
+
+.grid{display:flex;gap:26px;align-items:flex-start;flex-wrap:wrap}
+
+/* 每个方案一列：标题 + 面板 + 取舍说明 */
+.plan{width:384px}
+.plan>h2{font-size:15px;margin:0 0 4px;display:flex;align-items:center;gap:8px}
+.badge{font-size:11px;font-weight:700;color:#fff;background:var(--fqa-primary);border-radius:999px;padding:2px 8px}
+.plan>.lead{font-size:12px;color:var(--ink-3);margin:0 0 10px;line-height:1.55;min-height:34px}
+.note{margin:12px 0 0;padding:11px 13px;background:#fff;border:1px solid var(--fqa-outline);border-radius:12px;font-size:12px;line-height:1.7;color:var(--ink-2)}
+.note b{color:var(--ink)}
+.note .pro{color:#2e7d32}
+.note .con{color:#c62828}
+
+/* 面板外壳：360×520，与插件悬浮面板同尺寸 */
+.panel{
+  width:360px;height:520px;background:var(--fqa-surface);
+  border-radius:28px;box-shadow:var(--fqa-elev-3);
+  display:flex;flex-direction:column;overflow:hidden;
+  border:1px solid rgba(28,27,31,.05);
+}
+.head{display:flex;align-items:center;justify-content:space-between;padding:16px 16px 6px}
+.head .t{font-size:16px;font-weight:700;letter-spacing:-.2px}
+.head .x{width:32px;height:32px;border:none;border-radius:11px;background:var(--fqa-tonal);color:var(--ink-2);font-size:14px;cursor:pointer}
+.foot{flex-shrink:0;padding:9px 14px 12px;font-size:11px;color:var(--ink-3);text-align:center}
+.list{flex:1;overflow-y:auto;padding:0 7px 4px}
+
+/* 行（三种方案共享基础） */
+.row{display:flex;align-items:center;gap:9px;padding:8px 9px;border-radius:10px;cursor:pointer;transition:background .18s var(--fqa-ease)}
+.row:hover{background:var(--fqa-surface-dim)}
+.row .ico{width:26px;height:26px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:13px;border-radius:8px;background:var(--fqa-surface-dim)}
+.row .nm{flex:1;min-width:0;font-size:15px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .meta{display:flex;align-items:center;gap:4px;flex-shrink:0;font-size:10.5px;color:var(--ink-3)}
+.row .cnt{min-width:30px;text-align:right}
+.row .due{min-width:40px;text-align:right;font-weight:700;color:var(--fqa-primary)}
+.row .pin{width:18px;text-align:center;opacity:.28}
+.row.is-pin{background:color-mix(in srgb,var(--fqa-primary) 10%,transparent);box-shadow:inset 3px 0 0 var(--fqa-primary)}
+.row.is-pin .pin{opacity:1}
+.row.sub{padding-left:30px}
+.row.sub .ico{width:20px;height:20px;font-size:11px;background:transparent}
+.row.sub .nm{font-size:13.5px;font-weight:400}
+.row.whole .nm{font-weight:600;color:var(--fqa-primary)}
+
+/* ===== 方案 A：胶囊页签 ===== */
+.tabs{display:flex;gap:2px;margin:4px 12px 8px;padding:3px;background:var(--fqa-surface-dim);border-radius:12px;flex-shrink:0}
+.tabs button{flex:1;padding:7px 0;border:none;background:transparent;border-radius:9px;font-family:inherit;font-size:12.5px;font-weight:600;color:var(--ink);cursor:pointer;transition:all .2s var(--fqa-ease)}
+.tabs button.on{background:var(--fqa-primary);color:#fff;font-weight:700}
+
+/* ===== 方案 B：左侧维度栏 ===== */
+.bodyB{flex:1;display:flex;min-height:0}
+.rail{width:78px;flex-shrink:0;padding:4px 6px 8px;display:flex;flex-direction:column;gap:4px;border-right:1px solid var(--fqa-outline)}
+.rail button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 0;border:none;background:transparent;border-radius:12px;font-family:inherit;font-size:10.5px;font-weight:600;color:var(--ink-2);cursor:pointer;transition:all .2s var(--fqa-ease)}
+.rail button i{font-style:normal;font-size:16px;line-height:1}
+.rail button.on{background:color-mix(in srgb,var(--fqa-primary) 14%,transparent);color:var(--fqa-primary)}
+.rail button:hover:not(.on){background:var(--fqa-surface-dim)}
+.contentB{flex:1;min-width:0;display:flex;flex-direction:column}
+.chead{flex-shrink:0;padding:8px 12px 7px;border-bottom:1px solid var(--fqa-outline);display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.chead b{font-size:13px}
+.chead span{font-size:11px;color:var(--ink-3)}
+.chead em{font-style:normal;font-weight:700;color:var(--fqa-primary)}
+
+/* ===== 方案 C：分组卡片 ===== */
+.seg{display:flex;gap:6px;margin:4px 12px 10px;flex-shrink:0}
+.seg button{flex:1;padding:8px 0;border:1px solid var(--fqa-outline);background:#fff;border-radius:11px;font-family:inherit;font-size:12px;font-weight:600;color:var(--ink-2);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;transition:all .2s var(--fqa-ease)}
+.seg button em{font-style:normal;font-size:10px;font-weight:700;background:var(--fqa-surface-dim);color:var(--ink-3);border-radius:999px;padding:1px 5px}
+.seg button.on{border-color:var(--fqa-primary);background:color-mix(in srgb,var(--fqa-primary) 9%,#fff);color:var(--fqa-primary)}
+.seg button.on em{background:var(--fqa-primary);color:#fff}
+.card{margin:0 4px 9px;padding:11px 12px 12px;border:1px solid var(--fqa-outline);border-radius:16px;background:#fff;cursor:pointer;transition:border-color .2s var(--fqa-ease),box-shadow .2s var(--fqa-ease)}
+.card:hover{border-color:color-mix(in srgb,var(--fqa-primary) 35%,transparent);box-shadow:0 2px 10px rgba(76,110,245,.09)}
+.card.open{border-color:color-mix(in srgb,var(--fqa-primary) 40%,transparent);background:color-mix(in srgb,var(--fqa-primary) 3%,#fff)}
+.chead2{display:flex;align-items:center;gap:8px}
+.chead2 .nm{flex:1;font-size:14.5px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chead2 .num{font-size:11px;color:var(--ink-3);flex-shrink:0}
+.chead2 .num b{color:var(--fqa-primary)}
+.bar{height:5px;border-radius:999px;background:var(--fqa-surface-dim);margin-top:9px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--fqa-primary),color-mix(in srgb,var(--fqa-primary) 55%,#9db4ff))}
+.chips{display:flex;flex-direction:column;gap:5px;margin-top:9px}
+.chip{display:flex;align-items:center;gap:6px;width:100%;padding:5px 9px;border-radius:9px;background:var(--fqa-surface-dim);font-size:12px;color:var(--ink-2);cursor:pointer}
+.chip:hover{background:color-mix(in srgb,var(--fqa-primary) 13%,transparent);color:var(--fqa-primary)}
+.chip span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip em{font-style:normal;font-size:10.5px;font-weight:700;color:var(--fqa-primary);flex-shrink:0}
+.chip.whole{background:color-mix(in srgb,var(--fqa-primary) 11%,transparent);color:var(--fqa-primary);font-weight:600}
+.tagChip{padding:6px 10px}
+
+/* C-lite：压扁卡片、去掉进度条，保留卡片边界 */
+.panel--compact .card{padding:7px 11px 8px;margin:0 4px 6px;border-radius:12px}
+.panel--compact .bar{display:none}
+.panel--compact .chead2 .nm{font-size:14px}
+.panel--compact .chips{margin-top:5px;gap:2px}
+.panel--compact .chip{padding:3px 8px;font-size:11.5px}
+
+/* 密度切换 */
+.dense-switch{display:flex;gap:6px;margin:0 0 10px}
+.dense-switch button{padding:5px 11px;border:1px solid var(--fqa-outline);background:#fff;border-radius:999px;font-family:inherit;font-size:11.5px;font-weight:600;color:var(--ink-2);cursor:pointer}
+.dense-switch button.on{background:var(--fqa-primary);border-color:var(--fqa-primary);color:#fff}
+</style>
+</head>
+<body>
+
+<h1>闪卡小助手 v21 · 筛选面板三方案</h1>
+<p class="sub">
+  真实数据取自你本机（309 张卡 / 294 张到期 / 13 个笔记本 / 11 个标签）。三套都可点击：
+  <code>点页签切换</code> · <code>点笔记本展开文档</code> · 面板尺寸 360×520 与插件实际一致。
+</p>
+
+<div class="grid">
+
+  <!-- ========== 方案 A ========== -->
+  <section class="plan" id="plan-a">
+    <h2>方案 A · 胶囊页签<span class="badge">改动最小</span></h2>
+    <p class="lead">沿用现在的三段胶囊页签，只在列表里加展开层。用户零学习成本。</p>
+    <div class="panel" id="panel-a"></div>
+    <div class="note">
+      <b>取舍</b><br>
+      <span class="pro">✓ 与 20.x 几乎一致，老用户不会懵；改动量最小（只动 1 个文件）</span><br>
+      <span class="con">✗ 展开后列表变长，层级只靠缩进 + 一条细线，一眼看不出"哪些是子项"</span><br>
+      <span class="con">✗ 卡数与到期数挤在右侧，窄屏下容易和名字抢空间</span>
+    </div>
+  </section>
+
+  <!-- ========== 方案 B ========== -->
+  <section class="plan" id="plan-b">
+    <h2>方案 B · 左侧维度栏<span class="badge">切换最快</span></h2>
+    <p class="lead">三个维度竖排在左，右侧是当前维度的列表，顶部带一行范围摘要。</p>
+    <div class="panel" id="panel-b"></div>
+    <div class="note">
+      <b>取舍</b><br>
+      <span class="pro">✓ 维度常驻可见，不用来回点页签；接近思源 Dock 与移动端 App 的观感</span><br>
+      <span class="pro">✓ 顶部摘要一行说清"多少卡待复习"，比底部小字有用</span><br>
+      <span class="con">✗ 列表宽度只剩 282px，长文档名截断更早</span><br>
+      <span class="con">✗ 三个维度变成"导航栏"，比页签更难一眼扫到"我现在在哪一维"</span>
+    </div>
+  </section>
+
+  <!-- ========== 方案 C ========== -->
+  <section class="plan" id="plan-c">
+    <h2>方案 C · 分组卡片<span class="badge">进度最直观</span></h2>
+    <p class="lead">分段控件带数量徽章，笔记本做成可折叠卡片，展开后文档在卡片内逐行列出。</p>
+    <div class="dense-switch">
+      <button data-dense="card" class="on">分组卡片 · 带进度条</button>
+      <button data-dense="compact">紧凑卡片 · C-lite</button>
+    </div>
+    <div class="panel" id="panel-c"></div>
+    <div class="note">
+      <b>取舍</b><br>
+      <span class="pro">✓ 每本都有「到期 / 总量」进度条，扫一眼就知道哪本最该复习</span><br>
+      <span class="pro">✓ 层级靠卡片的边界表达，比缩进清楚；文档名能完整显示，不被右侧数字挤掉</span><br>
+      <span class="con">✗ 单屏条目最少（卡片比行高一截），扫列表时要多滚几下</span><br>
+      <span class="con">✗ 视觉最重，和插件其他面板的「纯列表」风格不太统一；改动量最大（CSS 新增 100+ 行，拖拽排序要重新适配）</span>
+    </div>
+  </section>
+
+</div>
+
+<script>
+// ===== 真实数据（本机实测） =====
+var DATA = {
+  sets: [{ name: "Built-in Deck", cards: 309, due: 294 }],
+  sources: [
+    { name: "优先", cards: 75, due: 63, docs: [
+      { name: "什么最容易内化成成本能？", cards: 35, due: 24 },
+      { name: "长线的选股思路是什么？", cards: 12, due: 11 },
+      { name: "定性：给自己和股票定性", cards: 9, due: 8 }
+    ]},
+    { name: "成功", cards: 63, due: 62, docs: [
+      { name: "复利的本质是什么", cards: 20, due: 20 },
+      { name: "什么决定了长期结果", cards: 14, due: 13 }
+    ]},
+    { name: "每日", cards: 62, due: 60, docs: [
+      { name: "今天最重要的一件事", cards: 18, due: 17 }
+    ]},
+    { name: "习惯", cards: 35, due: 24, docs: [
+      { name: "习惯回路笔记", cards: 11, due: 8 }
+    ]},
+    { name: "人生反思", cards: 25, due: 23, docs: [
+      { name: "三十岁之前想明白的事", cards: 9, due: 9 }
+    ]}
+  ],
+  tags: [
+    { name: "优先", cards: 91, due: 79 },
+    { name: "习惯", cards: 35, due: 24 },
+    { name: "人生反思", cards: 25, due: 23 }
+  ]
+};
+var TOTAL = { cards: 309, due: 294 };
+
+var state = {
+  a: { tab: "source", open: { "优先": true } },
+  b: { tab: "source", open: { "优先": true } },
+  c: { tab: "source", open: { "优先": true }, dense: "card" }
+};
+
+function esc(s) {
+  return String(s).replace(/[&<>"]/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
+  });
+}
+function row(o) {
+  return '<div class="row' + (o.cls || "") + '">' +
+    '<span class="ico">' + o.ico + '</span>' +
+    '<span class="nm" title="' + esc(o.name) + '">' + esc(o.name) + '</span>' +
+    '<span class="meta"><span class="cnt">' + (o.cards != null ? o.cards + " 卡" : "") + '</span>' +
+    '<span class="due">' + (o.due ? "到期 " + o.due : "") + '</span>' +
+    '<span class="pin">' + (o.pin ? "📌" : "") + '</span></span></div>';
+}
+function sourceRows(st) {
+  var html = row({ ico: "🗂️", name: "全部闪卡", cards: TOTAL.cards, due: TOTAL.due });
+  DATA.sources.forEach(function (nb, i) {
+    var open = !!st.open[nb.name];
+    html += row({
+      ico: open ? "▾" : "▸", name: nb.name, cards: nb.cards, due: nb.due,
+      pin: i === 0, cls: (i === 0 ? " is-pin" : "")
+    });
+    if (!open) return;
+    html += row({ ico: "📚", name: "整本复习 · " + nb.name, due: nb.due, cls: " sub whole" });
+    nb.docs.forEach(function (d) {
+      html += row({ ico: "📄", name: d.name, cards: d.cards, due: d.due, cls: " sub" });
+    });
+  });
+  return html;
+}
+function tagRows() {
+  return DATA.tags.map(function (t, i) {
+    return row({ ico: "🏷️", name: t.name, cards: t.cards, due: t.due, pin: i === 0, cls: i === 0 ? " is-pin" : "" });
+  }).join("");
+}
+function setRows() {
+  return row({ ico: "🗂️", name: "全部闪卡", cards: TOTAL.cards, due: TOTAL.due }) +
+    DATA.sets.map(function (s, i) {
+      return row({ ico: "🗃️", name: s.name, cards: s.cards, due: s.due, pin: true, cls: " is-pin" });
+    }).join("");
+}
+function bodyOf(st) {
+  if (st.tab === "tag") return tagRows();
+  if (st.tab === "deck") return setRows();
+  return sourceRows(st);
+}
+
+// ===== 方案 A =====
+function renderA() {
+  var st = state.a;
+  var panel = document.getElementById("panel-a");
+  panel.innerHTML =
+    '<div class="head"><span class="t">选择复习范围</span><button class="x">✕</button></div>' +
+    '<div class="tabs">' +
+      ['deck:🗃️ 复习集','source:📄 来源','tag:🏷️ 标签'].map(function (p) {
+        var v = p.split(":")[0];
+        return '<button data-k="' + v + '" class="' + (st.tab === v ? "on" : "") + '">' + p.split(":")[1] + '</button>';
+      }).join("") +
+    '</div>' +
+    '<div class="list" id="list-a">' + bodyOf(st) + '</div>' +
+    '<div class="foot">共 13 个笔记本（点笔记本展开文档）</div>';
+  bind(panel, st, "a");
+}
+
+// ===== 方案 B =====
+function renderB() {
+  var st = state.b;
+  var panel = document.getElementById("panel-b");
+  var title = { deck: "复习集", source: "来源", tag: "标签" }[st.tab];
+  var sub = st.tab === "tag" ? "11 个标签" : (st.tab === "deck" ? "1 个复习集" : "13 个笔记本");
+  panel.innerHTML =
+    '<div class="head"><span class="t">闪卡筛选</span><button class="x">✕</button></div>' +
+    '<div class="bodyB">' +
+      '<nav class="rail">' +
+        ['deck:🗃️:复习集','source:📄:来源','tag:🏷️:标签'].map(function (p) {
+          var a = p.split(":");
+          return '<button data-k="' + a[0] + '" class="' + (st.tab === a[0] ? "on" : "") + '">' +
+            '<i>' + a[1] + '</i><span>' + a[2] + '</span></button>';
+        }).join("") +
+      '</nav>' +
+      '<div class="contentB">' +
+        '<div class="chead"><b>' + title + '</b><span>' + sub + ' · <em>' + TOTAL.due + '</em> 卡待复习</span></div>' +
+        '<div class="list" id="list-b">' + bodyOf(st) + '</div>' +
+      '</div>' +
+    '</div>' +
+    '<div class="foot">← 切换维度　点笔记本展开文档</div>';
+  bind(panel, st, "b");
+}
+
+// ===== 方案 C =====
+function renderC() {
+  var st = state.c;
+  var panel = document.getElementById("panel-c");
+  panel.classList.toggle("panel--compact", st.dense === "compact");
+  var segs = [["deck","🗃️ 复习集",1],["source","📄 来源",13],["tag","🏷️ 标签",11]];
+  var html =
+    '<div class="head"><span class="t">选择复习范围</span><button class="x">✕</button></div>' +
+    '<div class="seg">' + segs.map(function (s) {
+      return '<button data-k="' + s[0] + '" class="' + (st.tab === s[0] ? "on" : "") + '">' + s[1] +
+        '<em>' + s[2] + '</em></button>';
+    }).join("") + '</div>';
+
+  if (st.tab === "tag") {
+    html += '<div class="list"><div class="chips" style="padding:2px 10px">' +
+      DATA.tags.map(function (t, i) {
+        return '<span class="chip tagChip' + (i === 0 ? " whole" : "") + '"><span>' + esc(t.name) + '</span><em>' + t.due + '</em></span>';
+      }).join("") + '</div></div>';
+  } else if (st.tab === "deck") {
+    html += '<div class="list">' + DATA.sets.map(function (s) {
+      return '<div class="card"><div class="chead2"><span class="ico" style="width:22px;height:22px;display:flex;align-items:center;justify-content:center;border-radius:7px;background:var(--fqa-surface-dim);font-size:12px">🗃️</span>' +
+        '<span class="nm">' + esc(s.name) + '</span>' +
+        '<span class="num"><b>' + s.due + '</b> / ' + s.cards + '</span></div>' +
+        '<div class="bar"><i style="width:' + Math.round(s.due / s.cards * 100) + '%"></i></div></div>';
+    }).join("") + '</div>';
+  } else {
+    html += '<div class="list">' +
+      '<div class="card" style="padding:9px 12px;margin-bottom:9px"><div class="chead2">' +
+        '<span class="ico" style="width:22px;height:22px;display:flex;align-items:center;justify-content:center;border-radius:7px;background:var(--fqa-surface-dim);font-size:12px">🗂️</span>' +
+        '<span class="nm">全部闪卡</span><span class="num"><b>' + TOTAL.due + '</b> / ' + TOTAL.cards + '</span>' +
+      '</div></div>' +
+      DATA.sources.map(function (nb) {
+      var open = !!st.open[nb.name];
+      return '<div class="card' + (open ? " open" : "") + '" data-nb="' + esc(nb.name) + '">' +
+        '<div class="chead2">' +
+          '<span class="ico" style="width:22px;height:22px;display:flex;align-items:center;justify-content:center;border-radius:7px;background:var(--fqa-surface-dim);font-size:12px">' + (open ? "▾" : "▸") + '</span>' +
+          '<span class="nm">' + esc(nb.name) + '</span>' +
+          '<span class="num"><b>' + nb.due + '</b> / ' + nb.cards + '</span>' +
+        '</div>' +
+        '<div class="bar"><i style="width:' + Math.round(nb.due / nb.cards * 100) + '%"></i></div>' +
+        (open ? '<div class="chips">' +
+          '<span class="chip whole"><span>整本复习</span><em>' + nb.due + '</em></span>' +
+          nb.docs.map(function (d) {
+            return '<span class="chip"><span>' + esc(d.name) + '</span><em>' + d.due + '</em></span>';
+          }).join("") + '</div>' : '') +
+      '</div>';
+    }).join("") + '</div>';
+  }
+  html += '<div class="foot">点卡片展开文档 · 进度条 = 到期 / 总量</div>';
+  panel.innerHTML = html;
+  bind(panel, st, "c");
+}
+
+function bind(panel, st, key) {
+  panel.querySelectorAll("[data-k]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      st.tab = btn.getAttribute("data-k");
+      renderAll();
+    });
+  });
+  panel.querySelectorAll("[data-nb]").forEach(function (card) {
+    card.addEventListener("click", function (e) {
+      if (e.target.closest(".chip")) return;
+      var n = card.getAttribute("data-nb");
+      st.open[n] = !st.open[n];
+      renderAll();
+    });
+  });
+  if (key !== "c") {
+    panel.querySelectorAll(".row").forEach(function (r) {
+      var nm = r.querySelector(".nm");
+      if (!nm || nm.textContent === "全部闪卡") return;
+      if (!r.querySelector(".ico").textContent.match(/[▸▾]/)) return;
+      r.addEventListener("click", function () {
+        st.open[nm.textContent] = !st.open[nm.textContent];
+        renderAll();
+      });
+    });
+  }
+}
+
+function renderAll() { renderA(); renderB(); renderC(); }
+
+// 交互状态用 hash 固化，headless 也能验：index.html#tab=tag / #tab=deck
+(function initFromHash() {
+  var m = /tab=(deck|source|tag)/.exec(location.hash || "");
+  if (m) { state.a.tab = state.b.tab = state.c.tab = m[1]; }
+  var d = /dense=(card|compact)/.exec(location.hash || "");
+  if (d) { state.c.dense = d[1]; }
+})();
+
+// 密度开关是静态控件，只绑一次
+(function bindDense() {
+  var btns = document.querySelectorAll("[data-dense]");
+  function paint() {
+    btns.forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-dense") === state.c.dense); });
+  }
+  btns.forEach(function (b) {
+    b.addEventListener("click", function () {
+      state.c.dense = b.getAttribute("data-dense");
+      paint();
+      renderC();
+    });
+  });
+  paint();
+})();
+
+renderAll();
+
+// 诊断：把渲染结果暴露出来，便于 headless 断言
+window.__PROTO__ = {
+  plans: document.querySelectorAll(".plan").length,
+  rowsA: function () { return document.querySelectorAll("#list-a .row").length; },
+  rowsB: function () { return document.querySelectorAll("#list-b .row").length; },
+  cardsC: function () { return document.querySelectorAll("#panel-c .card").length; },
+  errors: []
+};
+window.addEventListener("error", function (e) { window.__PROTO__.errors.push(String(e.message)); });
+</script>
+</body>
+</html>

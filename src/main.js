@@ -1,5 +1,5 @@
 /**
- * 闪卡小助手（ZY）v19.0.2 —— 插件入口：生命周期 + Alt+F 拦截 + 资源清理
+ * 闪卡小助手（ZY）v20.0.3 —— 插件入口：生命周期 + Alt+F 拦截 + 资源清理
  * 源码模块：由 build.js 打包合并进 index.js，请勿直接修改 index.js。
  * 模块结构：common 公共常量 / data 拉卡统计 / review 复习面板 / settings 设置与面包屑 / ui 悬浮球·筛选面板·Dock
  */
@@ -31,8 +31,10 @@ class FlashcardPc extends Plugin {
         this._keysFn = null;     // 键盘快捷键监听（PC）
         this._altFFn = null;     // Alt+F 拦截监听（PC）
         this._tid = 0;
-        this._rootIdCache = {};  // blockID → 文档 rootID（统计条点击打开文档）
-        this._pathCache = {};    // blockID → 路径文本（路径行缓存）
+        this._pathCache = {};    // blockID → { names, text, title, mobileText }
+        this._curPathEntry = null;  // 当前卡的路径 entry（resize 重算显示几级用）
+        this._pathResizeFn = null;  // 路径行 resize 监听（PC）
+        this._pathResizeRaf = 0;
         this._tagsCache = null;  // 标签统计缓存 { ts, tags }（时长可设置，复习操作后失效）
         this._tagsGen = 0;       // 标签缓存代数；失效时 +1，丢弃过期 inflight 结果
         this._tagsInflight = null;  // 进行中的标签统计 Promise（合并并发请求）
@@ -47,12 +49,19 @@ class FlashcardPc extends Plugin {
         this._dock = null;     // Dock 栏「闪卡筛选」面板状态 { element, nbs, tags, pinned, currentTab }
         // ===== 设置项（持久化到 settings.json）=====
         this._hideBall = false;       // 隐藏悬浮球（仅用启动器胶囊 / Alt+F 时开启）
-        this._defaultTab = "tag";     // 筛选面板默认页签：tag 按标签 / doc 按文档
+        this._defaultTab = "tag";     // 筛选面板默认页签：deck 复习集 / source 来源 / tag 标签
+        this._listDensity = "card";   // 列表密度：card 分组卡片（带进度条）/ compact 紧凑卡片（C-lite，压扁去进度条）
+        this._hideZeroDue = false;    // 筛选列表只显示"有到期卡"的项（标签多时缩短列表）
         this._tagsCacheMs = 60;       // 标签统计缓存秒数；0 = 禁用缓存
         this._doneAction = "stay";    // 复习完成行为：stay 停留 / close 自动关闭
         this._showBreadcrumb = true;  // 编辑器面包屑「复习当前文档」按钮（默认开启）
         this._breadcrumbBtn = false;  // 当前是否已注册面包屑按钮（去重用）
         this._breadcrumbScale = 2;    // 面包屑闪卡按钮放大倍数（1~4，0.5 步进；默认 2 倍）
+        // 逾期超过「上次间隔 × N」的复习卡，打开复习时按重学处理（重置为新卡）；0 = 关闭。
+        // ⚠️ 思源内核的评分改不了，这里只能物理重置（复习次数清零、不可撤销），
+        // 与 IrReader 端「只改这一次的计算」不同。用户 2026-11-24 确认按 3 个周期开。
+        this._overdueResetCycles = 3;
+        this._collectDeckID = "";      // 复习时「加入复习集」上次用过的集合（记在 settings.json，做一键入口）
         this._bfPosReady = false;    // 面包屑位置修正是否已挂观察器 / 事件
         this._bfObservers = [];      // 各 .protyle-breadcrumb 的 childList 观察器
         this._bfObservedEls = [];
@@ -115,6 +124,7 @@ class FlashcardPc extends Plugin {
 
     async onLayoutReady() {
         await this._loadSettings();   // 先读设置（决定是否建球/面包屑按钮），再排建球
+        await this._loadNotes();      // 卡片点评（复习页「点评」右下角工具行用）
         this._initSetting();          // 读档后再构建设置面板，控件回显已保存的值
         this._applyBreadcrumbBtn();   // 依「编辑器面包屑显示复习按钮」开关注册/移除（含位置观察）
         this._applyBreadcrumbScale(); // 应用面包屑闪卡按钮放大倍数
@@ -207,11 +217,12 @@ class FlashcardPc extends Plugin {
 
 }
 
-// 其余方法（data / review / settings / ui 四个模块）挂到原型上，行为与类内定义完全一致
+// 其余方法（data / review / settings / ui / overdue 五个模块）挂到原型上，行为与类内定义完全一致
 Object.assign(FlashcardPc.prototype,
     require("./data"),
     require("./review"),
     require("./settings"),
+    require("./overdue"),
     require("./ui")
 );
 

@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>闪卡小助手 v21 · 复习界面三方案</title>
+<style>
+/* 令牌抄自插件 index.css，与真实复习页同色同圆角 */
+:root{
+  --fqa-font:"Roboto","Google Sans","Noto Sans SC","Microsoft YaHei UI",sans-serif;
+  --fqa-ease:cubic-bezier(.05,.7,.1,1);
+  --fqa-primary:#4c6ef5;
+  --fqa-on-primary:#fff;
+  --fqa-tonal:color-mix(in srgb,var(--fqa-primary) 8%,#f8f9fc);
+  --fqa-surface:#fff;
+  --fqa-surface-dim:#f3f5fb;
+  --fqa-outline:rgba(28,27,31,.12);
+  --fqa-elev-3:0 8px 24px rgba(28,27,31,.12),0 2px 6px rgba(28,27,31,.08);
+  --fqa-error:#e53935;
+  --fqa-tertiary:#fb8c00;
+  --fqa-success:#43a047;
+  --ink:#1c1b1f;
+  --ink-2:#5c5a63;
+  --ink-3:#8d8a94;
+}
+*{box-sizing:border-box}
+body{margin:0;padding:26px 22px 46px;background:linear-gradient(180deg,#eef1f7,#e7ebf4);font-family:var(--fqa-font);color:var(--ink);-webkit-font-smoothing:antialiased}
+h1{font-size:19px;margin:0 0 6px;letter-spacing:-.2px}
+.sub{font-size:13px;color:var(--ink-2);margin:0 0 20px;line-height:1.6}
+.sub code{background:#fff;border:1px solid var(--fqa-outline);border-radius:5px;padding:1px 5px;font-size:12px}
+
+.grid{display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap}
+.plan{width:404px}
+.plan>h2{font-size:15px;margin:0 0 4px;display:flex;align-items:center;gap:8px}
+.badge{font-size:11px;font-weight:700;color:#fff;background:var(--fqa-primary);border-radius:999px;padding:2px 8px}
+.plan>.lead{font-size:12px;color:var(--ink-3);margin:0 0 9px;line-height:1.55;min-height:32px}
+.note{margin:12px 0 0;padding:11px 13px;background:#fff;border:1px solid var(--fqa-outline);border-radius:12px;font-size:12px;line-height:1.7;color:var(--ink-2)}
+.note b{color:var(--ink)}
+.note .pro{color:#2e7d32}
+.note .con{color:#c62828}
+
+.state-switch{display:flex;gap:6px;margin:0 0 9px}
+.state-switch button{padding:5px 11px;border:1px solid var(--fqa-outline);background:#fff;border-radius:999px;font-family:inherit;font-size:11.5px;font-weight:600;color:var(--ink-2);cursor:pointer}
+.state-switch button.on{background:var(--fqa-primary);border-color:var(--fqa-primary);color:#fff}
+
+/* 复习页外壳：400×640，接近 PC 右侧页签的实际宽度 */
+.rev{width:400px;height:640px;background:var(--fqa-surface);border-radius:20px;box-shadow:var(--fqa-elev-3);border:1px solid rgba(28,27,31,.05);display:flex;flex-direction:column;overflow:hidden;position:relative}
+.rev[data-mode="q"] .ans{display:none}
+.rev[data-mode="q"] .rates{display:none}
+.rev[data-mode="a"] .reveal{display:none}
+
+.head{display:flex;align-items:center;gap:8px;padding:13px 14px 10px;flex-shrink:0}
+.head .title{font-size:14.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.head .new{font-size:10px;font-weight:700;color:#fff;background:var(--fqa-primary);border-radius:5px;padding:1px 5px;flex-shrink:0}
+.head .prog{margin-left:auto;font-size:11.5px;color:var(--ink-3);flex-shrink:0}
+.head .acts{display:flex;gap:2px;flex-shrink:0}
+.head .acts span{width:26px;height:26px;display:flex;align-items:center;justify-content:center;border-radius:8px;font-size:12px;color:var(--ink-3);cursor:pointer}
+.head .acts span:hover{background:var(--fqa-surface-dim)}
+
+.card{flex:1;min-height:0;overflow-y:auto;margin:0 12px;padding:16px 16px 10px;background:#fff;border:1px solid var(--fqa-outline);border-radius:14px}
+.q{font-size:15px;font-weight:650;line-height:1.6;margin:0 0 12px}
+.a{font-size:13.5px;line-height:1.8;color:#2f2d34}
+
+.stats{padding:9px 14px 4px;flex-shrink:0}
+.stats .line{font-size:11.5px;color:var(--ink-3)}
+.stats .line b{color:var(--fqa-primary);font-weight:800}
+.stats .path{font-size:11px;color:var(--ink-3);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.actions{flex-shrink:0;padding:10px 12px 13px}
+.nav{display:flex;gap:8px;margin-bottom:8px}
+.nav button{flex:1;padding:7px 0;border:1px solid var(--fqa-outline);background:#fff;border-radius:10px;font-family:inherit;font-size:12px;font-weight:600;color:var(--ink-2);cursor:pointer}
+.reveal{width:100%;padding:13px 0;border:none;border-radius:14px;background:var(--fqa-primary);color:#fff;font-family:inherit;font-size:15px;font-weight:700;cursor:pointer}
+
+/* A：彩色拼接评分条（与现实现一致） */
+.rates{display:flex;gap:2px}
+.rates button{flex:1;min-height:54px;border:none;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-family:inherit;cursor:pointer;color:#fff}
+.rates button:first-child{border-radius:22px 8px 8px 22px}
+.rates button:last-child{border-radius:8px 22px 22px 8px}
+.rates .lb{font-size:12px;font-weight:700}
+.rates .du{font-size:10.5px;opacity:.9}
+.r1{background:var(--fqa-error)}.r2{background:var(--fqa-tertiary)}.r3{background:var(--fqa-primary)}.r4{background:var(--fqa-success)}
+
+/* B：沉浸式 */
+.rev-b .head-lite{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;flex-shrink:0}
+.rev-b .ring{font-size:12px;font-weight:700;color:var(--fqa-primary);background:var(--fqa-tonal);border-radius:999px;padding:4px 11px}
+.rev-b .dots{color:var(--ink-3);font-size:15px;cursor:pointer}
+.rev-b .stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:0 22px}
+.rev-b .float{width:100%;min-height:170px;max-height:100%;overflow-y:auto;padding:22px 20px;background:#fff;border:1px solid var(--fqa-outline);border-radius:20px;box-shadow:0 10px 30px rgba(28,27,31,.09)}
+.rev-b .q{font-size:17px;line-height:1.55;margin:0 0 14px}
+.rev-b .a{font-size:14px;line-height:1.85}
+.rev-b .foot-lite{flex-shrink:0;padding:12px 22px 20px}
+.rev-b .reveal{border-radius:999px;padding:14px 0}
+.rev-b .circles{display:flex;justify-content:center;gap:22px}
+.rev-b .circles button{width:60px;border:none;background:transparent;display:flex;flex-direction:column;align-items:center;gap:5px;font-family:inherit;cursor:pointer;padding:0}
+.rev-b .circles i{width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:12px;font-weight:700;color:#fff}
+.rev-b .circles small{font-size:10.5px;color:var(--ink-3)}
+.rev-b .fab{position:absolute;right:14px;bottom:96px;width:30px;height:30px;border-radius:50%;background:#fff;border:1px solid var(--fqa-outline);display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--ink-3);box-shadow:0 2px 8px rgba(28,27,31,.1);cursor:pointer}
+.rev-b .tip{position:absolute;right:14px;bottom:132px;width:172px;padding:9px 11px;background:#fff;border:1px solid var(--fqa-outline);border-radius:11px;box-shadow:0 6px 18px rgba(28,27,31,.12);font-size:11px;line-height:1.65;color:var(--ink-2);display:none}
+.rev-b .fab:hover + .tip{display:block}
+
+/* C：仪表盘 */
+.rev-c .card{flex:0 1 auto;max-height:360px}
+.rev-c .actions{margin-top:auto}
+.rev-c .corner{display:flex;align-items:center;gap:6px;margin-bottom:10px}
+.rev-c .dot{width:7px;height:7px;border-radius:50%;background:var(--fqa-primary)}
+.rev-c .st{font-size:10.5px;font-weight:700;color:var(--fqa-primary);letter-spacing:.3px}
+.rev-c .flag{width:12px;height:12px;border-radius:3px;background:var(--fqa-tertiary);margin-left:auto}
+.rev-c .chips{display:flex;gap:5px;flex-wrap:wrap;padding:9px 12px 3px;flex-shrink:0}
+.rev-c .chip{font-size:10.5px;color:var(--ink-2);background:var(--fqa-surface-dim);border-radius:999px;padding:3px 9px}
+.rev-c .chip b{color:var(--fqa-primary);font-weight:800}
+.rev-c .path{padding:0 12px 6px;font-size:10.5px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex-shrink:0}
+.rev-c .seg{display:flex;height:56px;border-radius:14px;overflow:hidden;gap:2px}
+.rev-c .seg button{flex:1;border:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-family:inherit;color:#fff;cursor:pointer}
+.rev-c .seg .lb{font-size:11.5px;font-weight:700}
+.rev-c .seg .du{font-size:10px;opacity:.92}
+</style>
+</head>
+<body>
+
+<h1>闪卡小助手 v21 · 复习界面三方案</h1>
+<p class="sub">
+  卡片正文、复习次数、间隔时间都是你本机的真实数据（复习 12 次 · 遗忘 2 次 · 1 分钟 / 5 分钟 / 10 分钟 / 16 天）。
+  尺寸 400×640，接近 PC 右侧复习页签的实际宽度。每套可切 <code>问题态 / 答案态</code>。
+</p>
+
+<div class="grid">
+
+  <!-- ===== A ===== -->
+  <section class="plan" id="plan-a">
+    <h2>方案 A · 现状延续<span class="badge">零学习成本</span></h2>
+    <p class="lead">保持现在的信息顺序：统计在上、卡片居中、彩色拼接评分条在下。只做视觉打磨。</p>
+    <div class="state-switch" data-for="a">
+      <button data-m="q">问题态</button><button data-m="a" class="on">答案态</button>
+    </div>
+    <div class="rev rev-a" id="rev-a" data-mode="a">
+      <div class="head">
+        <span class="title">长线的选股思路</span><span class="new">新</span>
+        <span class="prog">3 / 24</span>
+        <span class="acts"><span>☰</span><span>⋯</span><span>↻</span><span>✕</span></span>
+      </div>
+      <div class="stats">
+        <div class="line">复习 <b>12</b> 次 · 遗忘 <b>2</b> 次 · 上次 <b>2026-11-20</b></div>
+        <div class="path">📍 投资 / 选股 / 长线的选股思路</div>
+      </div>
+      <div class="card">
+        <div class="q">长线的选股思路是什么？</div>
+        <div class="ans a">先看行业 β（景气度），再看个股 α（竞争优势），最后看估值与催化剂的匹配度。三者不匹配时，宁可不动。</div>
+      </div>
+      <div class="actions">
+        <div class="reveal">显示答案</div>
+        <div class="nav" style="margin-top:8px"><button>← 上一步</button><button>跳过</button></div>
+        <div class="rates" style="margin-top:8px">
+          <button class="r1"><span class="lb">遗忘</span><span class="du">1 分钟</span></button>
+          <button class="r2"><span class="lb">困难</span><span class="du">5 分钟</span></button>
+          <button class="r3"><span class="lb">良好</span><span class="du">10 分钟</span></button>
+          <button class="r4"><span class="lb">简单</span><span class="du">16 天</span></button>
+        </div>
+      </div>
+    </div>
+    <div class="note">
+      <b>取舍</b><br>
+      <span class="pro">✓ 和你现在用的完全一致，肌肉记忆不用重建</span><br>
+      <span class="pro">✓ 统计常驻，复习时能看到"这张卡我之前错了几次"</span><br>
+      <span class="con">✗ 头栏 4 个图标按钮 + 统计两行，信息占用上方约 90px，卡片实际可视区偏小</span><br>
+      <span class="con">✗ 四色拼接条视觉重量大，容易把注意力从卡片内容拉走</span>
+    </div>
+  </section>
+
+  <!-- ===== B ===== -->
+  <section class="plan" id="plan-b">
+    <h2>方案 B · 沉浸阅读<span class="badge">卡片最大</span></h2>
+    <p class="lead">把统计与工具栏收进浮层，卡片浮起居中，评分改为圆形按钮。适合长卡片。</p>
+    <div class="state-switch" data-for="b">
+      <button data-m="q">问题态</button><button data-m="a" class="on">答案态</button>
+    </div>
+    <div class="rev rev-b" id="rev-b" data-mode="a">
+      <div class="head-lite"><span class="ring">3 / 24</span><span class="dots">⋯</span></div>
+      <div class="stage">
+        <div class="float">
+          <div class="q">长线的选股思路是什么？</div>
+          <div class="ans a">先看行业 β（景气度），再看个股 α（竞争优势），最后看估值与催化剂的匹配度。三者不匹配时，宁可不动。</div>
+        </div>
+      </div>
+      <div class="foot-lite">
+        <div class="reveal">显示答案</div>
+        <div class="circles" style="margin-top:14px">
+          <button><i style="background:var(--fqa-error)">遗忘</i><small>1 分钟</small></button>
+          <button><i style="background:var(--fqa-tertiary)">困难</i><small>5 分钟</small></button>
+          <button><i style="background:var(--fqa-primary)">良好</i><small>10 分钟</small></button>
+          <button><i style="background:var(--fqa-success)">简单</i><small>16 天</small></button>
+        </div>
+      </div>
+      <div class="fab">i</div>
+      <div class="tip">复习 12 次 · 遗忘 2 次<br>上次 2026-11-20<br>投资 / 选股 / 长线的选股思路</div>
+    </div>
+    <div class="note">
+      <b>取舍</b><br>
+      <span class="pro">✓ 卡片区比 A 多出约 50px，长卡片少滚动；圆形按钮比方块更轻</span><br>
+      <span class="pro">✓ 视野干净，注意力只落在问题上</span><br>
+      <span class="con">✗ 统计默认看不见，要悬停 ⓘ 才知道"这张卡错了几次"——恰恰是复习时最该知道的</span><br>
+      <span class="con">✗ 圆形按钮的点击热区比方块小，触屏（移动端）上四连点容易点错档</span>
+    </div>
+  </section>
+
+  <!-- ===== C ===== -->
+  <section class="plan" id="plan-c">
+    <h2>方案 C · 仪表盘<span class="badge">状态最清楚</span></h2>
+    <p class="lead">卡片带状态角标，元数据压缩成一行 chip 放在卡片下方，评分条保持整条但更薄。</p>
+    <div class="state-switch" data-for="c">
+      <button data-m="q">问题态</button><button data-m="a" class="on">答案态</button>
+    </div>
+    <div class="rev rev-c" id="rev-c" data-mode="a">
+      <div class="head">
+        <span class="title">长线的选股思路</span>
+        <span class="prog">3 / 24</span>
+        <span class="acts"><span>⋯</span><span>↻</span><span>✕</span></span>
+      </div>
+      <div class="card" style="padding-top:14px">
+        <div class="corner">
+          <span class="dot"></span><span class="st">学习中</span>
+          <span class="flag" title="flag 3"></span>
+        </div>
+        <div class="q">长线的选股思路是什么？</div>
+        <div class="ans a">先看行业 β（景气度），再看个股 α（竞争优势），最后看估值与催化剂的匹配度。三者不匹配时，宁可不动。</div>
+      </div>
+      <div class="chips">
+        <span class="chip">到期 <b>今天</b></span>
+        <span class="chip">复习 <b>12</b></span>
+        <span class="chip">遗忘 <b>2</b></span>
+        <span class="chip">上次 <b>11-20</b></span>
+      </div>
+      <div class="path">📍 投资 / 选股 / 长线的选股思路</div>
+      <div class="actions">
+        <div class="reveal">显示答案</div>
+        <div class="seg rates" style="margin-top:9px">
+          <button class="r1"><span class="lb">遗忘</span><span class="du">1 分钟</span></button>
+          <button class="r2"><span class="lb">困难</span><span class="du">5 分钟</span></button>
+          <button class="r3"><span class="lb">良好</span><span class="du">10 分钟</span></button>
+          <button class="r4"><span class="lb">简单</span><span class="du">16 天</span></button>
+        </div>
+      </div>
+    </div>
+    <div class="note">
+      <b>取舍</b><br>
+      <span class="pro">✓ 「学习中 / 新卡 / 复习」状态和 flag 色标直接标在卡片上——这是 3.9 新增的能力，A/B 都没利用</span><br>
+      <span class="pro">✓ 元数据 chip 比 A 的两行文字更省高度，且扫读更快</span><br>
+      <span class="con">✗ 卡片内多了一个状态行，短卡片会觉得"头重脚轻"</span><br>
+      <span class="con">✗ 信息最多，首次使用会比 A 更花；chip 行在窄屏可能折行</span>
+    </div>
+  </section>
+
+</div>
+
+<script>
+// 每套独立切问题态 / 答案态，便于对比两种信息密度
+document.querySelectorAll(".state-switch").forEach(function (sw) {
+  var key = sw.getAttribute("data-for");
+  var panel = document.getElementById("rev-" + key);
+  sw.querySelectorAll("button").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      panel.setAttribute("data-mode", btn.getAttribute("data-m"));
+      sw.querySelectorAll("button").forEach(function (b) { b.classList.toggle("on", b === btn); });
+    });
+  });
+});
+
+// 诊断出口，供 headless 断言
+window.__REV__ = {
+  panels: document.querySelectorAll(".rev").length,
+  plans: document.querySelectorAll(".plan").length,
+  mode: function (k) { return document.getElementById("rev-" + k).getAttribute("data-mode"); },
+  rateBtns: function (k) { return document.querySelectorAll("#rev-" + k + " .rates button").length; }
+};
+window.addEventListener("error", function (e) { (window.__REV__.errors = window.__REV__.errors || []).push(String(e.message)); });
+</script>
+</body>
+</html>
