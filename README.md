@@ -8,15 +8,15 @@
 
 **闪卡管理 · PC**：搜索、状态筛选、按来源分组、统计卡与批量条都在一屏；一行一张卡，正文两行直接可读。
 
-<img src="assets/screenshots/manage-pc.png" alt="闪卡管理面板（PC）" width="860" />
+<img src="https://cdn.jsdelivr.net/gh/kx1356/siyuan-flashcard-zy@22.0.1/assets/screenshots/manage-pc.png" alt="闪卡管理面板（PC）" width="860" />
 
 **闪卡管理 · 移动端**：全屏适配，筛选胶囊横向滑动，底部批量条常驻。
 
-<img src="assets/screenshots/manage-mobile.png" alt="闪卡管理面板（移动端）" width="300" />
+<img src="https://cdn.jsdelivr.net/gh/kx1356/siyuan-flashcard-zy@22.0.1/assets/screenshots/manage-mobile.png" alt="闪卡管理面板（移动端）" width="300" />
 
 **复习与卡片点评**：显示答案后直接给出四档评分与下次到期时间；点评支持一卡多条，按时间线累积。
 
-<img src="assets/screenshots/review-notes.png" alt="复习评分区与卡片点评时间线" width="860" />
+<img src="https://cdn.jsdelivr.net/gh/kx1356/siyuan-flashcard-zy@22.0.1/assets/screenshots/review-notes.png" alt="复习评分区与卡片点评时间线" width="860" />
 
 ## 快速上手
 
@@ -126,6 +126,7 @@
 
 ## 版本历史
 
+- **v22.0.2**：修复介绍页截图不显示——图片路径改为 jsDelivr 绝对地址（仓库主分支为 `master`，思源按 `main` 重写相对路径会加载失败）
 - **v22.0.1**：README 增加「界面预览」——管理面板（PC / 移动端）与复习点评截图，使用虚构演示数据；截图纳入集市包
 - **v22.0.0**：新增「闪卡管理」面板——悬浮球 / Dock 入口，一次 `queryCards` 拉全库，搜索 + 状态筛选 + 按来源分组 + 排序，一行一张卡（文档 · 正文两行 · 到期 · 间隔/复习/遗忘），勾选后批量复习 / 加入复习集 / 暂停 / 埋藏 / 删除，单卡可定位原文、重置进度、改到期
 - **v21.4.2**：光标收尾——对话框里的思源按钮 / 下拉 / 开关、设置页控件也不再是手形（主题给的手形在插件内统一兜成箭头）
