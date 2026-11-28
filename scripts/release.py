@@ -31,6 +31,9 @@ ZIP_FILES = [
     "index.js",
     "index.css",
     "LICENSE",
+    "assets/screenshots/manage-pc.png",
+    "assets/screenshots/manage-mobile.png",
+    "assets/screenshots/review-notes.png",
 ]
 # 入库路径（存在的才会加入；.workbuddy/ 与 package.zip 已在 .gitignore）
 TRACKED_PATHS = [
@@ -44,6 +47,7 @@ TRACKED_PATHS = [
     "src",
     "scripts",
     "docs",
+    "assets",
     "donate.jpg",
     "icon.png",
     "preview.png",
