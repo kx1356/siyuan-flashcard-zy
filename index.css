@@ -441,7 +441,7 @@ html[data-theme-mode="dark"] .fqa-ball,
 .fqa-card.is-dragging { opacity: .55; }
 .fqa-card.is-drop-target { border-color: var(--fqa-primary); }
 
-.fqa-card-head { display: flex; align-items: center; gap: 8px; }
+.fqa-card-head { position: relative; display: flex; align-items: center; gap: 8px; }
 .fqa-card-ico {
     width: 22px; height: 22px;
     flex-shrink: 0;
@@ -468,6 +468,57 @@ html[data-theme-mode="dark"] .fqa-ball,
     color: var(--fqa-primary);
 }
 .fqa-card .fqa-pin-btn { flex-shrink: 0; }
+
+/* ===== 「整本复习」悬停胶囊 =====
+   笔记本卡片的整本复习入口不再占展开层的一行：平时不存在，
+   鼠标移到卡片上才顶替「到期 / 总量」出现。
+   ⚠️ 这里刻意用「流内替换」（num display:none + 胶囊 display:flex）而不是绝对定位盖上去：
+   绝对定位的胶囊有 105px 宽，比数字（40px）宽得多，会压住长笔记本名的尾部且不出现省略号（实测过）。 */
+.fqa-card-rv { display: none; }
+@media (hover: hover) {
+    .fqa-card.has-rv:hover .fqa-card-num { display: none; }
+    .fqa-card.has-rv:hover .fqa-card-rv {
+        display: flex;
+        animation: fqa-rv-in .2s var(--fqa-spring) both;
+    }
+    /* 卡片上悬停时也把置顶按钮请出来（原来只有 .fqa-tag-item 有这条，卡片上没有） */
+    .fqa-card:hover .fqa-pin-btn { opacity: 1; }
+}
+@keyframes fqa-rv-in {
+    from { opacity: 0; transform: translateX(6px) scale(.9); }
+    to   { opacity: 1; transform: none; }
+}
+.fqa-card-rv {
+    flex-shrink: 0;
+    height: 22px; padding: 0 8px 0 6px;
+    align-items: center; gap: 5px;
+    border-radius: 999px;
+    background: var(--fqa-primary);
+    color: var(--fqa-on-primary);
+    font-size: 11px; font-weight: 700; letter-spacing: 0;
+    white-space: nowrap;
+    cursor: pointer;
+}
+.fqa-card-rv svg { flex-shrink: 0; }
+.fqa-card-rv em {
+    font-style: normal;
+    font-size: 10.5px; font-weight: 800;
+    padding: 1px 5px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--fqa-on-primary) 22%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+    .fqa-card.has-rv:hover .fqa-card-rv { animation: none; }
+}
+@media (hover: none) {
+    /* 触屏没有悬停：退化成常显的纯图标按钮，数字保留 —— 不能把「到期 / 总量」永久藏掉 */
+    .fqa-card-rv {
+        display: flex;
+        width: 24px; height: 24px; padding: 0; justify-content: center;
+        background: transparent; color: var(--fqa-primary);
+    }
+    .fqa-card-rv-tx, .fqa-card-rv em { display: none; }
+}
 
 /* 到期 / 总量进度条：一眼看出哪本最该复习 */
 .fqa-card-bar {

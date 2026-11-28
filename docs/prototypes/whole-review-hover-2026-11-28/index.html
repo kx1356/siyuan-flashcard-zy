@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>闪卡筛选 · 「整本复习」改成悬停按钮 · 四方案</title>
+<style>
+/* 令牌抄自插件 index.css（Material 3 Expressive），保证和真实插件同色同圆角 */
+:root{
+  --fqa-font:"Roboto","Google Sans","Noto Sans SC","Microsoft YaHei UI",sans-serif;
+  --fqa-ease:cubic-bezier(.05,.7,.1,1);
+  --fqa-spring:cubic-bezier(.38,1.21,.22,1);
+  --fqa-primary:#4c6ef5;
+  --fqa-on-primary:#fff;
+  --fqa-container:color-mix(in srgb,var(--fqa-primary) 22%,#fff);
+  --fqa-container-high:color-mix(in srgb,var(--fqa-primary) 36%,#fff);
+  --fqa-tonal:color-mix(in srgb,var(--fqa-primary) 8%,#f8f9fc);
+  --fqa-surface:#fff;
+  --fqa-surface-dim:#f3f5fb;
+  --fqa-outline:rgba(28,27,31,.12);
+  --fqa-elev-3:0 8px 24px rgba(28,27,31,.12),0 2px 6px rgba(28,27,31,.08);
+  --ink:#1c1b1f;
+  --ink-2:#5c5a63;
+  --ink-3:#8d8a94;
+  --page:linear-gradient(180deg,#eef1f7 0%,#e7ebf4 100%);
+  --card-bg:#fff;
+}
+html[data-theme="dark"]{
+  --fqa-primary:#8ab4f8;
+  --fqa-on-primary:#0b1c33;
+  --fqa-container:color-mix(in srgb,var(--fqa-primary) 28%,#1c1b1f);
+  --fqa-container-high:color-mix(in srgb,var(--fqa-primary) 40%,#1c1b1f);
+  --fqa-tonal:color-mix(in srgb,var(--fqa-primary) 16%,#1c1b1f);
+  --fqa-surface:color-mix(in srgb,#1c1b1f 92%,#fff);
+  --fqa-surface-dim:color-mix(in srgb,var(--fqa-primary) 10%,#141218);
+  --fqa-outline:rgba(230,225,229,.2);
+  --fqa-elev-3:0 8px 28px rgba(0,0,0,.55);
+  --ink:#e8e5ea;
+  --ink-2:#a9a5af;
+  --ink-3:#7d7a84;
+  --page:linear-gradient(180deg,#16151a 0%,#111014 100%);
+  --card-bg:#1f1e23;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;padding:26px 22px 60px;
+  background:var(--page);
+  font-family:var(--fqa-font);color:var(--ink);
+  -webkit-font-smoothing:antialiased;
+}
+h1{font-size:19px;margin:0 0 6px;letter-spacing:-.2px}
+.sub{font-size:13px;color:var(--ink-2);margin:0 0 16px;line-height:1.65;max-width:1180px}
+.sub b{color:var(--ink)}
+.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 22px}
+.tgl{
+  display:inline-flex;align-items:center;gap:7px;
+  padding:7px 13px;border:1px solid var(--fqa-outline);border-radius:999px;
+  background:var(--card-bg);color:var(--ink-2);
+  font-family:inherit;font-size:12.5px;font-weight:600;cursor:pointer;
+  transition:.2s var(--fqa-ease);
+}
+.tgl:hover{border-color:color-mix(in srgb,var(--fqa-primary) 45%,transparent);color:var(--fqa-primary)}
+.tgl.on{background:var(--fqa-primary);border-color:var(--fqa-primary);color:var(--fqa-on-primary)}
+.tgl i{font-style:normal;font-size:13px;line-height:1}
+
+.grid{display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap}
+
+/* 每个方案一列：标题 + 面板 + 取舍说明 */
+.plan{width:362px}
+.plan>h2{font-size:15px;margin:0 0 4px;display:flex;align-items:center;gap:8px}
+.badge{font-size:11px;font-weight:700;color:#fff;background:var(--fqa-primary);border-radius:999px;padding:2px 8px}
+.badge.gray{background:var(--ink-3)}
+.plan>.lead{font-size:12px;color:var(--ink-3);margin:0 0 10px;line-height:1.55;min-height:36px}
+.note{margin:12px 0 0;padding:11px 13px;background:var(--card-bg);border:1px solid var(--fqa-outline);border-radius:12px;font-size:12px;line-height:1.75;color:var(--ink-2)}
+.note b{color:var(--ink)}
+.note .pro{color:#2e7d32}
+.note .con{color:#c62828}
+html[data-theme="dark"] .note .pro{color:#7bd88f}
+html[data-theme="dark"] .note .con{color:#ff8a8a}
+
+/* 面板外壳：360×520，与插件悬浮面板同尺寸 */
+.panel{
+  position:relative;
+  width:360px;height:520px;background:var(--fqa-surface);
+  border-radius:28px;box-shadow:var(--fqa-elev-3);
+  display:flex;flex-direction:column;overflow:hidden;
+  border:1px solid rgba(28,27,31,.05);
+}
+.head{display:flex;align-items:center;justify-content:space-between;padding:14px 15px 4px;flex-shrink:0}
+.head .t{font-size:16.5px;font-weight:700;letter-spacing:-.2px}
+.head .x{width:30px;height:30px;border:none;border-radius:10px;background:var(--fqa-tonal);color:var(--fqa-primary);font-size:13px;cursor:pointer}
+/* 页签：与插件一致的胶囊分段控件 */
+.tabs{display:flex;gap:2px;margin:6px 11px 9px;padding:3px;background:var(--fqa-surface-dim);border-radius:12px;flex-shrink:0}
+.tabs button{
+  flex:1;display:flex;align-items:center;justify-content:center;gap:5px;
+  padding:7px 0;border:none;background:transparent;border-radius:9px;
+  font-family:inherit;font-size:12.5px;font-weight:600;color:var(--ink);cursor:pointer;
+  transition:all .2s var(--fqa-ease);
+}
+.tabs button.on{background:var(--fqa-primary);color:var(--fqa-on-primary);font-weight:700}
+.list{flex:1;overflow-y:auto;padding:0 6px 6px}
+.foot{flex-shrink:0;padding:9px 14px 12px;font-size:11px;color:var(--ink-3);text-align:center}
+
+/* ====== 卡片 / 行：尺寸抄 index.css .fqa-card ====== */
+.card{
+  margin:0 2px 7px;padding:9px 10px 10px;
+  border:1px solid var(--fqa-outline);border-radius:14px;
+  background:var(--fqa-surface);cursor:pointer;position:relative;
+  transition:border-color .2s var(--fqa-ease),background .2s var(--fqa-ease),box-shadow .2s var(--fqa-ease);
+}
+.card:hover{border-color:color-mix(in srgb,var(--fqa-primary) 32%,transparent);box-shadow:0 2px 10px color-mix(in srgb,var(--fqa-primary) 12%,transparent)}
+.card.open{border-color:color-mix(in srgb,var(--fqa-primary) 38%,transparent);background:color-mix(in srgb,var(--fqa-primary) 3%,var(--fqa-surface))}
+.card.plain{padding:8px 10px;border-color:transparent;background:var(--fqa-surface-dim)}
+.card.gone{border-color:color-mix(in srgb,#e53935 45%,transparent);background:color-mix(in srgb,#e53935 4%,var(--fqa-surface))}
+.chead{position:relative;display:flex;align-items:center;gap:8px}
+.ico{width:22px;height:22px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:12px;border-radius:7px;background:var(--fqa-surface-dim)}
+.card.plain .ico{background:transparent}
+.nm{flex:1;min-width:0;font-size:14.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.num{flex-shrink:0;font-size:11px;color:color-mix(in srgb,var(--ink) 48%,transparent);font-variant-numeric:tabular-nums}
+.num b{font-size:12.5px;font-weight:800;color:var(--fqa-primary)}
+.bar{height:5px;margin-top:8px;border-radius:999px;background:var(--fqa-surface-dim);overflow:hidden}
+.bar>i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--fqa-primary),color-mix(in srgb,var(--fqa-primary) 50%,#fff))}
+.items{margin-top:9px;padding-top:7px;border-top:1px solid var(--fqa-outline);display:flex;flex-direction:column;gap:3px}
+.item{display:flex;align-items:center;gap:7px;padding:5px 6px;border-radius:8px;cursor:pointer;transition:background .16s var(--fqa-ease)}
+.item:hover{background:var(--fqa-surface-dim)}
+.item .iico{width:16px;flex-shrink:0;font-size:11px;text-align:center;color:var(--ink-3)}
+.item .inm{flex:1;min-width:0;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item em{flex-shrink:0;font-style:normal;font-size:10.5px;font-weight:700;color:var(--fqa-primary)}
+/* 旧的「整本复习」行（要被替换掉的东西） */
+.item.whole{background:color-mix(in srgb,#e53935 8%,transparent);outline:1px dashed color-mix(in srgb,#e53935 45%,transparent)}
+.item.whole .inm{font-weight:600;color:#c62828}
+html[data-theme="dark"] .item.whole .inm{color:#ff8a8a}
+.kill{
+  position:absolute;right:8px;top:50%;transform:translateY(-50%);
+  width:17px;height:17px;border-radius:50%;background:#e53935;color:#fff;
+  display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;
+}
+
+/* ====== 通用：整本复习按钮的小图标按钮 ====== */
+.rvbtn{
+  flex-shrink:0;width:24px;height:24px;padding:0;border:none;border-radius:6px;
+  display:flex;align-items:center;justify-content:center;
+  background:transparent;color:var(--fqa-primary);cursor:pointer;
+  opacity:0;transform:scale(.82);
+  transition:opacity .18s var(--fqa-ease),transform .24s var(--fqa-spring),background .18s var(--fqa-ease);
+}
+.rvbtn svg{display:block}
+.pin{
+  flex-shrink:0;width:24px;height:24px;border-radius:6px;
+  display:flex;align-items:center;justify-content:center;font-size:12px;line-height:1;
+  color:var(--ink-2);opacity:0;cursor:pointer;
+  transition:opacity .2s var(--fqa-ease),background .2s var(--fqa-ease),transform .3s var(--fqa-spring);
+}
+.rvbtn:hover{background:var(--fqa-container)}
+.pin:hover{opacity:1;background:var(--fqa-container)}
+
+/* ---------- 方案 A：数字左侧的图标按钮（占位常驻，不挤压数字） ---------- */
+.A .nb:hover .rvbtn,.A .nb.force .rvbtn{opacity:1;transform:scale(1)}
+
+/* ---------- 方案 B：右侧双按钮（整本 + 置顶） ---------- */
+.B .nb .acts{display:flex;align-items:center;gap:2px;flex-shrink:0}
+.B .nb:hover .rvbtn,.B .nb.force .rvbtn{opacity:1;transform:scale(1)}
+.B .nb:hover .pin,.B .nb.force .pin{opacity:1}
+.B .nb:hover .pin:hover{opacity:1}
+
+/* ---------- 方案 C：悬停时数字淡出，浮出「整本复习 58」胶囊 ---------- */
+.C .nb .num{transition:opacity .16s var(--fqa-ease)}
+.C .nb .pill{
+  position:absolute;right:8px;top:50%;
+  height:22px;padding:0 8px 0 6px;border-radius:999px;
+  display:flex;align-items:center;gap:5px;
+  background:var(--fqa-primary);color:var(--fqa-on-primary);
+  font-size:11px;font-weight:700;white-space:nowrap;cursor:pointer;
+  opacity:0;transform:translate(6px,-50%) scale(.92);pointer-events:none;
+  transition:opacity .18s var(--fqa-ease),transform .26s var(--fqa-spring);
+}
+.C .nb .pill em{font-style:normal;font-weight:800;font-size:10.5px;background:rgba(255,255,255,.22);border-radius:999px;padding:1px 5px}
+.C .nb:hover .num,.C .nb.force .num{opacity:0}
+.C .nb:hover .pill,.C .nb.force .pill{opacity:1;transform:translate(0,-50%) scale(1);pointer-events:auto}
+
+/* ---------- 方案 D：名字后浮出文字链 ---------- */
+.D .nb .link{
+  flex-shrink:0;display:flex;align-items:center;gap:4px;
+  font-size:12px;font-weight:700;color:var(--fqa-primary);white-space:nowrap;
+  max-width:0;overflow:hidden;opacity:0;
+  transition:max-width .24s var(--fqa-ease),opacity .16s var(--fqa-ease),margin .24s var(--fqa-ease);
+}
+.D .nb:hover .link,.D .nb.force .link{max-width:96px;opacity:1;margin-right:2px}
+.D .nb .link:hover{text-decoration:underline}
+
+/* 悬停中行的强调（让方案看起来"被指到了"） */
+.card.nb:hover,.card.nb.force{background:color-mix(in srgb,var(--fqa-primary) 4%,var(--fqa-surface))}
+
+/* 提示角标：告诉人往哪儿移鼠标 */
+.pointer{
+  position:absolute;left:50%;top:-13px;transform:translateX(-50%);
+  font-size:10.5px;font-weight:700;color:#fff;background:#e53935;
+  border-radius:999px;padding:2px 9px;white-space:nowrap;z-index:5;
+  box-shadow:0 3px 10px rgba(229,57,53,.35);
+}
+.pointer::after{
+  content:"";position:absolute;left:50%;bottom:-4px;width:8px;height:8px;
+  background:#e53935;transform:translateX(-50%) rotate(45deg);border-radius:1px;
+}
+body:not(.showhint) .pointer{display:none}
+
+/* 点击后的小反馈 */
+.toast{
+  position:absolute;left:50%;bottom:34px;transform:translate(-50%,8px);
+  background:color-mix(in srgb,#1c1b1f 88%,transparent);color:#fff;
+  border-radius:999px;padding:7px 14px;font-size:12px;font-weight:600;
+  opacity:0;pointer-events:none;transition:.24s var(--fqa-ease);white-space:nowrap;z-index:9;
+}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* 落地说明 */
+.impl{
+  margin:26px 0 0;max-width:1180px;padding:16px 18px;
+  background:var(--card-bg);border:1px solid var(--fqa-outline);border-radius:14px;
+  font-size:12.5px;line-height:1.85;color:var(--ink-2);
+}
+.impl h3{margin:0 0 8px;font-size:13.5px;color:var(--ink)}
+.impl code{
+  background:var(--fqa-surface-dim);border-radius:5px;padding:1px 5px;
+  font-size:11.5px;font-family:Consolas,Menlo,monospace;
+}
+.impl ul{margin:6px 0 0;padding-left:18px}
+.impl li{margin:2px 0}
+.impl .k{color:var(--fqa-primary);font-weight:700}
+</style>
+</head>
+<body class="showhint">
+
+<h1>「整本复习」从文档列表里拿掉，改成悬停出来的按钮</h1>
+<p class="sub">
+  现状：笔记本展开后，列表第一行固定是「📚 整本复习」，占掉一整行、和其它文档行挤在一起，语义上也不像"文档"。
+  下面四套方案都把它改成：<b>鼠标移到笔记本这一行 → 右侧浮出闪卡图标按钮 → 点一下整本复习</b>；文档列表里只剩文档。
+  <b>鼠标真的移上去就能看到动画</b>（默认已固定显示悬停态，点上面的按钮可切换）。
+</p>
+<div class="toolbar">
+  <button class="tgl on" id="t-hover"><i>◉</i> 固定显示悬停态</button>
+  <button class="tgl on" id="t-hint"><i>◉</i> 显示"往这移鼠标"提示</button>
+  <button class="tgl" id="t-dark"><i>◐</i> 深色主题</button>
+</div>
+
+<div class="grid" id="grid"></div>
+
+<div class="impl">
+  <h3>四套方案的共同点（不管选哪个都一样）</h3>
+  <ul>
+    <li><span class="k">文档列表里不再有「整本复习」那一行</span>：展开笔记本后第一行就是第一个文档，语义干净、少占一行。</li>
+    <li><span class="k">收起状态下也有入口</span>：现在是展开后才有整本复习，改成悬停按钮后不必先展开。</li>
+    <li><span class="k">手机 / 触屏没有 hover</span>：按钮改为常显（透明度 0.5，和现有 📌 置顶的处理一致），
+      点一下直接复习整本，不会出现"看不见的按钮"。</li>
+    <li><span class="k">旧内核无文档层</span>的笔记本本来就没有展开层，行为不变（点卡片就是整本复习）。</li>
+  </ul>
+  <h3 style="margin-top:14px">改动量</h3>
+  <ul>
+    <li><code>src/ui.js</code>：<code>_sourceBody</code> 里去掉 <code>{ icon:"📚", name:"整本复习", whole:true }</code> 这一项；
+      <code>_cardHtml</code> 的 <code>nb</code> 分支加一个按钮元素（带 <code>data-rv="1"</code>）；列表点击委托里加一条
+      <code>t.closest('[data-rv]')</code> → <code>_pickNotebook({id, name})</code>，并在它前面 <code>stopPropagation</code>
+      以免顺带触发展开/收起。</li>
+    <li><code>index.css</code>：新按钮复用 <code>.fqa-pin-btn</code> 的尺寸/淡入节奏（<code>opacity 0 → 1</code>，
+      <code>@media (hover:none)</code> 常显），再加一条 <code>.fqa-card:hover .fqa-rv-btn{opacity:1}</code>。
+      三者加起来约 40 行，不动数据层。</li>
+  </ul>
+</div>
+
+<script>
+/* ---------------- 数据：取自用户截图里的真实列表 ---------------- */
+var DOCS = [
+  ["什么最容易内化成本能？", 19],
+  ["真正的高手都是不动脑子的", 15],
+  ["交易中最容易亏钱的是一致性的缺失", 6],
+  ["50条第一条性原理", 5],
+  ["20条交易铁律全维度汇总", 4],
+  ["三个步骤让你快速习得一门技能", 3],
+  ["未改变初始本能的学习不叫学习", 2]
+];
+DOCS[3][0] = "50条第一性原理";
+var NBS = [
+  { name: "优先", due: 58, cards: 75, open: true },
+  { name: "交易", due: 21, cards: 40, open: false },
+  { name: "学习", due: 9, cards: 26, open: false }
+];
+
+/* 叠卡（闪卡）图标 */
+var RV_ICON =
+  '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" ' +
+  'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+  '<rect x="3.2" y="7" width="12.6" height="13.8" rx="2.6"/>' +
+  '<path d="M8.4 3.2h9.2a2.6 2.6 0 0 1 2.6 2.6v10.6"/>' +
+  '<path d="M6.4 12.4h6.2M6.4 16h4"/></svg>';
+
+function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+
+/* 文档行 */
+function docItem(d){
+  return '<div class="item"><span class="iico">📄</span>' +
+    '<span class="inm">' + esc(d[0]) + '</span><em>' + d[1] + '</em></div>';
+}
+
+/* 笔记本卡片：v = 方案标识；force = 是否固定悬停态 */
+function nbCard(nb, v){
+  /* 现状那一列不固定悬停态：它本来就没有悬停交互，别误导 */
+  var force = (v === "CUR") ? "" : " force";
+  var pct = Math.round(Math.min(1, nb.due / nb.cards) * 100);
+  var html = '<div class="card nb open' + force + '" data-nb="' + esc(nb.name) + '" data-due="' + nb.due + '">';
+
+  if (nb.name === "优先") {
+    html += '<span class="pointer">移到这一行</span>';
+  }
+
+  html += '<div class="chead">' +
+    '<span class="ico">' + (nb.open ? "▾" : "▸") + '</span>' +
+    '<span class="nm">' + esc(nb.name) + '</span>';
+
+  if (v === "A") {
+    /* A：数字左侧图标按钮，占位常驻（数字不位移） */
+    html += '<button class="rvbtn" title="整本复习 · ' + nb.due + ' 张">' + RV_ICON + '</button>';
+    html += '<span class="num"><b>' + nb.due + '</b> / ' + nb.cards + '</span>';
+    html += '<span class="pin" title="置顶">📌</span>';
+  } else if (v === "B") {
+    /* B：右侧并列两个按钮（整本 + 置顶），一起淡入 */
+    html += '<span class="num"><b>' + nb.due + '</b> / ' + nb.cards + '</span>';
+    html += '<span class="acts">' +
+      '<button class="rvbtn" title="整本复习 · ' + nb.due + ' 张">' + RV_ICON + '</button>' +
+      '<span class="pin" title="置顶">📌</span></span>';
+  } else if (v === "C") {
+    /* C：悬停时数字淡出、整行右侧浮出胶囊 */
+    html += '<span class="num"><b>' + nb.due + '</b> / ' + nb.cards + '</span>';
+    html += '<span class="pin" title="置顶">📌</span>';
+    html += '<span class="pill" title="整本复习">' + RV_ICON + '整本复习<em>' + nb.due + '</em></span>';
+  } else if (v === "D") {
+    /* D：名字后浮出文字链 */
+    html += '<span class="link" title="整本复习 · ' + nb.due + ' 张">' + RV_ICON + '整本复习</span>';
+    html += '<span class="num"><b>' + nb.due + '</b> / ' + nb.cards + '</span>';
+    html += '<span class="pin" title="置顶">📌</span>';
+  } else {
+    /* 现状：纯数字 + 置顶，没有整本复习按钮 */
+    html += '<span class="num"><b>' + nb.due + '</b> / ' + nb.cards + '</span>';
+    html += '<span class="pin" title="置顶">📌</span>';
+  }
+
+  html += '</div>';
+
+  if (nb.open) html += '<div class="bar"><i style="width:' + pct + '%"></i></div>';
+
+  if (nb.open) {
+    html += '<div class="items">';
+    /* 当前方案里保留那一行（用来对比）；其余方案没有 */
+    if (v === "CUR") {
+      html += '<div class="item whole"><span class="iico">📚</span>' +
+        '<span class="inm">整本复习</span><em>' + nb.due + '</em>' +
+        '<span class="kill" title="要去掉的就是这一行">✕</span></div>';
+    }
+    html += DOCS.map(docItem).join("");
+    html += '</div>';
+  }
+  return html + '</div>';
+}
+
+function allCard(){
+  return '<div class="card plain"><div class="chead">' +
+    '<span class="ico">🗂️</span><span class="nm">全部闪卡</span>' +
+    '<span class="num"><b>96</b> / 132</span></div></div>';
+}
+
+/* 面板 */
+function panel(v){
+  var body = allCard() + NBS.map(function(nb){ return nbCard(nb, v); }).join("");
+  var tabs = ["复习集", "来源", "标签"].map(function(t){
+    var on = t === "来源" ? " on" : "";
+    var ico = t === "复习集" ? "🗂" : (t === "来源" ? "📄" : "🏷");
+    return '<button class="' + on.trim() + '">' + ico + ' ' + t + '</button>';
+  }).join("");
+  return '<div class="panel">' +
+    '<div class="head"><span class="t">闪卡筛选</span><button class="x">↻</button></div>' +
+    '<div class="tabs">' + tabs + '</div>' +
+    '<div class="list">' + body + '</div>' +
+    '<div class="foot">共 3 个笔记本（点卡片展开文档）</div>' +
+    '<div class="toast"></div>' +
+  '</div>';
+}
+
+var PLANS = [
+  {
+    id: "cur", badge: "现状", gray: true, v: "CUR",
+    title: "整本复习 = 列表第一行",
+    lead: "占掉一行、和文档行混在一起；展开才有，收起就找不到。",
+    note: '<b>要改掉的点</b><br>' +
+      '<span class="con">· 白占一行</span>，文档越多越显挤<br>' +
+      '<span class="con">· 语义不对</span>：它是"整本"，却排在文档堆里<br>' +
+      '<span class="con">· 收起状态</span>下没有入口'
+  },
+  {
+    id: "a", badge: "方案 A", v: "A",
+    title: "数字左侧 · 图标按钮",
+    lead: "悬停 → 计数前面淡出一个闪卡图标，占位常驻所以数字不跳。",
+    note: '<span class="pro">· 最省地方</span>，一行信息密度不变<br>' +
+      '<span class="pro">· 动效最轻</span>（scale .82→1 + 淡入）<br>' +
+      '<span class="pro">· 位置稳定</span>，数字/置顶都不位移<br>' +
+      '<span class="con">· 纯图标要猜</span>，第一次用得靠 tooltip（已挂「整本复习 · 58 张」）'
+  },
+  {
+    id: "b", badge: "方案 B", v: "B",
+    title: "右侧双按钮 · 整本 + 置顶",
+    lead: "悬停 → 卡片右侧同时浮出「整本复习」和「📌置顶」两个按钮。",
+    note: '<span class="pro">· 和置顶同一套交互</span>，学一次就懂<br>' +
+      '<span class="pro">· 两个动作都常驻</span>，不用记位置<br>' +
+      '<span class="con">· 右侧要预留 48px</span>，长笔记本名会被截短一点<br>' +
+      '<span class="con">· 两个都是图标</span>，仍需 tooltip 兜底'
+  },
+  {
+    id: "c", badge: "方案 C", v: "C",
+    title: "悬停换挡 · 「整本复习 58」胶囊",
+    lead: "悬停 → 「58 / 75」淡出，同位置滑入主色胶囊，文字说得明明白白。",
+    note: '<span class="pro">· 零歧义</span>：写着"整本复习"，还带张数<br>' +
+      '<span class="pro">· 不打乱布局</span>（浮在数字原位，绝对定位）<br>' +
+      '<span class="pro">· 点击热区最大</span>（整颗胶囊都是按钮）<br>' +
+      '<span class="con">· 悬停时看不到数量</span>，鼠标一过数字就没了'
+  },
+  {
+    id: "d", badge: "方案 D", v: "D",
+    title: "名字后 · 文字链接",
+    lead: "悬停 → 笔记本名后面长出「⧉ 整本复习」文字，最像「顺手点一下」。",
+    note: '<span class="pro">· 发现成本最低</span>（是字，不用认图标）<br>' +
+      '<span class="pro">· 视觉最轻</span>，不占右边按钮区<br>' +
+      '<span class="con">· 会挤压名字</span>，长名展开时被省略号截断<br>' +
+      '<span class="con">· 紧贴名字</span>，容易和"点名字"手滑混在一起'
+  }
+];
+
+document.getElementById("grid").innerHTML = PLANS.map(function(p){
+  return '<section class="plan ' + (p.v === "CUR" ? "CUR" : p.v) + '" id="plan-' + p.id + '">' +
+    '<h2><span class="badge' + (p.gray ? " gray" : "") + '">' + p.badge + '</span>' + esc(p.title) + '</h2>' +
+    '<p class="lead">' + p.lead + '</p>' +
+    panel(p.v) +
+    '<div class="note">' + p.note + '</div>' +
+  '</section>';
+}).join("");
+
+/* ---------------- 交互：点击按钮 → 面板内 toast ---------------- */
+document.addEventListener("click", function(e){
+  var t = e.target;
+  var rv = t.closest ? t.closest(".rvbtn, .pill, .link") : null;
+  if (!rv) return;
+  e.stopPropagation();
+  var card = rv.closest(".card");
+  var panelEl = rv.closest(".panel");
+  var toast = panelEl.querySelector(".toast");
+  toast.textContent = "开始复习「" + card.dataset.nb + "」· " + card.dataset.due + " 张到期";
+  toast.classList.add("show");
+  clearTimeout(toast._tm);
+  toast._tm = setTimeout(function(){ toast.classList.remove("show"); }, 1600);
+});
+
+/* ---------------- 工具条 ---------------- */
+var tHover = document.getElementById("t-hover");
+tHover.addEventListener("click", function(){
+  var on = tHover.classList.toggle("on");
+  tHover.querySelector("i").textContent = on ? "◉" : "○";
+  document.querySelectorAll(".card.nb.force").forEach(function(el){
+    el.classList.toggle("force", on);
+    el.classList.toggle("hover-lock", on);
+  });
+});
+
+var tHint = document.getElementById("t-hint");
+tHint.addEventListener("click", function(){
+  var on = tHint.classList.toggle("on");
+  tHint.querySelector("i").textContent = on ? "◉" : "○";
+  document.body.classList.toggle("showhint", on);
+});
+
+var tDark = document.getElementById("t-dark");
+tDark.addEventListener("click", function(){
+  var on = tDark.classList.toggle("on");
+  tDark.querySelector("i").textContent = on ? "◉" : "○";
+  document.documentElement.dataset.theme = on ? "dark" : "light";
+});
+</script>
+</body>
+</html>

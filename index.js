@@ -6798,12 +6798,22 @@ module.exports = {
             var subEl = t.closest(".fqa-card-item");
             if (subEl) {
                 e.stopPropagation();
-                if (subEl.dataset.whole === "1") {
-                    self._closePanel();
-                    self._pickNotebook({ id: subEl.dataset.id, name: subEl.dataset.name });
-                } else if (subEl.dataset.doc) {
+                if (subEl.dataset.doc) {
                     self._closePanel();
                     self._reopenReview("doc", subEl.dataset.doc, subEl.dataset.name || subEl.dataset.doc);
+                }
+                return;
+            }
+
+            // 笔记本卡片的「整本复习」悬停胶囊：整本复习（以前是展开层里的第一行）
+            // 必须排在 .fqa-card 判定之前，否则会顺带触发"展开/收起"
+            var rvEl = t.closest(".fqa-card-rv");
+            if (rvEl) {
+                e.stopPropagation();
+                var rvCard = rvEl.closest(".fqa-card");
+                if (rvCard && rvCard.dataset.id) {
+                    self._closePanel();
+                    self._pickNotebook({ id: rvCard.dataset.id, name: rvCard.dataset.name });
                 }
                 return;
             }
@@ -6906,7 +6916,8 @@ module.exports = {
      *   plain     → 轻卡片（全部闪卡、标签：无进度条、无底色区分）
      *   bar       → 是否画进度条
      *   key/pinKind/isPin → 置顶与拖动排序
-     *   open/drill/items  → 展开层（items: {icon,name,due,whole?,doc?}）
+     *   open/drill/items  → 展开层（items: {icon,name,due,doc?}）
+     *   rv        → 头栏挂「整本复习」悬停胶囊（笔记本卡片用，点它 = 复习整本）
      */
     _cardHtml: function (o) {
         var cards = o.cards || 0;
@@ -6916,6 +6927,7 @@ module.exports = {
         if (o.plain) cls += " is-plain";
         if (o.isPin) cls += " is-pinned";
         if (o.open) cls += " is-open";
+        if (o.rv) cls += " has-rv";
 
         var attrs = ' data-kind="' + o.kind + '"';
         if (o.id) attrs += ' data-id="' + this._esc(o.id) + '"';
@@ -6927,6 +6939,15 @@ module.exports = {
         var moreHtml = o.more
             ? '<span class="fqa-card-more" data-deck-more="' + this._esc(o.key) + '" title="改名 / 加卡 / 删除">⋯</span>'
             : "";
+        // 「整本复习」悬停胶囊：平时藏起来，鼠标移到卡片上才顶替数字出现（触屏常显为纯图标）
+        var rvHtml = o.rv
+            ? '<span class="fqa-card-rv" data-rv="1" title="' +
+              this._esc("整本复习 · " + due + " 张到期") + '">' +
+                '<svg viewBox="0 0 24 24" width="14" height="14"><use xlink:href="#iconRiffCard"></use></svg>' +
+                '<span class="fqa-card-rv-tx">整本复习</span>' +
+                (due > 0 ? '<em>' + due + '</em>' : "") +
+              '</span>'
+            : "";
         var pinHtml = o.pinKind
             ? '<span class="fqa-pin-btn' + (o.isPin ? " is-pinned" : "") + '" data-pin="' + o.pinKind +
               '" data-key="' + this._esc(o.key) + '" title="' + (o.isPin ? "取消置顶" : "置顶") + '">📌</span>'
@@ -6936,7 +6957,7 @@ module.exports = {
             '<div class="fqa-card-head">' +
                 '<span class="fqa-card-ico">' + (o.icon || "") + '</span>' +
                 '<span class="fqa-card-name" title="' + this._esc(o.name) + '">' + this._esc(o.name) + '</span>' +
-                '<span class="fqa-card-num">' + num + '</span>' + moreHtml + pinHtml +
+                '<span class="fqa-card-num">' + num + '</span>' + rvHtml + moreHtml + pinHtml +
             '</div>';
 
         if (o.bar && !o.plain && cards > 0) {
@@ -6952,9 +6973,8 @@ module.exports = {
         if (o.open && o.items && o.items.length) {
             html += '<div class="fqa-card-items">' + o.items.map(function (it) {
                 var a = ' data-name="' + this._esc(it.name) + '"';
-                if (it.whole) { a += ' data-whole="1" data-id="' + this._esc(o.id) + '"'; }
-                else if (it.doc) { a += ' data-doc="' + this._esc(it.doc) + '"'; }
-                return '<div class="fqa-card-item' + (it.whole ? " is-whole" : "") + '"' + a + '>' +
+                if (it.doc) { a += ' data-doc="' + this._esc(it.doc) + '"'; }
+                return '<div class="fqa-card-item"' + a + '>' +
                     '<span class="fqa-card-item-ico">' + (it.icon || "") + '</span>' +
                     '<span class="fqa-card-item-nm" title="' + this._esc(it.name) + '">' + this._esc(it.name) + '</span>' +
                     '<em>' + (it.due || 0) + '</em></div>';
@@ -7486,9 +7506,9 @@ module.exports = {
             var open = !!self._srcExpanded[nb.id];
             var items = null;
             if (open && canDrill) {
-                items = [{ icon: "📚", name: "整本复习", due: nb.due, whole: true }];
-                nb.docs.forEach(function (d) {
-                    items.push({ icon: "📄", name: d.name || d.id, due: d.due, doc: d.id });
+                // 展开层只剩文档；「整本复习」改成卡片悬停浮出的胶囊（.fqa-card-rv），不再占一行
+                items = nb.docs.map(function (d) {
+                    return { icon: "📄", name: d.name || d.id, due: d.due, doc: d.id };
                 });
             }
             html += self._cardHtml({
@@ -7496,7 +7516,8 @@ module.exports = {
                 icon: canDrill ? (open ? "▾" : "▸") : self._nbIcon(nb.icon),
                 cards: nb.cards || 0, due: nb.due || 0, bar: true,
                 key: nb.id, pinKind: "doc", isPin: pinned.docs.indexOf(nb.id) >= 0,
-                open: open, drill: canDrill, items: items
+                open: open, drill: canDrill, items: items,
+                rv: canDrill
             });
         });
         if (!shown.length && ordered.length) {
