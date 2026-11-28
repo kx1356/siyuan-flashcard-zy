@@ -100,7 +100,7 @@ html[data-theme-mode="dark"] .fqa-ball,
     border: none;
     border-radius: 8px;
     color: var(--fqa-primary);
-    cursor: pointer;
+    cursor: default;
     padding: 0;
     transition: background 0.2s var(--fqa-ease), transform 0.3s var(--fqa-spring), border-radius 0.3s var(--fqa-spring);
 }
@@ -301,7 +301,7 @@ html[data-theme-mode="dark"] .fqa-ball,
     padding: 7px 0;
     border: none;
     background: transparent;
-    cursor: pointer;
+    cursor: default;
     font-size: 13px;
     font-weight: 600;
     font-family: inherit;
@@ -327,7 +327,7 @@ html[data-theme-mode="dark"] .fqa-ball,
     background: var(--fqa-tonal);
     border: none; border-radius: var(--fqa-radius-sm);
     color: var(--b3-theme-on-surface, #1c1b1f);
-    cursor: pointer; font-size: 16px; line-height: 1; padding: 0;
+    cursor: default; font-size: 16px; line-height: 1; padding: 0;
     transition: background 0.28s var(--fqa-ease), transform 0.4s var(--fqa-spring), border-radius 0.4s var(--fqa-spring);
 }
 .fqa-panel-close:hover { background: var(--fqa-container); border-radius: 20px; }
@@ -337,7 +337,7 @@ html[data-theme-mode="dark"] .fqa-ball,
 
 .fqa-tag-item {
     display: flex; align-items: center;
-    padding: 8px 10px; cursor: pointer; gap: 10px;
+    padding: 8px 10px; cursor: default; gap: 10px;
     border-radius: 10px;
     transition: background-color 0.2s var(--fqa-ease);
     border-bottom: none;
@@ -414,7 +414,7 @@ html[data-theme-mode="dark"] .fqa-ball,
     border: 1px solid var(--fqa-outline);
     border-radius: 14px;
     background: var(--fqa-surface);
-    cursor: pointer;
+    cursor: default;
     transition: border-color .2s var(--fqa-ease), background .2s var(--fqa-ease), box-shadow .2s var(--fqa-ease);
 }
 @media (hover: hover) {
@@ -497,7 +497,7 @@ html[data-theme-mode="dark"] .fqa-ball,
     color: var(--fqa-on-primary);
     font-size: 11px; font-weight: 700; letter-spacing: 0;
     white-space: nowrap;
-    cursor: pointer;
+    cursor: default;
 }
 .fqa-card-rv svg { flex-shrink: 0; }
 .fqa-card-rv em {
@@ -545,7 +545,7 @@ html[data-theme-mode="dark"] .fqa-ball,
     display: flex; align-items: center; gap: 7px;
     padding: 5px 6px;
     border-radius: 8px;
-    cursor: pointer;
+    cursor: default;
     transition: background .16s var(--fqa-ease);
 }
 @media (hover: hover) {
@@ -700,7 +700,7 @@ html[data-theme-mode="dark"] .fqa-ball,
 .fqa-pin-btn {
     flex-shrink: 0; width: 24px; height: 24px;
     display: flex; align-items: center; justify-content: center;
-    font-size: 12px; line-height: 1; cursor: pointer;
+    font-size: 12px; line-height: 1; cursor: default;
     border-radius: 6px;
     color: var(--b3-theme-on-surface-light, #49454f);
     opacity: 0;
@@ -999,7 +999,7 @@ html[data-theme-mode="dark"] .fqa-ball,
     background: transparent;
     border: none; border-radius: var(--fqa-radius-xs);
     color: var(--fqa-on-primary);
-    cursor: pointer; font-size: 16px; line-height: 1; padding: 0;
+    cursor: default; font-size: 16px; line-height: 1; padding: 0;
     transition: background 0.28s var(--fqa-ease), transform 0.4s var(--fqa-spring), border-radius 0.4s var(--fqa-spring);
 }
 /* 按钮 36→28px 后，两端圆角按比例同步收敛（14+14=28，正好不被裁切） */
@@ -1058,7 +1058,7 @@ html[data-theme-mode="dark"] .fqa-ball,
     line-height: 1.5;
     user-select: none;
     color: var(--b3-theme-on-surface, #1c1b1f);
-    cursor: pointer;
+    cursor: default;
     transition: background 0.28s var(--fqa-ease), border-radius 0.4s var(--fqa-spring), box-shadow 0.28s var(--fqa-ease);
     flex-shrink: 0;
 }
@@ -1214,7 +1214,7 @@ html[data-theme-mode="dark"] .fqa-ball,
     font-size: 12px;
     font-weight: 600;
     line-height: 1;
-    cursor: pointer;
+    cursor: default;
     transition: background 0.28s var(--fqa-ease), border-radius 0.4s var(--fqa-spring), transform 0.3s var(--fqa-spring);
 }
 .fqa-tool:hover { background: var(--fqa-container); border-radius: 10px; }
@@ -1299,7 +1299,7 @@ html[data-theme-mode="dark"] .fqa-ball,
     font-family: inherit;
     font-size: 12px;
     font-weight: 600;
-    cursor: pointer;
+    cursor: default;
     transition: background 0.2s var(--fqa-ease);
 }
 .fqa-note-acts button:hover { background: var(--fqa-container); }
@@ -1324,7 +1324,7 @@ html[data-theme-mode="dark"] .fqa-ball,
     font-family: inherit;
     font-size: 11px;
     font-weight: 600;
-    cursor: pointer;
+    cursor: default;
     transition: background 0.2s var(--fqa-ease);
 }
 .fqa-note-count:hover { background: var(--b3-list-hover, rgba(0, 0, 0, 0.05)); }
@@ -1362,7 +1362,7 @@ html[data-theme-mode="dark"] .fqa-ball,
     font-family: inherit;
     font-size: 11px;
     line-height: 1;
-    cursor: pointer;
+    cursor: default;
 }
 .fqa-note-hist-del:hover {
     background: var(--b3-list-hover, rgba(0, 0, 0, 0.06));
@@ -1433,7 +1433,7 @@ html[data-theme-mode="dark"] .fqa-ball,
     box-sizing: border-box;
     border: none; border-radius: var(--fqa-radius-md);
     height: 52px;
-    padding: 8px 16px; font-size: 14px; cursor: pointer;
+    padding: 8px 16px; font-size: 14px; cursor: default;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1775,7 +1775,7 @@ html[data-theme-mode="dark"] .fqa-ball,
     font-weight: 500;
     padding: 5px 10px;
     border-radius: var(--fqa-radius-full);
-    cursor: pointer;
+    cursor: default;
     font-family: inherit;
 }
 .fqa-deck-new:hover {
@@ -1795,7 +1795,7 @@ html[data-theme-mode="dark"] .fqa-ball,
     opacity: 0.45;
     font-size: 16px;
     line-height: 1;
-    cursor: pointer;
+    cursor: default;
     user-select: none;
     -webkit-user-select: none;
 }
@@ -1842,7 +1842,7 @@ html[data-theme-mode="dark"] .fqa-ball,
     font-size: 13px;
     padding: 5px 12px;
     border-radius: 999px;
-    cursor: pointer;
+    cursor: default;
     font-family: inherit;
 }
 .fqa-pick-tab.is-active {
@@ -1863,7 +1863,7 @@ html[data-theme-mode="dark"] .fqa-ball,
     gap: 8px;
     padding: 6px 8px;
     border-radius: 6px;
-    cursor: pointer;
+    cursor: default;
     font-size: 13px;
 }
 .fqa-pick-item:hover { background: var(--b3-list-hover, rgba(0, 0, 0, 0.05)); }
@@ -1888,7 +1888,7 @@ html[data-theme-mode="dark"] .fqa-ball,
     font-size: 12.5px;
     color: var(--b3-theme-on-surface, #1c1b1f);
     opacity: 0.85;
-    cursor: pointer;
+    cursor: default;
 }
 .fqa-pick-count {
     font-size: 12px;
