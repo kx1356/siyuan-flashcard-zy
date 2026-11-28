@@ -11,9 +11,12 @@
 - 新增 `_cardBlockID(card)`：优先用已回填的精确块 → 命中 `_v2Render` 缓存 → 最后退到文档块（写入落在文档块上，也不会报错）
 - 新增 `_resolveBlockID(card)`：手上只有文档块时，现问一次 `getRenderModel` 取 `references[0].entityID`（只取 references、不拉 DOM，比 `RENDER.build` 轻），顺手回填 `card.blockID`
 - 「我的点评」里的**「定位」**同一根因（`card.sourceID || card.sourceRootID` → 传 UUID 给 `openTab` / `openMobileFileById`），一并改走 `_resolveBlockID`
+  - 定位逻辑抽成 `_openCardSource(card)`（PC `openTab` / 移动端 `openMobileFileById`，都带 `cb-get-hl` + `cb-get-context`），「我的点评 → 定位」与后续入口共用
+  - 复习面板统计条点击跳转（`_jumpToCardBlock`）也统一走 `_cardBlockID`，不再直接读 `card.blockID`
 - 顺手：同一条点评不再重复追加（`memo` 已含该内容时提示「块备注里已有这条点评」）；`getBlockAttrs` 失败也把内核 `msg` 显出来，不再吞成「未知错误」
 - 实测（真实内核 3.9.0-alpha.6，3 张卡）：旧写法 3/3 回 `invalid ID argument`，新写法 3/3 写入并读回成功（测试后已还原原 memo）
-- 回归：`.workbuddy/tmp/memo-note-test.cjs` 14 项（UUID 不写块 / 精确块命中 / 追加 / 去重 / 已回填不重复请求 / V1 卡 / 文档块兜底）
+- 实测定位目标（`/api/query/sql` 复核 3 张卡）：解析出的块都是正文块（`type` = `s` / `i`）且 `root_id` 就是卡源文档，而 `card.sourceID` 的 UUID 在 `blocks` 表**完全查不到** —— 确认它从来不是块 ID
+- 回归：`.workbuddy/tmp/memo-note-test.cjs` 14 项（UUID 不写块 / 精确块命中 / 追加 / 去重 / 已回填不重复请求 / V1 卡 / 文档块兜底）、`.workbuddy/tmp/memo-open-test.cjs` 19 项（PC 页签 id / 移动端 openMobileFileById / 缓存命中不重复请求 / 渲染模型失败退回文档块 / 无卡源只提示 / 统计条跳转）
 
 ## v21.3.0
 

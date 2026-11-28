@@ -1576,6 +1576,34 @@ module.exports = {
     },
 
     /**
+     * 打开卡片对应的块并高亮（复习面板统计条、「我的点评」列表的「定位」共用）。
+     * 块 ID 一律走 _resolveBlockID —— card.sourceID 是 source 实体 UUID，直接给 openTab
+     * / openMobileFileById 会定位不到（或落到奇怪的位置）。
+     * · PC 用 openTab；移动端用 openMobileFileById（openTab 在移动端是空操作）
+     */
+    _openCardSource: async function (card) {
+        var blockID = await this._resolveBlockID(card);
+        if (!blockID) { showMessage("拿不到卡源信息", 2000); return; }
+        try {
+            if (isMobile()) {
+                if (typeof openMobileFileById === "function") {
+                    openMobileFileById(this.app, blockID, ["cb-get-hl", "cb-get-context"]);
+                } else {
+                    window.open("siyuan://blocks/" + blockID, "_blank");
+                }
+            } else if (typeof openTab === "function") {
+                openTab({
+                    app: this.app,
+                    doc: { id: blockID, action: ["cb-get-focus", "cb-get-hl", "cb-get-context"] },
+                    keepCursor: false
+                });
+            } else {
+                window.open("siyuan://blocks/" + blockID, "_blank");
+            }
+        } catch (e) { showMessage("定位失败", 2000); }
+    },
+
+    /**
      * 把点评写进卡片所在块的「块备注」（IAL 的 memo，原生悬浮能看到）。
      * 块已备注时**追加**而不是覆盖，避免抹掉用户自己的内容；同一条不重复追加。
      */
@@ -1725,21 +1753,7 @@ module.exports = {
                     }
                     if (act === "open") {
                         // 定位到卡源块：PC openTab 高亮；移动端 openMobileFileById（openTab 在移动端是空操作）
-                        // 块 ID 必须走 _resolveBlockID：card.sourceID 是 source 实体 UUID，不是块 ID
-                        self._resolveBlockID(card).then(function (blockID) {
-                            if (!blockID) { showMessage("拿不到卡源信息", 2000); return; }
-                            try {
-                                if (isMobile()) {
-                                    openMobileFileById(self.app, blockID, ["cb-get-hl"]);
-                                } else {
-                                    openTab({
-                                        app: self.app,
-                                        doc: { id: blockID, action: ["cb-get-focus", "cb-get-hl"] },
-                                        keepCursor: false
-                                    });
-                                }
-                            } catch (e) { showMessage("定位失败", 2000); }
-                        });
+                        self._openCardSource(card);
                         return;
                     }
                     if (act === "del") {
@@ -2964,8 +2978,8 @@ module.exports = {
 
     _jumpToCardBlock: function () {
         var card = this._cards[this._idx];
-        if (!card || !card.blockID) return;
-        var blockId = String(card.blockID).trim();
+        if (!card) return;
+        var blockId = String(this._cardBlockID(card) || "").trim();
         if (!blockId) return;
 
         // 遮挡层先关闭（否则跳转发生在遮罩之后，用户看不到目标文档）
