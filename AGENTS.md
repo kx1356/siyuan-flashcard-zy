@@ -34,13 +34,15 @@
 发布动作一次性做完，中间不反复确认、不打印冗长输出：
 
 1. 改代码（改 `src/` 后执行 `node build.js` 重新生成 index.js）并验证语法（`node --check index.js`）
-2. 更新 `plugin.json` 版本号
-3. 提交并推送（`git add` + `git commit` + `git push origin master`）
-4. 重建 `package.zip`（只含：plugin.json、README.md、icon.png、preview.png、index.js、index.css、LICENSE；排除 .bak 备份文件）
-5. 校验 zip 内 plugin.json 版本号（单行简写输出）
-6. 打 tag（版本号）并推送
-7. 创建 Release（版本号 tag）并上传 package.zip（用 `curl.exe`，PowerShell 的 `Invoke-RestMethod` 上传到 uploads.github.com 会失败）
-8. 确认 Latest Release
+2. 更新 `plugin.json` 版本号，并同步 `README.md` 版本历史与 `CHANGELOG.md` 对应小节（Release 正文直接取自 CHANGELOG 该节）
+3. 一条命令走完「构建 → 提交推送 → 打包 → tag → Release → 上传」：`python scripts/release.py`
+   - `--no-release`：只提交 + 推送（不发 Release）
+   - `--dry-run`：只打印将用的 commit message 与 Release 正文
+   - `--message "..."` 覆盖提交标题；`--note "..."` 追加提交正文
+4. 脚本行为：先 `node build.js` + `node --check` 再提交；`git add` 走显式白名单（`.workbuddy/`、`package.zip` 已在 `.gitignore`）；zip 只含 7 个运行时文件，打包后自校验版本号与 CRC；同名 Release 资产先删后传，可重复执行
+5. 网络：脚本自动探测 `127.0.0.1:7897`（Clash 常见端口）作为 git 与 urllib 的代理；可用 `FQA_PROXY=http://127.0.0.1:7898` 指定，`FQA_PROXY=none` 强制直连
+6. 上传走 urllib 直传 `uploads.github.com`（已验证可用），不依赖 `curl.exe`；token 取自 `git credential fill`
+7. 创建时若 tag 已存在（422），脚本取回既有 Release 再补传资产；发布完确认 Latest Release
 
 ## 发布后：不要轮询 CI
 
