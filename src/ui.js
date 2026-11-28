@@ -224,7 +224,10 @@ module.exports = {
         element.innerHTML =
             '<div class="fqa-dock-head">' +
                 '<span class="fqa-dock-title">闪卡筛选</span>' +
-                '<button class="fqa-dock-refresh" title="刷新"><svg viewBox="0 0 24 24" width="14" height="14"><use xlink:href="#iconRefresh"></use></svg></button>' +
+                '<span class="fqa-dock-tools">' +
+                    '<button class="fqa-dock-manage" title="闪卡管理"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h10v2H4z"/></svg></button>' +
+                    '<button class="fqa-dock-refresh" title="刷新"><svg viewBox="0 0 24 24" width="14" height="14"><use xlink:href="#iconRefresh"></use></svg></button>' +
+                '</span>' +
             '</div>' +
             '<div class="fqa-panel-tabs">' +
                 '<button class="fqa-panel-tab" data-tab="deck">🗃️ 复习集</button>' +
@@ -238,6 +241,14 @@ module.exports = {
             e.stopPropagation();
             self._refreshDock(true);
         });
+
+        var dockMg = element.querySelector(".fqa-dock-manage");
+        if (dockMg) {
+            dockMg.addEventListener("click", function(e) {
+                e.stopPropagation();
+                self.openManagePanel();
+            });
+        }
         element.querySelectorAll(".fqa-panel-tab").forEach(function(tab) {
             tab.addEventListener("click", function(e) {
                 e.stopPropagation();
@@ -404,6 +415,9 @@ module.exports = {
         panel.innerHTML =
             '<div class="fqa-panel-head">' +
                 '<span class="fqa-panel-title">选择复习范围</span>' +
+                '<button class="fqa-panel-manage" title="闪卡管理">' +
+                    '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h10v2H4z"/></svg>' +
+                '</button>' +
                 '<button class="fqa-panel-close">✕</button>' +
             '</div>' +
             '<div class="fqa-panel-tabs">' +
@@ -432,6 +446,15 @@ module.exports = {
             e.stopPropagation();
             self._closePanel();
         });
+
+        var mgBtn = panel.querySelector(".fqa-panel-manage");
+        if (mgBtn) {
+            mgBtn.addEventListener("click", function(e) {
+                e.stopPropagation();
+                self._closePanel();
+                self.openManagePanel();
+            });
+        }
 
         panel.querySelectorAll(".fqa-panel-tab").forEach(function(tab) {
             tab.addEventListener("click", function(e) {

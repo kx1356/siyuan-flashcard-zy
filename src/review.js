@@ -204,11 +204,34 @@ module.exports = {
 
     /** SQL 关键字转义（防注入 + LIKE 通配符转义） */
 
-    _prepareReviewData: async function (cardType, id) {
+    /**
+     * @param presetCards 可选：直接指定要复习的卡（闪卡管理面板「复习选中」用）。
+     *   给数组时跳过范围拉取与逾期重学——用户明确点了哪几张就复习哪几张。
+     */
+    _prepareReviewData: async function (cardType, id, presetCards) {
         this._closeReview();
 
         // 保证页面上只有一个 .card__main（统计定位准确）
         await this._purgeFlashcardUI();
+
+        if (presetCards && presetCards.length) {
+            var list = presetCards.filter(function (c) { return c && c.cardID; });
+            if (!list.length) { showMessage("没有可复习的卡片", 2000); return false; }
+            var newCnt = 0;
+            list.forEach(function (c) { if (c.state === 0) { newCnt++; } });
+            this._cardsData = {
+                cards: list,
+                unreviewedCount: list.length,
+                unreviewedNewCardCount: newCnt,
+                unreviewedOldCardCount: list.length - newCnt
+            };
+            this._cards = list;
+            this._cardType = cardType;
+            this._cardID = id;
+            this._idx = 0;
+            this._resetSession();
+            return true;
+        }
 
         // 数据驱动拉卡（官方内核 API，不模拟任何 UI）
         var cardsData = await this._fetchCards(cardType, id);
@@ -269,6 +292,7 @@ module.exports = {
         else if (kind === "doc") icon = "📍";
         else if (kind === "notebook") icon = "📄";
         else if (kind === "deck") icon = "📦";
+        else if (kind === "manage") icon = "📋";
         else if (kind === "all") icon = "🗂️";
 
         var tip = title;
@@ -515,8 +539,8 @@ module.exports = {
 
     /** PC 版：打开复习页签（页签栏右侧窗口） */
 
-    _openTabReview: async function (cardType, id, title) {
-        var ok = await this._prepareReviewData(cardType, id);
+    _openTabReview: async function (cardType, id, title, presetCards) {
+        var ok = await this._prepareReviewData(cardType, id, presetCards);
         if (!ok) return;
 
         var t = title || "闪卡复习";
@@ -532,7 +556,7 @@ module.exports = {
                 }
             });
         } catch (e) {
-            await this._openCustomReview(cardType, id, title);
+            await this._openCustomReview(cardType, id, title, presetCards);
         }
     },
 
@@ -541,8 +565,8 @@ module.exports = {
      * 功能对齐原生：更多菜单 / 上一步 / 批次拉取 / 筛选菜单 / 挖空规则。
      */
 
-    _openCustomReview: async function (cardType, id, title) {
-        var ok = await this._prepareReviewData(cardType, id);
+    _openCustomReview: async function (cardType, id, title, presetCards) {
+        var ok = await this._prepareReviewData(cardType, id, presetCards);
         if (!ok) return;
 
         // 移动端：自研 fixed 全屏面板（与筛选面板同构，绕开官方 Dialog 的

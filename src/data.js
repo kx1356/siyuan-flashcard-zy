@@ -53,6 +53,9 @@ function toCard(entry, set) {
         lastReview: lastReview,
         due: due,
         scheduledDays: sched,
+        // FSRS 的 S / D：原生「管理」表格的稳定度、难度两列，管理面板也要用
+        stability: Number(st.stability) || 0,
+        difficulty: Number(st.difficulty) || 0,
         nextDues: {},                        // 渲染时由 getRenderModel.ratingIntervals 填
         suspended: !!st.suspended,
         buriedUntil: Number(st.buriedUntil) || 0,

@@ -16,6 +16,7 @@ class FlashcardPc extends Plugin {
     onload() {
         this._ball = null;
         this._panel = null;
+        this._mg = null;         // 闪卡管理面板状态（打开时才建）
         this._review = null;     // 复习界面：页签 Custom 实例 / Dialog 实例 / 自研 div（极端兜底）
         this._cards = [];
         this._cardsData = null;  // 最近一次拉取的 cardsData（计数显示/更多操作更新用）
@@ -217,10 +218,11 @@ class FlashcardPc extends Plugin {
 
 }
 
-// 其余方法（data / review / settings / ui / overdue 五个模块）挂到原型上，行为与类内定义完全一致
+// 其余方法（data / review / manage / settings / ui / overdue 六个模块）挂到原型上，行为与类内定义完全一致
 Object.assign(FlashcardPc.prototype,
     require("./data"),
     require("./review"),
+    require("./manage"),
     require("./settings"),
     require("./overdue"),
     require("./ui")

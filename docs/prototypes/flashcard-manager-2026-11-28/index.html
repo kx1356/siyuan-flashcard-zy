@@ -1,0 +1,1047 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>闪卡管理 · 四套界面方案（闪卡小助手 ZY）</title>
+<style>
+/* 令牌抄自插件 index.css（Material 3 Expressive），保证与真实插件同色同圆角 */
+:root{
+  --fqa-font:"Roboto","Google Sans","Noto Sans SC","Microsoft YaHei UI",sans-serif;
+  --fqa-ease:cubic-bezier(.05,.7,.1,1);
+  --fqa-spring:cubic-bezier(.38,1.21,.22,1);
+  --fqa-primary:#4c6ef5;
+  --fqa-on-primary:#fff;
+  --fqa-container:color-mix(in srgb,var(--fqa-primary) 22%,#fff);
+  --fqa-container-high:color-mix(in srgb,var(--fqa-primary) 36%,#fff);
+  --fqa-tonal:color-mix(in srgb,var(--fqa-primary) 8%,#f8f9fc);
+  --fqa-surface:#fff;
+  --fqa-surface-dim:#f3f5fb;
+  --fqa-outline:rgba(28,27,31,.12);
+  --fqa-outline-2:rgba(28,27,31,.07);
+  --fqa-elev-1:0 1px 2px rgba(28,27,31,.08),0 1px 3px rgba(28,27,31,.06);
+  --fqa-elev-2:0 2px 6px rgba(28,27,31,.1),0 1px 2px rgba(28,27,31,.08);
+  --fqa-elev-3:0 8px 24px rgba(28,27,31,.12),0 2px 6px rgba(28,27,31,.08);
+  --ink:#1c1b1f;
+  --ink-2:#5c5a63;
+  --ink-3:#8d8a94;
+  --page:linear-gradient(180deg,#eef1f7 0%,#e7ebf4 100%);
+  --page-2:#dfe4ee;
+  --card-bg:#fff;
+  --st-new:#4c6ef5;
+  --st-learn:#fb8c00;
+  --st-review:#43a047;
+  --st-over:#e53935;
+  --st-susp:#8e8b95;
+  --st-edit:#8e5cf5;
+  --row-hover:#f5f7fd;
+}
+html[data-theme="dark"]{
+  --fqa-primary:#8ab4f8;
+  --fqa-on-primary:#0b1c33;
+  --fqa-container:color-mix(in srgb,var(--fqa-primary) 28%,#1c1b1f);
+  --fqa-container-high:color-mix(in srgb,var(--fqa-primary) 40%,#1c1b1f);
+  --fqa-tonal:color-mix(in srgb,var(--fqa-primary) 16%,#1c1b1f);
+  --fqa-surface:color-mix(in srgb,#1c1b1f 92%,#fff);
+  --fqa-surface-dim:color-mix(in srgb,var(--fqa-primary) 10%,#141218);
+  --fqa-outline:rgba(230,225,229,.2);
+  --fqa-outline-2:rgba(230,225,229,.12);
+  --fqa-elev-1:0 1px 2px rgba(0,0,0,.4);
+  --fqa-elev-2:0 2px 8px rgba(0,0,0,.45);
+  --fqa-elev-3:0 8px 28px rgba(0,0,0,.55);
+  --ink:#e8e5ea;
+  --ink-2:#a9a5af;
+  --ink-3:#7d7a84;
+  --page:linear-gradient(180deg,#16151a 0%,#111014 100%);
+  --page-2:#0e0d11;
+  --card-bg:#1f1e23;
+  --st-new:#8ab4f8;
+  --st-learn:#ffb74d;
+  --st-review:#66bb6a;
+  --st-over:#ff6b6b;
+  --st-susp:#9e9ea7;
+  --st-edit:#b39dff;
+  --row-hover:rgba(138,180,248,.08);
+}
+*{box-sizing:border-box}
+body{
+  margin:0;padding:24px 20px 70px;
+  background:var(--page);
+  font-family:var(--fqa-font);color:var(--ink);
+  -webkit-font-smoothing:antialiased;
+}
+h1{font-size:19px;margin:0 0 5px;letter-spacing:-.2px}
+.sub{font-size:13px;color:var(--ink-2);margin:0 0 16px;line-height:1.65;max-width:1180px}
+.sub b{color:var(--ink)}
+.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 18px}
+.tgl{
+  display:inline-flex;align-items:center;gap:7px;
+  padding:7px 13px;border:1px solid var(--fqa-outline);border-radius:999px;
+  background:var(--card-bg);color:var(--ink-2);
+  font-family:inherit;font-size:12.5px;font-weight:600;cursor:pointer;
+  transition:.2s var(--fqa-ease);
+}
+.tgl:hover{border-color:color-mix(in srgb,var(--fqa-primary) 45%,transparent);color:var(--fqa-primary)}
+.tgl.on{background:var(--fqa-primary);border-color:var(--fqa-primary);color:var(--fqa-on-primary)}
+
+/* ---------- 顶部方案选择卡 ---------- */
+.picks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;max-width:1180px;margin:0 0 18px}
+.pick{
+  text-align:left;font-family:inherit;cursor:pointer;
+  background:var(--card-bg);border:1px solid var(--fqa-outline);border-radius:16px;
+  padding:13px 14px 12px;color:var(--ink);
+  transition:.22s var(--fqa-ease);position:relative;
+}
+.pick:hover{border-color:color-mix(in srgb,var(--fqa-primary) 45%,transparent);transform:translateY(-1px)}
+.pick.on{border:2px solid var(--fqa-primary);padding:12px 13px 11px;background:color-mix(in srgb,var(--fqa-primary) 5%,var(--card-bg))}
+.pick .ph{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.pick .k{
+  width:20px;height:20px;border-radius:6px;flex-shrink:0;
+  background:var(--fqa-container);color:var(--fqa-primary);
+  font-size:11.5px;font-weight:800;display:flex;align-items:center;justify-content:center;
+}
+.pick.on .k{background:var(--fqa-primary);color:var(--fqa-on-primary)}
+.pick .nm{font-size:13.5px;font-weight:700;letter-spacing:-.1px}
+.pick .ds{font-size:11.5px;color:var(--ink-3);line-height:1.55;margin:0 0 9px;min-height:34px}
+.pick svg{display:block;width:100%;height:54px}
+.pick .sk{fill:none;stroke:currentColor;stroke-width:1.2;opacity:.55}
+.pick .skf{fill:currentColor;opacity:.16}
+.pick .skb{fill:currentColor;opacity:.3}
+
+/* ---------- 画布 ---------- */
+.stage{
+  max-width:1180px;margin:0 0 16px;padding:20px;
+  background:var(--page-2);border-radius:22px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35);
+}
+html[data-theme="dark"] .stage{box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}
+.dlg{
+  width:1140px;height:700px;margin:0 auto;
+  background:var(--fqa-surface);
+  border-radius:20px;box-shadow:var(--fqa-elev-3);
+  display:flex;flex-direction:column;overflow:hidden;
+  font-size:13px;
+}
+.dlg-head{
+  display:flex;align-items:center;gap:12px;
+  padding:0 18px;height:58px;flex-shrink:0;
+  border-bottom:1px solid var(--fqa-outline-2);
+  background:color-mix(in srgb,var(--fqa-primary) 3%,var(--fqa-surface));
+}
+.dlg-title{font-size:17px;font-weight:700;letter-spacing:-.2px;display:flex;align-items:baseline;gap:9px}
+.dlg-title small{font-size:12px;font-weight:500;color:var(--ink-3);letter-spacing:0}
+.dlg-head .sp{flex:1}
+.icon-btn{
+  width:32px;height:32px;border-radius:9px;border:none;background:transparent;color:var(--ink-2);
+  display:flex;align-items:center;justify-content:center;cursor:pointer;
+}
+.icon-btn:hover{background:var(--fqa-surface-dim);color:var(--ink)}
+.icon-btn svg{width:16px;height:16px;fill:currentColor}
+
+/* 工具条 */
+.tools{display:flex;align-items:center;gap:10px;padding:12px 18px 10px;flex-shrink:0}
+.search{
+  display:flex;align-items:center;gap:7px;height:34px;padding:0 12px;
+  border:1px solid var(--fqa-outline);border-radius:999px;background:var(--fqa-surface);
+  width:270px;color:var(--ink-3);font-size:12.5px;
+}
+.search svg{width:14px;height:14px;fill:currentColor;flex-shrink:0}
+.chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.chip{
+  height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--fqa-outline);
+  background:var(--fqa-surface);color:var(--ink-2);
+  font-size:12.5px;font-weight:600;display:inline-flex;align-items:center;gap:6px;cursor:pointer;
+  white-space:nowrap;
+}
+.chip b{font-weight:700;color:var(--ink-3);font-size:11.5px}
+.chip:hover{border-color:color-mix(in srgb,var(--fqa-primary) 45%,transparent);color:var(--fqa-primary)}
+.chip.on{background:var(--fqa-primary);border-color:var(--fqa-primary);color:var(--fqa-on-primary)}
+.chip.on b{color:rgba(255,255,255,.75)}
+.chip.soft{background:var(--fqa-tonal);border-color:transparent;color:var(--fqa-primary)}
+.btn{
+  height:32px;padding:0 14px;border:none;border-radius:10px;cursor:pointer;
+  background:var(--fqa-primary);color:var(--fqa-on-primary);
+  font-family:inherit;font-size:12.5px;font-weight:700;display:inline-flex;align-items:center;gap:6px;
+}
+.btn.ghost{background:var(--fqa-tonal);color:var(--fqa-primary)}
+.btn.line{background:transparent;border:1px solid var(--fqa-outline);color:var(--ink-2)}
+.btn.danger{background:transparent;border:1px solid color-mix(in srgb,var(--st-over) 40%,transparent);color:var(--st-over)}
+.btn.sm{height:28px;padding:0 11px;font-size:12px;border-radius:8px}
+.btn svg{width:13px;height:13px;fill:currentColor}
+
+/* 状态色点 / 胶囊 */
+.dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;display:inline-block}
+.dot.n{background:var(--st-new)}
+.dot.l{background:var(--st-learn)}
+.dot.r{background:var(--st-review)}
+.dot.o{background:var(--st-over)}
+.dot.s{background:var(--st-susp)}
+.tag-st{
+  display:inline-flex;align-items:center;gap:5px;height:20px;padding:0 7px;border-radius:6px;
+  font-size:11px;font-weight:700;white-space:nowrap;
+}
+.tag-st.n{background:color-mix(in srgb,var(--st-new) 12%,transparent);color:var(--st-new)}
+.tag-st.l{background:color-mix(in srgb,var(--st-learn) 14%,transparent);color:var(--st-learn)}
+.tag-st.r{background:color-mix(in srgb,var(--st-review) 13%,transparent);color:var(--st-review)}
+.tag-st.s{background:color-mix(in srgb,var(--st-susp) 14%,transparent);color:var(--st-susp)}
+.tag-st.e{background:color-mix(in srgb,var(--st-edit) 12%,transparent);color:var(--st-edit)}
+.chk{
+  width:16px;height:16px;border-radius:5px;border:1.6px solid var(--fqa-outline);
+  display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;background:var(--fqa-surface);
+}
+.chk.on{background:var(--fqa-primary);border-color:var(--fqa-primary)}
+.chk.on::after{content:"";width:9px;height:5px;border-left:2px solid #fff;border-bottom:2px solid #fff;transform:rotate(-45deg) translateY(-1px)}
+html[data-theme="dark"] .chk.on::after{border-color:#0b1c33}
+
+/* 底部批量条 */
+.batch{
+  display:flex;align-items:center;gap:10px;flex-shrink:0;
+  height:56px;padding:0 18px;
+  border-top:1px solid var(--fqa-outline-2);
+  background:color-mix(in srgb,var(--fqa-primary) 5%,var(--fqa-surface));
+}
+.batch .cnt{font-size:12.5px;font-weight:700;color:var(--fqa-primary);display:flex;align-items:center;gap:7px}
+.batch .cnt i{font-style:normal;color:var(--ink-3);font-weight:500}
+
+/* ================= 方案 A：卡片行 ================= */
+.a-body{flex:1;overflow:hidden;padding:4px 10px 0 18px}
+.a-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:2px 8px 14px 0}
+.kpi{
+  border-radius:14px;padding:10px 13px;background:var(--fqa-surface-dim);
+  display:flex;flex-direction:column;gap:2px;border:1px solid transparent;
+}
+.kpi.sel{border-color:color-mix(in srgb,var(--fqa-primary) 45%,transparent);background:var(--fqa-tonal)}
+.kpi span{font-size:11.5px;color:var(--ink-3);font-weight:600}
+.kpi strong{font-size:20px;font-weight:800;letter-spacing:-.4px;line-height:1.2}
+.kpi em{font-style:normal;font-size:11px;color:var(--ink-3);margin-left:5px;font-weight:600}
+.a-list{height:calc(100% - 92px);overflow:hidden;padding-right:8px;
+  -webkit-mask-image:linear-gradient(180deg,#000 calc(100% - 26px),rgba(0,0,0,.1));
+  mask-image:linear-gradient(180deg,#000 calc(100% - 26px),rgba(0,0,0,.1));}
+.a-row{
+  display:grid;
+  grid-template-columns:22px 4px minmax(0,1fr) 92px 148px 92px;
+  grid-template-rows:auto auto auto;
+  align-items:center;column-gap:11px;row-gap:1px;
+  padding:8px 10px 8px 6px;border-radius:12px;
+}
+.a-row:hover{background:var(--row-hover)}
+.a-row.sel{background:color-mix(in srgb,var(--fqa-primary) 7%,transparent)}
+.a-row>.chk{grid-column:1;grid-row:1/4;align-self:start;margin-top:4px}
+.a-bar{grid-column:2;grid-row:1/4;align-self:stretch;width:4px;border-radius:3px;background:var(--st-new)}
+.a-bar.l{background:var(--st-learn)}
+.a-bar.r{background:var(--st-review)}
+.a-bar.s{background:var(--st-susp)}
+/* 用 display:contents 把三行内容直接放进行网格，答案才能横跨到指标列 */
+.a-main{display:contents}
+.a-src{grid-column:3;grid-row:1;font-size:11px;color:var(--ink-3);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.a-q{grid-column:3/6;grid-row:2;font-size:13.5px;font-weight:600;line-height:1.45;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.a-a{grid-column:3/6;grid-row:3;margin-top:2px;
+  font-size:12px;color:var(--ink-2);line-height:1.55;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.a-due{grid-column:4;grid-row:1;justify-self:start;font-size:12px;font-weight:700;display:flex;align-items:center;gap:6px}
+.a-due.now{color:var(--st-learn)}
+.a-due.over{color:var(--st-over)}
+.a-due.future{color:var(--ink-3);font-weight:600}
+.a-met{grid-column:5;grid-row:1;display:flex;gap:5px;flex-wrap:nowrap;overflow:hidden}
+.pill{
+  font-size:11px;padding:2px 7px;border-radius:6px;background:var(--fqa-surface-dim);
+  color:var(--ink-2);white-space:nowrap;font-weight:600;
+}
+.pill b{color:var(--ink);font-weight:700}
+.a-acts{grid-column:6;grid-row:1/4;align-self:center;display:flex;gap:4px;justify-content:flex-end;opacity:.35}
+.a-row:hover .a-acts{opacity:1}
+.a-acts .rb{
+  width:26px;height:26px;border-radius:8px;border:none;background:var(--fqa-surface-dim);color:var(--ink-2);
+  display:flex;align-items:center;justify-content:center;cursor:pointer;
+}
+.a-acts .rb:hover{background:var(--fqa-container);color:var(--fqa-primary)}
+.a-acts .rb svg{width:13px;height:13px;fill:currentColor}
+
+/* ================= 方案 B：表格 ================= */
+.b-head{display:flex;align-items:center;gap:8px;padding:0 18px 8px;flex-shrink:0}
+.b-wrap{flex:1;overflow:hidden;margin:0 18px;border:1px solid var(--fqa-outline-2);border-radius:14px;position:relative}
+table{width:100%;border-collapse:collapse;table-layout:fixed}
+thead th{
+  height:36px;background:var(--fqa-surface-dim);color:var(--ink-3);
+  font-size:11.5px;font-weight:700;text-align:left;padding:0 8px;white-space:nowrap;
+  border-bottom:1px solid var(--fqa-outline-2);
+}
+thead th:first-child{border-radius:14px 0 0 0}
+thead th:last-child{border-radius:0 14px 0 0}
+thead th .arw{font-size:9px;opacity:.6;margin-left:3px}
+tbody td{
+  height:47px;padding:0 8px;border-bottom:1px solid var(--fqa-outline-2);
+  font-size:12.5px;color:var(--ink-2);vertical-align:middle;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+tbody tr:hover td{background:var(--row-hover)}
+tbody tr.sel td{background:color-mix(in srgb,var(--fqa-primary) 7%,transparent)}
+tbody tr:last-child td{border-bottom:none}
+.t-q{color:var(--ink);font-weight:600;font-size:13px;display:block;overflow:hidden;text-overflow:ellipsis}
+.t-src{color:var(--ink-3);font-size:11px;display:block;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+.num{font-variant-numeric:tabular-nums;font-weight:600;color:var(--ink)}
+.bar{height:5px;border-radius:3px;background:var(--fqa-surface-dim);width:52px;overflow:hidden;display:inline-block;vertical-align:middle}
+.bar i{display:block;height:100%;border-radius:3px;background:var(--st-review)}
+.bar i.warn{background:var(--st-learn)}
+.colpop{
+  position:absolute;right:8px;top:42px;width:186px;z-index:5;
+  background:var(--card-bg);border:1px solid var(--fqa-outline);border-radius:12px;
+  box-shadow:var(--fqa-elev-3);padding:9px 11px;
+}
+.colpop h4{margin:0 0 7px;font-size:11.5px;color:var(--ink-3);font-weight:700;letter-spacing:.2px}
+.colpop label{display:flex;align-items:center;gap:8px;font-size:12px;padding:4px 0;color:var(--ink-2)}
+.colpop .chk{width:14px;height:14px;border-radius:4px}
+.colpop .chk.on::after{width:7px;height:4px}
+
+/* ================= 方案 C：卡片墙 ================= */
+.c-grid{
+  flex:1;overflow:hidden;padding:2px 18px 0;
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-content:start;
+}
+.gcard{
+  border:1px solid var(--fqa-outline-2);border-radius:16px;padding:11px 12px 10px;
+  background:var(--fqa-surface);display:flex;flex-direction:column;gap:7px;position:relative;
+  box-shadow:var(--fqa-elev-1);
+}
+.gcard.sel{border-color:var(--fqa-primary);border-width:2px;padding:10px 11px 9px;background:color-mix(in srgb,var(--fqa-primary) 4%,var(--fqa-surface))}
+.g-top{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--ink-3);font-weight:600}
+.g-top .sp{flex:1}
+.g-q{font-size:13px;font-weight:700;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:39px}
+.g-a{font-size:11.5px;color:var(--ink-3);line-height:1.55;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.g-img{height:46px;border-radius:9px;background:repeating-linear-gradient(45deg,var(--fqa-surface-dim),var(--fqa-surface-dim) 7px,transparent 7px,transparent 14px);border:1px dashed var(--fqa-outline);display:flex;align-items:center;justify-content:center;color:var(--ink-3);font-size:11px;font-weight:600}
+.g-foot{display:flex;align-items:center;gap:6px;padding-top:7px;border-top:1px solid var(--fqa-outline-2);font-size:11px;color:var(--ink-3);font-weight:600}
+.g-foot .sp{flex:1}
+.g-ops{position:absolute;right:10px;top:34px;display:flex;gap:4px;opacity:0;transition:.16s}
+.gcard:hover .g-ops{opacity:1}
+.g-ops i{
+  width:24px;height:24px;border-radius:7px;background:var(--card-bg);border:1px solid var(--fqa-outline);
+  display:flex;align-items:center;justify-content:center;color:var(--ink-2);font-style:normal;font-size:11px;
+  box-shadow:var(--fqa-elev-1);font-weight:700;
+}
+
+/* ================= 方案 D：左列表 + 详情 ================= */
+.d-body{flex:1;display:grid;grid-template-columns:300px minmax(0,1fr) 292px;overflow:hidden}
+.d-col{padding:10px 12px;overflow:hidden}
+.d-col.mid{border-left:1px solid var(--fqa-outline-2);border-right:1px solid var(--fqa-outline-2);padding:16px 22px;background:color-mix(in srgb,var(--fqa-primary) 3%,var(--fqa-surface))}
+.d-search{display:flex;align-items:center;gap:6px;height:30px;padding:0 10px;border:1px solid var(--fqa-outline);border-radius:9px;color:var(--ink-3);font-size:12px;margin-bottom:8px}
+.d-search svg{width:13px;height:13px;fill:currentColor}
+.d-item{display:grid;grid-template-columns:8px minmax(0,1fr);gap:8px;padding:8px 9px;border-radius:10px;align-items:start}
+.d-item:hover{background:var(--fqa-surface-dim)}
+.d-item.on{background:var(--fqa-tonal);box-shadow:inset 3px 0 0 var(--fqa-primary)}
+.d-item .qq{font-size:12.5px;font-weight:600;line-height:1.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.d-item .mm{font-size:10.5px;color:var(--ink-3);margin-top:2px;display:flex;gap:7px}
+.d-item .dt{width:8px;height:8px;border-radius:50%;margin-top:5px;background:var(--st-review)}
+.pv-label{font-size:11px;font-weight:700;color:var(--ink-3);letter-spacing:.3px;margin:0 0 7px}
+.pv-card{
+  background:var(--fqa-surface);border:1px solid var(--fqa-outline-2);border-radius:16px;
+  padding:16px 18px;box-shadow:var(--fqa-elev-1);margin-bottom:12px;
+}
+.pv-card .line{height:9px;border-radius:5px;background:var(--fqa-surface-dim);margin-bottom:9px}
+.pv-card .line.w80{width:80%}
+.pv-card .line.w60{width:60%}
+.pv-card .line.w45{width:45%}
+.pv-card .hl{
+  background:color-mix(in srgb,var(--fqa-primary) 20%,transparent);
+  border-bottom:2px solid var(--fqa-primary);border-radius:3px;color:var(--ink);font-weight:700;
+}
+.pv-txt{font-size:13.5px;line-height:1.85;color:var(--ink);margin:0 0 10px}
+.pv-txt.small{font-size:12.5px;color:var(--ink-2)}
+.ins-row{display:flex;align-items:center;justify-content:space-between;padding:6px 0;font-size:12px;border-bottom:1px dashed var(--fqa-outline-2)}
+.ins-row:last-of-type{border-bottom:none}
+.ins-row span{color:var(--ink-3);font-weight:600}
+.ins-row b{font-weight:700;font-variant-numeric:tabular-nums}
+.ins-sec{font-size:11px;font-weight:700;color:var(--ink-3);letter-spacing:.3px;margin:12px 0 6px}
+.mini-chips{display:flex;flex-wrap:wrap;gap:5px}
+.mini-chips span{font-size:11px;padding:3px 8px;border-radius:6px;background:var(--fqa-surface-dim);color:var(--ink-2);font-weight:600}
+.mini-chips span.p{background:var(--fqa-tonal);color:var(--fqa-primary)}
+.ins-acts{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:14px}
+
+/* ---------- 说明区 ---------- */
+.notes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;max-width:1180px}
+.note{background:var(--card-bg);border:1px solid var(--fqa-outline);border-radius:14px;padding:12px 14px;font-size:12px;line-height:1.8;color:var(--ink-2)}
+.note h3{margin:0 0 6px;font-size:12.5px;color:var(--ink);display:flex;align-items:center;gap:6px}
+.note ul{margin:0;padding-left:16px}
+.note li{margin:1px 0}
+.note b{color:var(--ink)}
+.pro{color:#2e7d32}
+.con{color:#c62828}
+html[data-theme="dark"] .pro{color:#7bd88f}
+html[data-theme="dark"] .con{color:#ff8a8a}
+.note code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11px;background:var(--fqa-surface-dim);padding:1px 5px;border-radius:4px;color:var(--ink)}
+.hidden{display:none !important}
+</style>
+</head>
+<body>
+
+<h1>闪卡管理 · 四套界面方案</h1>
+<p class="sub">对照你截图的思源原生「管理」弹窗重做：原生只给了 <b>一个表格 + 一排按钮</b>，插件要做的是「管理」这件事本身——找得到、看得懂、改得动、批量处理。</p>
+
+<div class="toolbar">
+  <button class="tgl on" id="themeBtn"><span id="themeIcon">◐</span> 深色预览</button>
+  <span style="font-size:12px;color:var(--ink-3)">点击上方方案卡切换 · 数据是假的，尺寸/配色/间距按插件真实令牌画</span>
+</div>
+
+<div class="picks" id="picks">
+  <button class="pick on" data-k="a">
+    <div class="ph"><span class="k">A</span><span class="nm">驾驶舱</span></div>
+    <p class="ds">统计卡 + 卡片行，状态一眼可见，操作悬停才出现</p>
+    <svg viewBox="0 0 240 54" preserveAspectRatio="none">
+      <rect class="sk" x="2" y="2" width="236" height="12" rx="4"/>
+      <rect class="skb" x="6" y="5" width="52" height="6" rx="3"/>
+      <rect class="skb" x="64" y="5" width="52" height="6" rx="3"/>
+      <rect class="skb" x="122" y="5" width="52" height="6" rx="3"/>
+      <rect class="skb" x="180" y="5" width="52" height="6" rx="3"/>
+      <rect class="sk" x="2" y="20" width="236" height="14" rx="5"/>
+      <rect class="skf" x="8" y="24" width="120" height="6" rx="3"/>
+      <rect class="sk" x="2" y="38" width="236" height="14" rx="5"/>
+      <rect class="skf" x="8" y="42" width="140" height="6" rx="3"/>
+    </svg>
+  </button>
+  <button class="pick" data-k="b">
+    <div class="ph"><span class="k">B</span><span class="nm">增强表格</span></div>
+    <p class="ds">保留原生的列对齐与扫读习惯，换皮 + 排序 + 列显隐</p>
+    <svg viewBox="0 0 240 54" preserveAspectRatio="none">
+      <rect class="sk" x="2" y="2" width="236" height="12" rx="4"/>
+      <rect class="skb" x="6" y="5" width="90" height="6" rx="3"/>
+      <rect class="sk" x="2" y="18" width="236" height="34" rx="4"/>
+      <rect class="skf" x="8" y="22" width="110" height="4" rx="2"/>
+      <rect class="skf" x="150" y="22" width="34" height="4" rx="2"/>
+      <rect class="skf" x="196" y="22" width="34" height="4" rx="2"/>
+      <rect class="skf" x="8" y="32" width="120" height="4" rx="2"/>
+      <rect class="skf" x="150" y="32" width="34" height="4" rx="2"/>
+      <rect class="skf" x="196" y="32" width="34" height="4" rx="2"/>
+      <rect class="skf" x="8" y="42" width="96" height="4" rx="2"/>
+      <rect class="skf" x="150" y="42" width="34" height="4" rx="2"/>
+      <rect class="skf" x="196" y="42" width="34" height="4" rx="2"/>
+    </svg>
+  </button>
+  <button class="pick" data-k="c">
+    <div class="ph"><span class="k">C</span><span class="nm">卡片墙</span></div>
+    <p class="ds">每张卡一小块，题干答案都能看见，图文卡最舒服</p>
+    <svg viewBox="0 0 240 54" preserveAspectRatio="none">
+      <rect class="sk" x="2" y="2" width="236" height="10" rx="4"/>
+      <rect class="skb" x="6" y="4.5" width="70" height="5" rx="2.5"/>
+      <rect class="sk" x="2" y="16" width="74" height="36" rx="5"/>
+      <rect class="sk" x="83" y="16" width="74" height="36" rx="5"/>
+      <rect class="sk" x="164" y="16" width="74" height="36" rx="5"/>
+      <rect class="skf" x="8" y="22" width="50" height="4" rx="2"/>
+      <rect class="skf" x="89" y="22" width="44" height="4" rx="2"/>
+      <rect class="skf" x="170" y="22" width="54" height="4" rx="2"/>
+      <rect class="skf" x="8" y="31" width="40" height="4" rx="2"/>
+      <rect class="skf" x="89" y="31" width="52" height="4" rx="2"/>
+      <rect class="skf" x="170" y="31" width="38" height="4" rx="2"/>
+    </svg>
+  </button>
+  <button class="pick" data-k="d">
+    <div class="ph"><span class="k">D</span><span class="nm">工作台</span></div>
+    <p class="ds">左列表、中预览、右参数，逐张精修不用开编辑</p>
+    <svg viewBox="0 0 240 54" preserveAspectRatio="none">
+      <rect class="sk" x="2" y="2" width="236" height="10" rx="4"/>
+      <rect class="sk" x="2" y="16" width="66" height="36" rx="4"/>
+      <rect class="skf" x="8" y="21" width="50" height="4" rx="2"/>
+      <rect class="skf" x="8" y="29" width="42" height="4" rx="2"/>
+      <rect class="skf" x="8" y="37" width="46" height="4" rx="2"/>
+      <rect class="sk" x="74" y="16" width="94" height="36" rx="4"/>
+      <rect class="skf" x="80" y="23" width="70" height="5" rx="2.5"/>
+      <rect class="skf" x="80" y="33" width="56" height="5" rx="2.5"/>
+      <rect class="sk" x="174" y="16" width="64" height="36" rx="4"/>
+      <rect class="skf" x="180" y="21" width="48" height="4" rx="2"/>
+      <rect class="skf" x="180" y="29" width="40" height="4" rx="2"/>
+      <rect class="skf" x="180" y="37" width="44" height="4" rx="2"/>
+    </svg>
+  </button>
+</div>
+
+<div class="stage">
+  <!-- ============ A ============ -->
+  <div class="dlg" id="pa">
+    <div class="dlg-head">
+      <div class="dlg-title">闪卡管理 <small>共 1,284 张 · 87 张到期</small></div>
+      <div class="sp"></div>
+      <button class="btn ghost sm">开始复习</button>
+      <button class="icon-btn" title="刷新"><svg viewBox="0 0 24 24"><path d="M12 5V2L8 6l4 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg></button>
+      <button class="icon-btn" title="关闭"><svg viewBox="0 0 24 24"><path d="M18.3 5.7 12 12l6.3 6.3-1.4 1.4L10.6 13.4 5.7 18.3 4.3 16.9 10.6 10.6 4.3 4.3 5.7 2.9 12 9.2l4.9-4.9z"/></svg></button>
+    </div>
+    <div class="tools">
+      <div class="search"><svg viewBox="0 0 24 24"><path d="M10 2a8 8 0 1 1-4.9 14.3l-3.4 3.4-1.4-1.4 3.4-3.4A8 8 0 0 1 10 2zm0 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12z"/></svg>搜索题目 / 答案 / 来源文档</div>
+      <div class="chips">
+        <span class="chip on">全部 <b>1284</b></span>
+        <span class="chip">新卡 <b>213</b></span>
+        <span class="chip">学习中 <b>46</b></span>
+        <span class="chip">待复习 <b>87</b></span>
+        <span class="chip">已暂停 <b>12</b></span>
+        <span class="chip">待编辑 <b>5</b></span>
+      </div>
+      <div class="sp" style="flex:1"></div>
+      <span class="chip soft">按来源分组 ▾</span>
+      <span class="chip soft">排序：到期 ↑</span>
+    </div>
+    <div class="a-body">
+      <div class="a-kpis">
+        <div class="kpi sel"><span>今日到期</span><strong>87<em>张</em></strong></div>
+        <div class="kpi"><span>新卡积压</span><strong>213<em>张</em></strong></div>
+        <div class="kpi"><span>本月已复习</span><strong>1,042<em>次</em></strong></div>
+        <div class="kpi"><span>平均留存</span><strong>86<em>%</em></strong></div>
+      </div>
+      <div class="a-list">
+        <div class="a-row sel">
+          <span class="chk on"></span><span class="a-bar r"></span>
+          <div class="a-main">
+            <div class="a-src">📄 思考/投资体系 · 我从散户开始进阶的第一课</div>
+            <div class="a-q">长线的选股思路是什么？是企业的什么特征？</div>
+            <div class="a-a">答案：看生意模式与护城河——十年后这门生意还在不在、还能不能提价、要不要不断投入重资产才能维持份额；能一句话说清「它凭什么一直赚钱」的，才值得进自选池。</div>
+          </div>
+          <div class="a-due over">● 逾期 3 天</div>
+          <div class="a-met"><span class="pill">间隔 <b>18天</b></span><span class="pill">复习 <b>6</b></span><span class="pill">遗忘 <b>1</b></span></div>
+          <div class="a-acts">
+            <button class="rb" title="复习"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>
+            <button class="rb" title="定位原文"><svg viewBox="0 0 24 24"><path d="M10 17l5-5-5-5v10z"/></svg></button>
+            <button class="rb" title="暂停"><svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+          </div>
+        </div>
+        <div class="a-row">
+          <span class="chk"></span><span class="a-bar n"></span>
+          <div class="a-main">
+            <div class="a-src">📄 思考/投资体系 · 3、区分「我必须做」和「我可以做」</div>
+            <div class="a-q">三、守护真重要：建立「不可侵犯」的边界，指的是什么？</div>
+            <div class="a-a">答案：把不可让渡的底线写下来——健康、家人、信誉，先守住这三条再谈扩张；边界不是限制，是把精力锁在真正重要的事上。</div>
+          </div>
+          <div class="a-due future">— · 新卡</div>
+          <div class="a-met"><span class="pill">间隔 <b>—</b></span><span class="pill">复习 <b>0</b></span><span class="pill">遗忘 <b>0</b></span></div>
+          <div class="a-acts">
+            <button class="rb"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>
+            <button class="rb"><svg viewBox="0 0 24 24"><path d="M10 17l5-5-5-5v10z"/></svg></button>
+            <button class="rb"><svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+          </div>
+        </div>
+        <div class="a-row sel">
+          <span class="chk on"></span><span class="a-bar l"></span>
+          <div class="a-main">
+            <div class="a-src">📄 思考/投资体系 · 一、核心命题</div>
+            <div class="a-q">Q：什么是「内耗」？作者如何定义它与行动的关系？</div>
+            <div class="a-a">答案：内耗是尚未发生、也未必会发生的消耗；作者认为行动是唯一的解药，因为行动会把「想象的灾难」换成「具体的下一步」。</div>
+          </div>
+          <div class="a-due now">● 今天</div>
+          <div class="a-met"><span class="pill">间隔 <b>1天</b></span><span class="pill">复习 <b>2</b></span><span class="pill">遗忘 <b>0</b></span></div>
+          <div class="a-acts">
+            <button class="rb"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>
+            <button class="rb"><svg viewBox="0 0 24 24"><path d="M10 17l5-5-5-5v10z"/></svg></button>
+            <button class="rb"><svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+          </div>
+        </div>
+        <div class="a-row">
+          <span class="chk"></span><span class="a-bar r"></span>
+          <div class="a-main">
+            <div class="a-src">📄 思考/投资体系 · 二、看热点，看主线</div>
+            <div class="a-q">三、看成交额，看主力动向，为什么先看量再看价？</div>
+            <div class="a-a">答案：量是资金的脚印，价是结果；先有量能放大，价格才有持续性，顺序反过来就会把「诱多」当成「启动」。</div>
+          </div>
+          <div class="a-due now">● 今天</div>
+          <div class="a-met"><span class="pill">间隔 <b>7天</b></span><span class="pill">复习 <b>3</b></span><span class="pill">遗忘 <b>0</b></span></div>
+          <div class="a-acts">
+            <button class="rb"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>
+            <button class="rb"><svg viewBox="0 0 24 24"><path d="M10 17l5-5-5-5v10z"/></svg></button>
+            <button class="rb"><svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+          </div>
+        </div>
+        <div class="a-row">
+          <span class="chk"></span><span class="a-bar r"></span>
+          <div class="a-main">
+            <div class="a-src">📄 思考/投资体系 · 表现</div>
+            <div class="a-q">缺乏坚持没有锚点，没有形成「复盘—修正」的闭环怎么办？</div>
+            <div class="a-a">答案：先定一个最小可执行的复盘动作（每天三行），把「复盘—修正」做成闭环，再谈长期主义才有落点。</div>
+          </div>
+          <div class="a-due future">11/7 已过</div>
+          <div class="a-met"><span class="pill">间隔 <b>21天</b></span><span class="pill">复习 <b>9</b></span><span class="pill">遗忘 <b>2</b></span></div>
+          <div class="a-acts">
+            <button class="rb"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>
+            <button class="rb"><svg viewBox="0 0 24 24"><path d="M10 17l5-5-5-5v10z"/></svg></button>
+            <button class="rb"><svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+          </div>
+        </div>
+        <div class="a-row">
+          <span class="chk"></span><span class="a-bar s"></span>
+          <div class="a-main">
+            <div class="a-src">📄 思考/投资体系 · 成功法则</div>
+            <div class="a-q">新车型别碰，性价比低的不要，这条为什么是「机会筛选」？</div>
+            <div class="a-a">答案：它筛掉的不是机会，而是自己控制不了的风险；不能定价的风险，收益再高也只是赌一把。</div>
+          </div>
+          <div class="a-due future">已暂停</div>
+          <div class="a-met"><span class="pill">间隔 <b>—</b></span><span class="pill">复习 <b>0</b></span><span class="pill">遗忘 <b>0</b></span></div>
+          <div class="a-acts">
+            <button class="rb"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>
+            <button class="rb"><svg viewBox="0 0 24 24"><path d="M10 17l5-5-5-5v10z"/></svg></button>
+            <button class="rb"><svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+          </div>
+        </div>
+        <div class="a-row">
+          <span class="chk"></span><span class="a-bar n"></span>
+          <div class="a-main">
+            <div class="a-src">📄 思考/投资体系 · 四、氛围营造</div>
+            <div class="a-q">五、特殊场景处理：女宾陪酒时该怎么接话？</div>
+            <div class="a-a">答案：先接住场面（敬一杯、夸一句），再把话头交回主人；不抢戏、不冷场，也不替别人做决定。</div>
+          </div>
+          <div class="a-due future">— · 新卡</div>
+          <div class="a-met"><span class="pill">间隔 <b>—</b></span><span class="pill">复习 <b>0</b></span><span class="pill">遗忘 <b>0</b></span></div>
+          <div class="a-acts">
+            <button class="rb"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>
+            <button class="rb"><svg viewBox="0 0 24 24"><path d="M10 17l5-5-5-5v10z"/></svg></button>
+            <button class="rb"><svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="batch">
+      <span class="cnt">已选 2 张 <i>· 共 1,284 张</i></span>
+      <div style="flex:1"></div>
+      <button class="btn sm">开始复习</button>
+      <button class="btn line sm">加入复习集</button>
+      <button class="btn line sm">暂停</button>
+      <button class="btn line sm">埋藏</button>
+      <button class="btn danger sm">删除</button>
+    </div>
+  </div>
+
+  <!-- ============ B ============ -->
+  <div class="dlg hidden" id="pb">
+    <div class="dlg-head">
+      <div class="dlg-title">闪卡管理 <small>共 1,284 张 · 87 张到期</small></div>
+      <div class="sp"></div>
+      <button class="btn ghost sm">开始复习</button>
+      <button class="icon-btn"><svg viewBox="0 0 24 24"><path d="M12 5V2L8 6l4 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg></button>
+      <button class="icon-btn"><svg viewBox="0 0 24 24"><path d="M18.3 5.7 12 12l6.3 6.3-1.4 1.4L10.6 13.4 5.7 18.3 4.3 16.9 10.6 10.6 4.3 4.3 5.7 2.9 12 9.2l4.9-4.9z"/></svg></button>
+    </div>
+    <div class="tools" style="padding-bottom:8px">
+      <div class="search" style="width:240px"><svg viewBox="0 0 24 24"><path d="M10 2a8 8 0 1 1-4.9 14.3l-3.4 3.4-1.4-1.4 3.4-3.4A8 8 0 0 1 10 2zm0 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12z"/></svg>搜索题目</div>
+      <div class="chips">
+        <span class="chip on">全部</span>
+        <span class="chip">疑难</span>
+        <span class="chip">已暂停</span>
+        <span class="chip">待编辑</span>
+        <span class="chip">已埋藏</span>
+        <span class="chip">新卡</span>
+      </div>
+      <div style="flex:1"></div>
+      <span class="chip soft">来源：全部笔记本 ▾</span>
+      <span class="chip soft">复习集：全部 ▾</span>
+    </div>
+    <div class="b-head">
+      <label style="display:flex;align-items:center;gap:7px;font-size:12px;color:var(--ink-2);font-weight:600">
+        <span class="chk"></span>全选本页 <span style="color:var(--ink-3);font-weight:400">已选 0 / 1,284</span>
+      </label>
+      <div style="flex:1"></div>
+      <span class="chip" style="height:28px">▤ 列设置</span>
+      <span class="chip" style="height:28px">导出 CSV</span>
+    </div>
+    <div class="b-wrap">
+      <table>
+        <colgroup>
+          <col style="width:38px"><col><col style="width:100px"><col style="width:62px"><col style="width:66px">
+          <col style="width:80px"><col style="width:64px"><col style="width:132px"><col style="width:40px">
+        </colgroup>
+        <thead>
+          <tr>
+            <th style="text-align:center">☑</th>
+            <th>题目 <span class="arw">▲</span></th>
+            <th>到期 <span class="arw">▲</span></th>
+            <th>复习</th>
+            <th>间隔</th>
+            <th>稳定度</th>
+            <th>难度</th>
+            <th>所属复习集</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="sel">
+            <td style="text-align:center"><span class="chk on"></span></td>
+            <td><span class="t-q">长线的选股思路是什么？是企业的什么特征？</span><span class="t-src">思考/投资体系 · 我从散户开始进阶的第一课</span></td>
+            <td style="color:var(--st-over);font-weight:700">逾期 3 天</td>
+            <td class="num">6</td>
+            <td class="num">18 天</td>
+            <td><span class="bar"><i style="width:72%"></i></span></td>
+            <td class="num">6.49</td>
+            <td><span class="tag-st r">我的全部卡</span></td>
+            <td style="text-align:center;color:var(--ink-3)">⋯</td>
+          </tr>
+          <tr class="sel">
+            <td style="text-align:center"><span class="chk on"></span></td>
+            <td><span class="t-q">什么是「内耗」？作者如何定义它与行动的关系？</span><span class="t-src">思考/投资体系 · 一、核心命题</span></td>
+            <td style="color:var(--st-learn);font-weight:700">今天</td>
+            <td class="num">2</td>
+            <td class="num">1 天</td>
+            <td><span class="bar"><i class="warn" style="width:8%"></i></span></td>
+            <td class="num">5.12</td>
+            <td><span class="tag-st n">投资类</span></td>
+            <td style="text-align:center;color:var(--ink-3)">⋯</td>
+          </tr>
+          <tr>
+            <td style="text-align:center"><span class="chk"></span></td>
+            <td><span class="t-q">三、看成交额，看主力动向，为什么先看量再看价？</span><span class="t-src">思考/投资体系 · 二、看热点，看主线</span></td>
+            <td style="color:var(--st-learn);font-weight:700">今天</td>
+            <td class="num">3</td>
+            <td class="num">7 天</td>
+            <td><span class="bar"><i style="width:26%"></i></span></td>
+            <td class="num">7.06</td>
+            <td><span class="tag-st n">投资类</span></td>
+            <td style="text-align:center;color:var(--ink-3)">⋯</td>
+          </tr>
+          <tr>
+            <td style="text-align:center"><span class="chk"></span></td>
+            <td><span class="t-q">缺乏坚持没有锚点，没有形成「复盘—修正」的闭环怎么办？</span><span class="t-src">思考/投资体系 · 表现</span></td>
+            <td style="color:var(--ink-3)">11/27</td>
+            <td class="num">9</td>
+            <td class="num">21 天</td>
+            <td><span class="bar"><i style="width:86%"></i></span></td>
+            <td class="num">8.25</td>
+            <td><span class="tag-st r">我的全部卡</span> <span class="tag-st l">待精修</span></td>
+            <td style="text-align:center;color:var(--ink-3)">⋯</td>
+          </tr>
+          <tr>
+            <td style="text-align:center"><span class="chk"></span></td>
+            <td><span class="t-q">新车型别碰，性价比低的不要，这条为什么是「机会筛选」？</span><span class="t-src">思考/投资体系 · 成功法则</span></td>
+            <td style="color:var(--ink-3)">—</td>
+            <td class="num">0</td>
+            <td class="num">—</td>
+            <td><span class="bar"><i style="width:2%"></i></span></td>
+            <td class="num">0</td>
+            <td><span class="tag-st s">已暂停</span></td>
+            <td style="text-align:center;color:var(--ink-3)">⋯</td>
+          </tr>
+          <tr>
+            <td style="text-align:center"><span class="chk"></span></td>
+            <td><span class="t-q">五、特殊场景处理：女宾陪酒时该怎么接话？</span><span class="t-src">思考/投资体系 · 四、氛围营造</span></td>
+            <td style="color:var(--ink-3)">—</td>
+            <td class="num">0</td>
+            <td class="num">—</td>
+            <td><span class="bar"><i style="width:2%"></i></span></td>
+            <td class="num">0</td>
+            <td><span class="tag-st n">投资类</span></td>
+            <td style="text-align:center;color:var(--ink-3)">⋯</td>
+          </tr>
+          <tr>
+            <td style="text-align:center"><span class="chk"></span></td>
+            <td><span class="t-q">「不可侵犯」的边界清单里，第一条应该写什么？</span><span class="t-src">思考/投资体系 · 3、区分「我必须做」和「我可以做」</span></td>
+            <td style="color:var(--ink-3)">12/05</td>
+            <td class="num">4</td>
+            <td class="num">12 天</td>
+            <td><span class="bar"><i style="width:44%"></i></span></td>
+            <td class="num">6.88</td>
+            <td><span class="tag-st e">待编辑</span></td>
+            <td style="text-align:center;color:var(--ink-3)">⋯</td>
+          </tr>
+          <tr>
+            <td style="text-align:center"><span class="chk"></span></td>
+            <td><span class="t-q">为什么「先支付自己」排在所有支出之前？</span><span class="t-src">理财/小狗钱钱 · 第 3 章</span></td>
+            <td style="color:var(--ink-3)">12/11</td>
+            <td class="num">11</td>
+            <td class="num">35 天</td>
+            <td><span class="bar"><i style="width:96%"></i></span></td>
+            <td class="num">9.02</td>
+            <td><span class="tag-st r">我的全部卡</span></td>
+            <td style="text-align:center;color:var(--ink-3)">⋯</td>
+          </tr>
+          <tr>
+            <td style="text-align:center"><span class="chk"></span></td>
+            <td><span class="t-q">什么是「沉没成本谬误」？举一个生活里的例子</span><span class="t-src">理财/认知偏差 · 第 2 节</span></td>
+            <td style="color:var(--ink-3)">12/19</td>
+            <td class="num">7</td>
+            <td class="num">48 天</td>
+            <td><span class="bar"><i style="width:100%"></i></span></td>
+            <td class="num">4.31</td>
+            <td><span class="tag-st n">认知</span></td>
+            <td style="text-align:center;color:var(--ink-3)">⋯</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="batch">
+      <span class="cnt">已选 2 张 <i>· 共 1,284 张</i></span>
+      <div style="flex:1"></div>
+      <button class="btn sm">开始复习</button>
+      <button class="btn line sm">加入复习集</button>
+      <button class="btn line sm">暂停</button>
+      <button class="btn line sm">埋藏</button>
+      <button class="btn danger sm">删除</button>
+    </div>
+  </div>
+
+  <!-- ============ C ============ -->
+  <div class="dlg hidden" id="pc">
+    <div class="dlg-head">
+      <div class="dlg-title">闪卡管理 <small>共 1,284 张 · 87 张到期</small></div>
+      <div class="sp"></div>
+      <div class="chips" style="margin-right:6px">
+        <span class="chip on">紧凑</span><span class="chip">宽松</span>
+      </div>
+      <button class="btn ghost sm">开始复习</button>
+      <button class="icon-btn"><svg viewBox="0 0 24 24"><path d="M18.3 5.7 12 12l6.3 6.3-1.4 1.4L10.6 13.4 5.7 18.3 4.3 16.9 10.6 10.6 4.3 4.3 5.7 2.9 12 9.2l4.9-4.9z"/></svg></button>
+    </div>
+    <div class="tools">
+      <div class="search"><svg viewBox="0 0 24 24"><path d="M10 2a8 8 0 1 1-4.9 14.3l-3.4 3.4-1.4-1.4 3.4-3.4A8 8 0 0 1 10 2zm0 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12z"/></svg>搜索卡片内容</div>
+      <div class="chips">
+        <span class="chip on">全部</span><span class="chip">到期 87</span><span class="chip">新卡 213</span>
+        <span class="chip">已暂停 12</span><span class="chip">含图片 41</span>
+      </div>
+      <div style="flex:1"></div>
+      <span class="chip soft">分组：来源 ▾</span>
+    </div>
+    <div class="c-grid">
+      <div class="gcard sel">
+        <div class="g-top"><span class="tag-st r">旧卡</span><span>逾期 3 天</span><span class="sp"></span><span class="chk on"></span></div>
+        <div class="g-q">长线的选股思路是什么？是企业的什么特征？</div>
+        <div class="g-a">看生意模式与护城河，看现金流能不能持续十年…</div>
+        <div class="g-ops"><i>↗</i><i>⏸</i><i>⋯</i></div>
+        <div class="g-foot"><span>投资体系</span><span class="sp"></span><span>间隔 18天 · 复习 6</span></div>
+      </div>
+      <div class="gcard">
+        <div class="g-top"><span class="tag-st n">新卡</span><span>未开始</span><span class="sp"></span><span class="chk"></span></div>
+        <div class="g-q">三、守护真重要：建立「不可侵犯」的边界指什么？</div>
+        <div class="g-a">把不可让渡的底线写下来，先守住再谈扩张…</div>
+        <div class="g-ops"><i>↗</i><i>⏸</i><i>⋯</i></div>
+        <div class="g-foot"><span>投资体系</span><span class="sp"></span><span>间隔 — · 复习 0</span></div>
+      </div>
+      <div class="gcard">
+        <div class="g-top"><span class="tag-st l">学习中</span><span>今天</span><span class="sp"></span><span class="chk"></span></div>
+        <div class="g-q">Q：什么是「内耗」？作者如何定义它与行动的关系？</div>
+        <div class="g-a">内耗是尚未发生的消耗，行动是唯一的解药…</div>
+        <div class="g-img">含 1 张图片块</div>
+        <div class="g-foot"><span>一、核心命题</span><span class="sp"></span><span>间隔 1天 · 复习 2</span></div>
+      </div>
+      <div class="gcard">
+        <div class="g-top"><span class="tag-st s">已暂停</span><span>不计入队列</span><span class="sp"></span><span class="chk"></span></div>
+        <div class="g-q">新车型别碰，性价比低的不要，为什么算「机会筛选」？</div>
+        <div class="g-a">它筛掉的不是机会，是自己控制不了的风险…</div>
+        <div class="g-ops"><i>↗</i><i>▶</i><i>⋯</i></div>
+        <div class="g-foot"><span>成功法则</span><span class="sp"></span><span>间隔 — · 复习 0</span></div>
+      </div>
+      <div class="gcard">
+        <div class="g-top"><span class="tag-st e">待编辑</span><span>12/05</span><span class="sp"></span><span class="chk"></span></div>
+        <div class="g-q">「不可侵犯」的边界清单里，第一条应该写什么？</div>
+        <div class="g-a">备忘：答案太长，要拆成两张卡，正面只留一句…</div>
+        <div class="g-ops"><i>↗</i><i>⏸</i><i>⋯</i></div>
+        <div class="g-foot"><span>3、区分「我必须做」…</span><span class="sp"></span><span>间隔 12天 · 复习 4</span></div>
+      </div>
+      <div class="gcard">
+        <div class="g-top"><span class="tag-st r">旧卡</span><span>12/11</span><span class="sp"></span><span class="chk"></span></div>
+        <div class="g-q">为什么「先支付自己」排在所有支出之前？</div>
+        <div class="g-a">先留下未来的自己那份，剩下的才是可支配…</div>
+        <div class="g-ops"><i>↗</i><i>⏸</i><i>⋯</i></div>
+        <div class="g-foot"><span>小狗钱钱 · 第 3 章</span><span class="sp"></span><span>间隔 35天 · 复习 11</span></div>
+      </div>
+      <div class="gcard">
+        <div class="g-top"><span class="tag-st r">旧卡</span><span>12/19</span><span class="sp"></span><span class="chk"></span></div>
+        <div class="g-q">什么是「沉没成本谬误」？举一个生活里的例子</div>
+        <div class="g-a">已经花掉收不回来的钱，不该成为继续投入的理由…</div>
+        <div class="g-ops"><i>↗</i><i>⏸</i><i>⋯</i></div>
+        <div class="g-foot"><span>认知偏差 · 第 2 节</span><span class="sp"></span><span>间隔 48天 · 复习 7</span></div>
+      </div>
+      <div class="gcard">
+        <div class="g-top"><span class="tag-st n">新卡</span><span>未开始</span><span class="sp"></span><span class="chk"></span></div>
+        <div class="g-q">为什么先看现金流、再看利润表？两者的时间差意味着什么？</div>
+        <div class="g-a">利润是会计口径，现金流是生存口径…</div>
+        <div class="g-ops"><i>↗</i><i>⏸</i><i>⋯</i></div>
+        <div class="g-foot"><span>财报入门 · 第 1 节</span><span class="sp"></span><span>间隔 — · 复习 0</span></div>
+      </div>
+      <div class="gcard">
+        <div class="g-top"><span class="tag-st l">学习中</span><span>今天</span><span class="sp"></span><span class="chk"></span></div>
+        <div class="g-q">「三年后还在做同一门生意」怎么判断？</div>
+        <div class="g-a">看需求是否稳定、看客户是否复用、看技术是否被替代…</div>
+        <div class="g-ops"><i>↗</i><i>⏸</i><i>⋯</i></div>
+        <div class="g-foot"><span>竞争格局</span><span class="sp"></span><span>间隔 3天 · 复习 1</span></div>
+      </div>
+    </div>
+    <div class="batch">
+      <span class="cnt">已选 1 张 <i>· 共 1,284 张</i></span>
+      <div style="flex:1"></div>
+      <button class="btn sm">开始复习</button>
+      <button class="btn line sm">加入复习集</button>
+      <button class="btn line sm">暂停</button>
+      <button class="btn danger sm">删除</button>
+    </div>
+  </div>
+
+  <!-- ============ D ============ -->
+  <div class="dlg hidden" id="pd">
+    <div class="dlg-head">
+      <div class="dlg-title">闪卡管理 <small>1,284 张 · 选中 1 张</small></div>
+      <div class="sp"></div>
+      <button class="btn ghost sm">复习全部到期</button>
+      <button class="icon-btn"><svg viewBox="0 0 24 24"><path d="M18.3 5.7 12 12l6.3 6.3-1.4 1.4L10.6 13.4 5.7 18.3 4.3 16.9 10.6 10.6 4.3 4.3 5.7 2.9 12 9.2l4.9-4.9z"/></svg></button>
+    </div>
+    <div class="d-body">
+      <div class="d-col">
+        <div class="d-search"><svg viewBox="0 0 24 24"><path d="M10 2a8 8 0 1 1-4.9 14.3l-3.4 3.4-1.4-1.4 3.4-3.4A8 8 0 0 1 10 2zm0 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12z"/></svg>在 1,284 张里搜索</div>
+        <div class="chips" style="margin-bottom:8px">
+          <span class="chip on" style="height:26px;font-size:11.5px">到期 87</span>
+          <span class="chip" style="height:26px;font-size:11.5px">新卡</span>
+          <span class="chip" style="height:26px;font-size:11.5px">暂停</span>
+        </div>
+        <div class="d-item on">
+          <span class="dt" style="background:var(--st-over)"></span>
+          <div><div class="qq">长线的选股思路是什么？</div><div class="mm"><span>逾期 3 天</span><span>复习 6</span></div></div>
+        </div>
+        <div class="d-item">
+          <span class="dt" style="background:var(--st-learn)"></span>
+          <div><div class="qq">什么是「内耗」？</div><div class="mm"><span>今天</span><span>复习 2</span></div></div>
+        </div>
+        <div class="d-item">
+          <span class="dt" style="background:var(--st-learn)"></span>
+          <div><div class="qq">为什么先看量再看价？</div><div class="mm"><span>今天</span><span>复习 3</span></div></div>
+        </div>
+        <div class="d-item">
+          <span class="dt" style="background:var(--st-new)"></span>
+          <div><div class="qq">建立「不可侵犯」的边界指什么？</div><div class="mm"><span>新卡</span></div></div>
+        </div>
+        <div class="d-item">
+          <span class="dt" style="background:var(--st-review)"></span>
+          <div><div class="qq">缺乏坚持没有锚点怎么办？</div><div class="mm"><span>11/27</span><span>复习 9</span></div></div>
+        </div>
+        <div class="d-item">
+          <span class="dt" style="background:var(--st-susp)"></span>
+          <div><div class="qq">新车型别碰，性价比低的不要</div><div class="mm"><span>已暂停</span></div></div>
+        </div>
+        <div class="d-item">
+          <span class="dt" style="background:var(--st-new)"></span>
+          <div><div class="qq">女宾陪酒时该怎么接话？</div><div class="mm"><span>新卡</span></div></div>
+        </div>
+      </div>
+      <div class="d-col mid">
+        <p class="pv-label">正面 · 卡片渲染</p>
+        <div class="pv-card">
+          <p class="pv-txt">长线的选股思路是什么？是企业的<span class="hl">什么特征</span>？</p>
+          <p class="pv-txt small" style="margin:0;color:var(--ink-3)">卡面其余内容来自块引用，随原文实时更新</p>
+        </div>
+        <p class="pv-label">背面</p>
+        <div class="pv-card">
+          <p class="pv-txt small">看生意模式与<span class="hl">护城河</span>：能不能十年后还在做同一门生意、还能提价、还不需要不断投入重资产。</p>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:2px">
+          <button class="btn sm">立即复习这张</button>
+          <button class="btn line sm">打开原文</button>
+        </div>
+        <p class="pv-label" style="margin-top:16px">卡源 · 3 个块引用</p>
+        <div class="mini-chips">
+          <span class="p">思考/投资体系</span><span>我从散户开始进阶的第一课</span><span>长线思维</span>
+        </div>
+        <p class="pv-label" style="margin-top:16px">最近评分</p>
+        <div class="mini-chips">
+          <span>良好 · 11/17</span><span>良好 · 11/10</span><span>忘记 · 10/28</span>
+        </div>
+        <p class="pv-label" style="margin-top:16px">原文上下文</p>
+        <div class="pv-card" style="box-shadow:none;background:var(--fqa-surface-dim);border-color:transparent">
+          <p class="pv-txt small" style="margin:0;color:var(--ink-2)">…所以我一直说，长线的选股思路不是找涨得最快的，而是先回答一个问题：这门生意十年后还在不在，还在的话凭什么还轮得到它赚钱。…</p>
+        </div>
+      </div>
+      <div class="d-col">
+        <div class="ins-row"><span>状态</span><b><span class="tag-st r">旧卡</span></b></div>
+        <div class="ins-row"><span>下次到期</span><b style="color:var(--st-over)">逾期 3 天</b></div>
+        <div class="ins-row"><span>间隔</span><b>18 天</b></div>
+        <div class="ins-row"><span>复习 / 遗忘</span><b>6 / 1</b></div>
+        <p class="ins-sec">FSRS 参数</p>
+        <div class="ins-row"><span>稳定度 S</span><b>18.02</b></div>
+        <div class="ins-row"><span>难度 D</span><b>6.49</b></div>
+        <div class="ins-row"><span>可提取性 R</span><b>92%</b></div>
+        <p class="ins-sec">所属复习集</p>
+        <div class="mini-chips"><span class="p">我的全部卡</span><span>投资类</span><span>+ 加入</span></div>
+        <p class="ins-sec">标签</p>
+        <div class="mini-chips"><span class="p">#投资</span><span>#长线</span></div>
+        <p class="ins-sec">来源</p>
+        <div class="mini-chips"><span>One / 思考 / 投资体系</span></div>
+        <p class="ins-sec">若现在评分</p>
+        <div class="mini-chips"><span>忘记 1天</span><span>困难 12天</span><span class="p">良好 32天</span><span>容易 61天</span></div>
+        <div class="ins-acts">
+          <button class="btn sm">立即复习</button>
+          <button class="btn line sm">编辑原文</button>
+          <button class="btn line sm">暂停</button>
+          <button class="btn line sm">埋藏</button>
+          <button class="btn line sm">重排到期</button>
+          <button class="btn danger sm">删除</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="notes">
+  <div class="note">
+    <h3>A · 驾驶舱</h3>
+    <ul>
+      <li><span class="pro">优点</span>：四块统计既是概览也是快捷筛选；状态色条 + 人话到期（逾期 3 天／今天）比日期更好扫；题干下带一行答案摘要，不用点进去就知道是不是要修。</li>
+      <li><span class="con">代价</span>：列不对齐，横向比较「间隔/复习」要逐个读；操作按钮靠 hover，触屏得常驻。</li>
+      <li><b>落地</b>：新增 <code>src/manage.js</code>，复用 <code>data._v2AllCards()</code> + <code>uniqByCard</code>；批量操作走已封装的 <code>api.reviewCard / setReviewSetMemberships</code>。</li>
+    </ul>
+  </div>
+  <div class="note">
+    <h3>B · 增强表格</h3>
+    <ul>
+      <li><span class="pro">优点</span>：跟原生同一套心智，迁移零成本；表头排序 + 列显隐 + 粘性表头，一眼横比；最省实现（一套 table + 一个 popover）。</li>
+      <li><span class="con">代价</span>：观感最"数据库"，跟插件其他面板的 M3 风格距离最远；窄屏必须塌成卡片。</li>
+      <li><b>落地</b>：列定义拆成数组，<code>localStorage</code> 存显隐；排序在前端做（数据已在内存）。</li>
+    </ul>
+  </div>
+  <div class="note">
+    <h3>C · 卡片墙</h3>
+    <ul>
+      <li><span class="pro">优点</span>：唯一能一眼看到"卡长什么样"的方案，含图/块引用的卡最受益；找重复卡、找烂卡最快。</li>
+      <li><span class="con">代价</span>：一屏只放 6 张，1,284 张翻页成本高；数值比较弱。</li>
+      <li><b>落地</b>：需要 <code>getBlockDOMs</code> 批量取正文做摘要，首屏要多一次请求（可只取可视区）。</li>
+    </ul>
+  </div>
+  <div class="note">
+    <h3>D · 工作台</h3>
+    <ul>
+      <li><span class="pro">优点</span>：管理 + 校对一体，选中即在右侧看到正反面渲染与 FSRS 参数，改卡不用跳原文。</li>
+      <li><span class="con">代价</span>：宽屏专属（&lt;1100px 得收成一栏）；一屏信息量最少；节点最多，实现量最大。</li>
+      <li><b>落地</b>：可作 B 的「预览抽屉」退化实现——表格点一行，右侧滑出这个详情栏，成本降一半。</li>
+    </ul>
+  </div>
+  <div class="note">
+    <h3>共同新增能力（四套都有）</h3>
+    <ul>
+      <li>搜索（题目 / 答案 / 来源）、状态分组、来源与复习集筛选</li>
+      <li>批量：复习 / 暂停 / 埋藏 / 加入复习集 / 删除</li>
+      <li>单卡：定位原文、编辑原文、重排到期、标记待编辑</li>
+      <li>原生那 6 列表格的全部信息都在，不丢功能</li>
+    </ul>
+  </div>
+  <div class="note">
+    <h3>建议</h3>
+    <ul>
+      <li><b>B + D 的抽屉</b>：日常管理最稳，实现量可控，跟原生习惯对齐。</li>
+      <li>若更看重"好看、有记忆点"，<b>A</b> 最贴插件现有观感。</li>
+      <li>真要解决"找烂卡"，<b>C</b> 才是解法，但建议做成 B 的视图切换（表格／卡片），而不是二选一。</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+(function(){
+  var picks=document.querySelectorAll('.pick');
+  var panes={a:document.getElementById('pa'),b:document.getElementById('pb'),c:document.getElementById('pc'),d:document.getElementById('pd')};
+  function activate(k){
+    picks.forEach(function(x){x.classList.toggle('on',x.getAttribute('data-k')===k)});
+    for(var n in panes){panes[n].classList.toggle('hidden',n!==k);}
+  }
+  picks.forEach(function(p){
+    p.addEventListener('click',function(){activate(p.getAttribute('data-k'))});
+  });
+  var btn=document.getElementById('themeBtn'),icon=document.getElementById('themeIcon');
+  function setTheme(dark){
+    document.documentElement.setAttribute('data-theme',dark?'dark':'light');
+    btn.classList.toggle('on',!dark);
+    icon.textContent=dark?'◑':'◐';
+    btn.lastChild.textContent=dark?' 浅色预览':' 深色预览';
+  }
+  btn.addEventListener('click',function(){
+    setTheme(document.documentElement.getAttribute('data-theme')!=='dark');
+  });
+  var h=(location.hash||'').replace('#','');
+  if(h&&panes[h])activate(h);
+  if(/dark/.test(location.search))setTheme(true);
+})();
+</script>
+</body>
+</html>
