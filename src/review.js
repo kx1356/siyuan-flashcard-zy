@@ -1536,16 +1536,61 @@ module.exports = {
     },
 
     /**
+     * 卡片对应的**精确块 ID**（写块备注、定位到卡源都用它）。
+     *
+     * ⚠️ 千万别用 card.sourceID：V2 下它是 source 实体的 UUID（形如 8f63095a-f277-5b26-...），
+     * 不是块 ID。拿它去调 /api/attr/getBlockAttrs / setBlockAttrs，内核直接回
+     * "invalid ID argument"——之前的「写入块备注失败」就是这么来的。
+     *
+     * 数据层给 card.blockID 的初值是 sourceRootID（文档块 ID），真渲染时由
+     * renderModel.references[].entityID 回填成精确块；没渲染过（如「我的点评」列表）
+     * 就退回文档块，写完备注落在文档块上，至少能成功、也能在文档里看到。
+     */
+    _cardBlockID: function (card) {
+        if (!card) return "";
+        var root = card.sourceRootID || "";
+        var bid = card.blockID || "";
+        if (bid && bid !== root) { return bid; }              // 渲染时已回填的精确块
+        var built = this._v2Render && this._v2Render["v2:" + card.cardID];
+        if (built && built.primaryBlockID) { return built.primaryBlockID; }
+        return bid || root;
+    },
+
+    /** 精确块 ID 的异步版：手上只有文档块时现问一次渲染模型（写块备注前调用） */
+    _resolveBlockID: async function (card) {
+        if (!card) return "";
+        var id = this._cardBlockID(card);
+        if (id && id !== (card.sourceRootID || "")) { return id; }
+        try {
+            // 只取 references（不拉 DOM，比 RENDER.build 轻），写完顺手回填 card.blockID
+            var res = await api.renderModel(card.cardID, false);
+            var refs = (res && res.code === 0 && res.data && res.data.references) || [];
+            for (var i = 0; i < refs.length; i++) {
+                if (refs[i] && refs[i].entityID) {
+                    card.blockID = refs[i].entityID;
+                    return refs[i].entityID;
+                }
+            }
+        } catch (e) { /* 取不到就退回文档块兜底 */ }
+        return id;
+    },
+
+    /**
      * 把点评写进卡片所在块的「块备注」（IAL 的 memo，原生悬浮能看到）。
-     * 块已备注时**追加**而不是覆盖，避免抹掉用户自己的内容。
+     * 块已备注时**追加**而不是覆盖，避免抹掉用户自己的内容；同一条不重复追加。
      */
     _syncNoteToBlock: async function (card, text) {
-        var blockID = card.sourceID || card.blockID;
+        var blockID = await this._resolveBlockID(card);
         if (!blockID) { showMessage("找不到卡片所在的块", 2000); return; }
         try {
             var res = await fetchSyncPost("/api/attr/getBlockAttrs", { id: blockID });
-            var memo = (res && res.data && res.data.memo) || "";
+            if (!res || res.code !== 0) {
+                showMessage("写入块备注失败：" + ((res && res.msg) || "取不到块属性"), 3000);
+                return;
+            }
+            var memo = (res.data && res.data.memo) || "";
             var body = "【闪卡点评】" + text;
+            if (memo.indexOf(body) >= 0) { showMessage("块备注里已有这条点评", 1800); return; }
             var next = memo ? (memo + "\n" + body) : body;
             var w = await fetchSyncPost("/api/attr/setBlockAttrs", { id: blockID, attrs: { memo: next } });
             if (w && w.code === 0) {
@@ -1554,7 +1599,7 @@ module.exports = {
                 showMessage("写入块备注失败：" + ((w && w.msg) || "未知错误"), 3000);
             }
         } catch (e) {
-            showMessage("写入块备注失败", 3000);
+            showMessage("写入块备注失败：" + ((e && e.message) || "请求异常"), 3000);
         }
     },
 
@@ -1680,19 +1725,21 @@ module.exports = {
                     }
                     if (act === "open") {
                         // 定位到卡源块：PC openTab 高亮；移动端 openMobileFileById（openTab 在移动端是空操作）
-                        try {
-                            var blockID = card.sourceID || card.sourceRootID;
+                        // 块 ID 必须走 _resolveBlockID：card.sourceID 是 source 实体 UUID，不是块 ID
+                        self._resolveBlockID(card).then(function (blockID) {
                             if (!blockID) { showMessage("拿不到卡源信息", 2000); return; }
-                            if (isMobile()) {
-                                openMobileFileById(self.app, blockID, ["cb-get-hl"]);
-                            } else {
-                                openTab({
-                                    app: self.app,
-                                    doc: { id: blockID, action: ["cb-get-focus", "cb-get-hl"] },
-                                    keepCursor: false
-                                });
-                            }
-                        } catch (e) { showMessage("定位失败", 2000); }
+                            try {
+                                if (isMobile()) {
+                                    openMobileFileById(self.app, blockID, ["cb-get-hl"]);
+                                } else {
+                                    openTab({
+                                        app: self.app,
+                                        doc: { id: blockID, action: ["cb-get-focus", "cb-get-hl"] },
+                                        keepCursor: false
+                                    });
+                                }
+                            } catch (e) { showMessage("定位失败", 2000); }
+                        });
                         return;
                     }
                     if (act === "del") {

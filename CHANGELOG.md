@@ -2,6 +2,19 @@
 
 闪卡小助手（ZY）——按时间倒序。完整交互说明见 [README.md](README.md)。
 
+## v21.3.1
+
+**修复：点评「存到块备注」必定失败。**
+
+- 根因：`_syncNoteToBlock` 取的是 `card.sourceID`，而 V2 内核里 `sourceID` 是**来源实体的 UUID**（形如 `8f63095a-f277-5b26-...`），不是块 ID。拿它调 `/api/attr/getBlockAttrs` / `setBlockAttrs`，内核直接回 `-1 invalid ID argument`，所以每次点都只看到「写入块备注失败」
+  - 数据层给 `card.blockID` 的初值其实是 `sourceRootID`（文档块 ID），精确块要等渲染时由 `renderModel.references[].entityID` 回填 —— 这就是正确来源
+- 新增 `_cardBlockID(card)`：优先用已回填的精确块 → 命中 `_v2Render` 缓存 → 最后退到文档块（写入落在文档块上，也不会报错）
+- 新增 `_resolveBlockID(card)`：手上只有文档块时，现问一次 `getRenderModel` 取 `references[0].entityID`（只取 references、不拉 DOM，比 `RENDER.build` 轻），顺手回填 `card.blockID`
+- 「我的点评」里的**「定位」**同一根因（`card.sourceID || card.sourceRootID` → 传 UUID 给 `openTab` / `openMobileFileById`），一并改走 `_resolveBlockID`
+- 顺手：同一条点评不再重复追加（`memo` 已含该内容时提示「块备注里已有这条点评」）；`getBlockAttrs` 失败也把内核 `msg` 显出来，不再吞成「未知错误」
+- 实测（真实内核 3.9.0-alpha.6，3 张卡）：旧写法 3/3 回 `invalid ID argument`，新写法 3/3 写入并读回成功（测试后已还原原 memo）
+- 回归：`.workbuddy/tmp/memo-note-test.cjs` 14 项（UUID 不写块 / 精确块命中 / 追加 / 去重 / 已回填不重复请求 / V1 卡 / 文档块兜底）
+
 ## v21.3.0
 
 **卡片点评 + 底部工具行常驻。**
