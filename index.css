@@ -2435,3 +2435,33 @@ html[data-theme-mode="dark"] .fqa-manage,
 .fqa-manage--full .fqa-mg-bottom { height: 52px; padding: 0 10px; gap: 6px; overflow-x: auto; }
 .fqa-manage--full .fqa-mg-count { font-size: 12px; }
 .fqa-manage--full .fqa-mg-btn { height: 30px; padding: 0 10px; font-size: 12px; }
+
+/* ===== 闪卡冲突解决对话框（v22.0.4） ===== */
+.fqa-cf { padding-top: 8px; }
+.fqa-cf-tip {
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--b3-theme-on-surface, #5f6368);
+    opacity: 0.8;
+}
+.fqa-cf-item {
+    margin-top: 10px;
+    padding: 8px 10px;
+    border: 1px solid var(--b3-border-color, rgba(0, 0, 0, 0.08));
+    border-radius: 8px;
+}
+.fqa-cf-title {
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 4px;
+}
+.fqa-cf-rev {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 2px;
+    font-size: 12.5px;
+    cursor: default;
+}
+.fqa-cf-rev input { margin: 0; }
+.fqa-cf-rev-time { flex: 1; color: var(--b3-theme-on-surface, #5f6368); }

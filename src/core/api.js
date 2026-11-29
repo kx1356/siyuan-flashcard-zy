@@ -24,9 +24,22 @@ var PAGE_SIZE = 500;      // 单页拉卡上限（内核按 limit 返回，超�
 var MAX_PAGES = 40;       // 保护：最多 20000 张
 var RATING = { 1: "again", 2: "hard", 3: "good", 4: "easy" };
 
+// 同步 / 迁移留下的实体冲突会让内核拒绝返回复习集与卡片（"has an unresolved conflict"），
+// 插件这边表现为整块数据为空。这里把冲突错误统一上报，由 UI 层弹解决对话框。
+var CONFLICT_RE = /unresolved conflict/i;
+var conflictListener = null;
+
 function post(name, body) {
     return fetchSyncPost("/api/flashcard/" + name, body || {}).then(function (res) {
-        return res || { code: -1, msg: "empty response" };
+        res = res || { code: -1, msg: "empty response" };
+        if (res.code !== 0 && CONFLICT_RE.test(res.msg || "") && conflictListener) {
+            var msg = res.msg;
+            // 脱离当前请求链再通知，避免对话框里的 listConflicts 与本请求重入
+            setTimeout(function () {
+                try { conflictListener(msg); } catch (e) { /* 监听器异常不影响请求 */ }
+            }, 0);
+        }
+        return res;
     }, function (err) {
         return { code: -1, msg: (err && err.message) || "request failed" };
     });
@@ -57,6 +70,35 @@ function uuid() {
 module.exports = {
     uuid: uuid,
     RATING: RATING,
+
+    /** 注册 / 注销内核冲突监听（fn 为空即注销）；由插件生命周期统一挂载 */
+    setConflictListener: function (fn) {
+        conflictListener = typeof fn === "function" ? fn : null;
+    },
+
+    /**
+     * 未解决的实体冲突。返回 [{entityType, entityID, selectedRevisionID, revisions:[...]}]，
+     * selectedRevisionID 是内核建议保留的分支（通常是最新修订），不存在冲突时为空数组。
+     */
+    listConflicts: async function () {
+        var res = await post("listConflicts", { limit: 1000 });
+        if (!res || res.code !== 0 || !Array.isArray(res.data)) return [];
+        return res.data;
+    },
+
+    /**
+     * 解决单个实体冲突：selectedRevisionID 必须是冲突分支之一。
+     * operationID / resolvedAt 是内核幂等与时间戳校验必需字段。
+     */
+    resolveConflict: function (c) {
+        return post("resolveConflict", {
+            entityType: c.entityType,
+            entityID: c.entityID,
+            selectedRevisionID: c.selectedRevisionID,
+            operationID: uuid(),
+            resolvedAt: Date.now()
+        });
+    },
 
     migrationStatus: function () {
         return post("getMigrationStatus");

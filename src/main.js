@@ -118,6 +118,9 @@ class FlashcardPc extends Plugin {
         // PC 端：拦截 Alt+F（内置「间隔重复」），改为打开自研复习面板
         this._bindAltF();
 
+        // 内核实体冲突（同步/迁移遗留）兜底：冲突会让所有闪卡 API 报错，这里统一弹窗解决
+        this._initConflictWatch();
+
         // 注：插件设置面板（SDK Setting 组件）改在 onLayoutReady 读取存档后再构建，
         // 这样开面板时各控件回显的是已保存的值，而不是默认值
     }
@@ -146,6 +149,7 @@ class FlashcardPc extends Plugin {
 
     _cleanup() {
         clearTimeout(this._tid);
+        if (this._disposeConflictWatch) { this._disposeConflictWatch(); }
         if (this._warmTid) { clearTimeout(this._warmTid); this._warmTid = 0; }
         if (this._longTimer) { clearTimeout(this._longTimer); this._longTimer = null; }
         this._teardownBreadcrumbPos();
@@ -225,6 +229,7 @@ Object.assign(FlashcardPc.prototype,
     require("./manage"),
     require("./settings"),
     require("./overdue"),
+    require("./conflicts"),
     require("./ui")
 );
 
