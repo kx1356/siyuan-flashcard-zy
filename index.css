@@ -870,6 +870,10 @@ html[data-theme-mode="dark"] .fqa-manage,
 .fqa-mobile-review .fqa-review-title {
     display: none !important;
 }
+/* 移动端也不显示卡片状态徽章（新卡/学习中/重学/复习），窄屏优先保进度与操作区 */
+.fqa-mobile-review .fqa-review-new {
+    display: none !important;
+}
 
 /* ============ PC 页签版复习面板：复习界面放入页签栏 ============ */
 .fqa-tab-container {
