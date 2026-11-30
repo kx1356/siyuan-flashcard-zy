@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>顶栏工作空间入口 · 放大图</title>
+<link rel="stylesheet" href="mock.css">
+</head>
+<body>
+<div class="single">
+  <h1 id="title">顶栏工作空间入口</h1>
+  <p class="sub" id="sub"></p>
+  <div class="win" id="win"></div>
+  <div class="notes" id="notes"></div>
+  <p class="legend">菜单行尾：<b>⚡</b> 聚焦已开窗口（秒切） · <b>⇄</b> 在此窗口重启切换 · <b>⧉</b> 新窗口打开</p>
+</div>
+<script>
+var V = new URLSearchParams(location.search).get("v") || "B";
+
+var RAIL =
+  '<div class="rail">' +
+  '<svg viewBox="0 0 24 24"><rect x="7" y="4" width="13" height="16" rx="2"/><path d="M4 7v10"/></svg>' +
+  '<svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h12M4 18h15"/></svg>' +
+  '<svg viewBox="0 0 24 24"><path d="M20 13.5 13.5 20 4 10.5V4h6.5z"/><circle cx="8.4" cy="8.4" r="1.2"/></svg>' +
+  '<svg viewBox="0 0 24 24"><path d="M6 4h12v17l-6-4-6 4z"/></svg>' +
+  '</div>';
+
+var PAPER =
+  '<div class="paper">' +
+  '<div class="doc-ttl">Flow 工作台</div>' +
+  '<div class="doc-line mid"></div><div class="doc-line"></div><div class="doc-line short"></div>' +
+  '<div class="doc-quote">闪卡复习 · 今天到期 37 张</div>' +
+  '<div class="doc-line mid"></div><div class="doc-line short"></div>' +
+  '</div>';
+
+var SYNC = '<span class="top-ic sync"><svg viewBox="0 0 24 24"><path d="M6.6 18a4.1 4.1 0 0 1-.5-8.2A6 6 0 0 1 17.6 10a3.9 3.9 0 0 1 .3 8"/><path d="m9.4 13.6 1.9 1.9 3.4-3.6"/></svg></span>';
+var FOLDER = '<span class="top-ic"><svg viewBox="0 0 24 24"><path d="M3.5 8.2c0-1 .8-1.8 1.8-1.8h4l2 2h7.4c1 0 1.8.8 1.8 1.8v7.6c0 1-.8 1.8-1.8 1.8H5.3c-1 0-1.8-.8-1.8-1.8z"/></svg></span>';
+var NATIVE = '<span class="native">One <svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span>';
+
+var MENU =
+  '<div class="menu" style="left:LEFTpx">' +
+  '<div class="menu-head"><b>工作空间</b><span>4 个 · 自动发现</span></div>' +
+  '<div class="mrow cur"><span class="msq" style="background:var(--one)">O</span>' +
+    '<div class="mmain"><div class="mnm">One <em class="chip">当前</em></div><div class="msub">E:\\SiYuan\\One · 12 个笔记本 · 今天</div></div>' +
+    '<div class="mact"><span class="on"><svg viewBox="0 0 24 24"><path d="m5 13 4 4L19 7"/></svg></span></div></div>' +
+  '<div class="mrow"><span class="msq" style="background:var(--memo)">M</span>' +
+    '<div class="mmain"><div class="mnm">Memo <em class="chip open">已打开</em></div><div class="msub">E:\\SiYuan\\Memo · 6 个笔记本 · 昨天</div></div>' +
+    '<div class="mact"><span class="on"><svg viewBox="0 0 24 24"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></svg></span><span><svg viewBox="0 0 24 24"><path d="M4 8h13M14 5l3 3-3 3"/><path d="M20 16H7M10 13l-3 3 3 3"/></svg></span></div></div>' +
+  '<div class="mrow"><span class="msq" style="background:var(--stock)">S</span>' +
+    '<div class="mmain"><div class="mnm">Stock</div><div class="msub">E:\\SiYuan\\Stock · 3 个笔记本 · 3 天前</div></div>' +
+    '<div class="mact"><span><svg viewBox="0 0 24 24"><path d="M4 8h13M14 5l3 3-3 3"/><path d="M20 16H7M10 13l-3 3 3 3"/></svg></span><span><svg viewBox="0 0 24 24"><path d="M9 5H5v14h14v-4"/><path d="M14 4h6v6M20 4l-8 8"/></svg></span></div></div>' +
+  '<div class="menu-foot"><span>+ 打开其他目录…</span><span class="hint">Alt+W 快速切换</span></div>' +
+  '</div>';
+
+var DATA = {
+  A: {
+    t: "A · 接管式胶囊",
+    s: "原生「One ⌄」整块换成插件胶囊（单行压缩，不再显示「选择复习范围」副标题）；原生菜单项并入菜单底部。",
+    left: "14",
+    ctrl:
+      '<span class="ws-cap"><span class="cap-sq">O</span><span class="cap-nm">One</span>' +
+      '<svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span>',
+    chips: ["视觉最接近图一", "入口唯一不重复", "风险中：依赖顶栏 DOM", "顶栏占宽 ≈ 原生名"]
+  },
+  B: {
+    t: "B · 并列图标按钮（推荐）",
+    s: "原生「One ⌄」保持不动，右侧空位加一枚 25px 的 ⇄ 按钮；悬浮提示「工作空间：One（Alt+W）」，点开同一个空间菜单。",
+    left: "92",
+    ctrl: NATIVE +
+      '<span class="ws-swap"><svg viewBox="0 0 24 24"><path d="M4 8h13M14 5l3 3-3 3"/><path d="M20 16H7M10 13l-3 3 3 3"/></svg><i></i></span>',
+    chips: ["最稳：不碰原生交互", "占宽最小", "空间名靠色点/提示", "升级不怕"]
+  },
+  C: {
+    t: "C · 空间切片",
+    s: "原生名表示当前空间，右侧把其余空间排成小切片（色点 + 名称），点一下直接聚焦已开窗口或新开，超出收进「+N」。",
+    left: "92",
+    ctrl: NATIVE +
+      '<span class="spaces">' +
+      '<span class="sp"><i style="--c:var(--memo)"></i>Memo</span>' +
+      '<span class="sp"><i style="--c:var(--stock)"></i>Stock</span>' +
+      '<span class="sp"><i style="--c:var(--work)"></i>Work</span>' +
+      '<span class="sp more">+1</span>' +
+      '</span>',
+    chips: ["切换最快：1 步直达", "适合多窗口并存", "空间多时顶栏变宽", "与顶栏拖动排序有冲突"]
+  }
+};
+
+var d = DATA[V] || DATA.B;
+document.getElementById("title").textContent = d.t;
+document.getElementById("sub").textContent = d.s;
+document.getElementById("win").innerHTML =
+  '<div class="wtop">' + d.ctrl + SYNC + FOLDER + '</div>' +
+  '<div class="wbody">' + RAIL + PAPER + '</div>' +
+  MENU.replace("LEFT", d.left);
+var notes = document.getElementById("notes");
+d.chips.forEach(function (c, i) {
+  var el = document.createElement("span");
+  el.textContent = c;
+  el.className = i === 0 ? "good" : (c.indexOf("风险") >= 0 || c.indexOf("冲突") >= 0 || c.indexOf("变宽") >= 0 ? "warn" : "");
+  notes.appendChild(el);
+});
+</script>
+</body>
+</html>

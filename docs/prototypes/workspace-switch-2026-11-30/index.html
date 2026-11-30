@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>闪卡小助手 · 工作空间切换 —— 效果图 A/B/C</title>
+<style>
+/* ===== 令牌：对齐思源 + 闪卡小助手 Material 3 Expressive ===== */
+:root {
+  --page: #eaeef5;
+  --page-2: #f6f8fc;
+  --win-bg: #ffffff;           /* SiYuan --b3-theme-background(light) */
+  --chrome: #f6f7f9;
+  --dockbar: #f2f3f5;
+  --surface-2: #f5f6f9;
+  --border: #e2e6ec;
+  --border-strong: #d3d9e2;
+  --text: #1c1b1f;             /* --b3-theme-on-background */
+  --text-2: #6b7280;
+  --text-3: #9aa1ac;
+  --primary: #4c6ef5;          /* --fqa-primary 默认 */
+  --primary-ink: #ffffff;
+  --primary-soft: rgba(76, 110, 245, .10);
+  --primary-soft-2: rgba(76, 110, 245, .18);
+  --ok: #2f9e44;
+  --ok-soft: rgba(47, 158, 68, .12);
+  --warn: #e8590c;
+  --warn-soft: rgba(232, 89, 12, .12);
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
+  --shadow-1: 0 1px 2px rgba(20, 24, 40, .06), 0 2px 6px rgba(20, 24, 40, .05);
+  --shadow-2: 0 12px 32px rgba(20, 24, 40, .14), 0 2px 8px rgba(20, 24, 40, .08);
+  --shadow-3: 0 28px 70px rgba(16, 20, 40, .24), 0 6px 18px rgba(16, 20, 40, .12);
+  --font: "Roboto", "Google Sans", "Noto Sans SC", "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
+}
+html[data-theme="dark"] {
+  --page: #0f1014;
+  --page-2: #16171c;
+  --win-bg: #1c1b1f;
+  --chrome: #232227;
+  --dockbar: #222126;
+  --surface-2: #26252b;
+  --border: #302f37;
+  --border-strong: #3c3b44;
+  --text: #e6e1e5;
+  --text-2: #9aa0aa;
+  --text-3: #767c86;
+  --primary: #8ab4f8;
+  --primary-ink: #0b1c33;
+  --primary-soft: rgba(138, 180, 248, .16);
+  --primary-soft-2: rgba(138, 180, 248, .26);
+  --ok: #66bb6a;
+  --ok-soft: rgba(102, 187, 106, .16);
+  --warn: #ffa94d;
+  --warn-soft: rgba(255, 169, 77, .16);
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, .5);
+  --shadow-2: 0 12px 32px rgba(0, 0, 0, .55), 0 2px 8px rgba(0, 0, 0, .4);
+  --shadow-3: 0 28px 70px rgba(0, 0, 0, .65), 0 6px 18px rgba(0, 0, 0, .45);
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: var(--font);
+  color: var(--text);
+  background:
+    radial-gradient(1200px 600px at 12% -10%, var(--primary-soft), transparent 60%),
+    radial-gradient(900px 500px at 92% 0%, rgba(255, 169, 77, .10), transparent 55%),
+    var(--page);
+  -webkit-font-smoothing: antialiased;
+  padding-bottom: 60px;
+}
+
+/* ===== 顶部工具条 ===== */
+.topbar {
+  position: sticky; top: 0; z-index: 100;
+  display: flex; align-items: center; gap: 18px;
+  padding: 12px 24px;
+  background: color-mix(in srgb, var(--page) 78%, transparent);
+  backdrop-filter: blur(14px) saturate(1.2);
+  border-bottom: 1px solid var(--border);
+}
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: -.01em; }
+.brand .logo {
+  width: 28px; height: 28px; border-radius: 9px;
+  background: linear-gradient(135deg, var(--primary), color-mix(in srgb, var(--primary) 45%, #ff922b));
+  display: grid; place-items: center; color: #fff; font-size: 14px; font-weight: 900;
+  box-shadow: 0 4px 10px var(--primary-soft-2);
+}
+.brand small { display: block; font-weight: 500; font-size: 11px; color: var(--text-2); letter-spacing: .02em; }
+.spacer { flex: 1; }
+.seg {
+  display: flex; gap: 4px; padding: 4px; border-radius: 999px;
+  background: var(--surface-2); border: 1px solid var(--border);
+}
+.seg button {
+  border: 0; background: transparent; cursor: pointer; font-family: inherit;
+  padding: 8px 16px; border-radius: 999px; font-size: 13px; font-weight: 650; color: var(--text-2);
+  transition: background .18s ease, color .18s ease, box-shadow .18s ease;
+}
+.seg button[aria-selected="true"] { background: var(--win-bg); color: var(--text); box-shadow: var(--shadow-1); }
+.theme-btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  border: 1px solid var(--border); background: var(--win-bg); color: var(--text);
+  padding: 8px 14px; border-radius: 999px; cursor: pointer;
+  font-family: inherit; font-size: 13px; font-weight: 600; box-shadow: var(--shadow-1);
+}
+.theme-btn:hover { border-color: var(--border-strong); }
+
+/* ===== 方案区块 ===== */
+.plan { max-width: 1520px; margin: 0 auto; padding: 30px 24px 4px; }
+.plan[hidden] { display: none; }
+.plan-head { display: flex; align-items: flex-start; gap: 14px; flex-wrap: wrap; }
+.tag {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 800; letter-spacing: .04em;
+  background: var(--primary-soft); color: var(--primary);
+}
+.tag.warm { background: var(--warn-soft); color: var(--warn); }
+.tag.ok { background: var(--ok-soft); color: var(--ok); }
+.plan-head h2 { margin: 2px 0 0; font-size: 21px; letter-spacing: -.01em; }
+.plan-head p { margin: 6px 0 0; font-size: 13.5px; color: var(--text-2); line-height: 1.6; max-width: 920px; }
+.plan-head p b { color: var(--text); font-weight: 650; }
+
+.stage {
+  margin-top: 18px; padding: 26px; border-radius: 22px;
+  background: linear-gradient(180deg, var(--page-2), color-mix(in srgb, var(--page-2) 60%, var(--page)));
+  border: 1px solid var(--border);
+}
+
+/* ===== 假思源窗口 ===== */
+.win {
+  position: relative; border-radius: 14px; overflow: hidden;
+  background: var(--win-bg); border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-3);
+}
+.win-bar {
+  height: 40px; display: flex; align-items: center; gap: 10px; padding: 0 10px 0 14px;
+  background: var(--chrome); border-bottom: 1px solid var(--border);
+  font-size: 12px; color: var(--text-2); user-select: none;
+}
+.win-bar .title { font-weight: 600; color: var(--text-2); }
+.win-bar .path { color: var(--text-3); font-size: 11.5px; }
+.win-ctrls { margin-left: auto; display: flex; gap: 2px; }
+.win-ctrls span {
+  width: 34px; height: 26px; border-radius: 6px; display: grid; place-items: center;
+  font-size: 12px; color: var(--text-3);
+}
+.win-ctrls span.close { color: #e03131; }
+.win-body { display: grid; grid-template-columns: 48px 322px 1fr; height: 700px; }
+
+/* 左侧 dock 图标条 */
+.dockbar {
+  background: var(--dockbar); border-right: 1px solid var(--border);
+  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0;
+}
+.dock-ic {
+  width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center;
+  color: var(--text-3); transition: background .15s ease, color .15s ease;
+}
+.dock-ic svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.dock-ic.on { background: var(--primary-soft); color: var(--primary); }
+.dock-sep { width: 22px; height: 1px; background: var(--border); margin: 6px 0; }
+
+/* 编辑区（背景示意） */
+.editor { padding: 30px 40px; overflow: hidden; position: relative; }
+.editor .doc-title { font-size: 25px; font-weight: 800; letter-spacing: -.01em; margin: 0 0 4px; }
+.editor .doc-meta { font-size: 12px; color: var(--text-3); margin-bottom: 22px; }
+.editor h3 { font-size: 16px; margin: 22px 0 10px; }
+.ph { height: 11px; border-radius: 6px; background: var(--surface-2); margin: 11px 0; }
+.ph.w80 { width: 80%; } .ph.w60 { width: 60%; } .ph.w92 { width: 92%; } .ph.w45 { width: 45%; }
+.card-block {
+  margin: 20px 0; padding: 18px 20px; border-radius: var(--radius-md);
+  border: 1px dashed var(--border-strong); background: var(--surface-2);
+  font-size: 13px; color: var(--text-2); display: flex; gap: 12px; align-items: center;
+}
+.card-block .q { font-weight: 700; color: var(--text); }
+
+/* ===== 闪卡面板（方案 A 用） ===== */
+.fpanel {
+  position: relative; border-right: 1px solid var(--border);
+  background: var(--win-bg); display: flex; flex-direction: column; overflow: hidden;
+}
+.fpanel-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 9px 12px; border-bottom: 1px solid var(--border); flex: none;
+}
+.ws-pill {
+  display: inline-flex; align-items: center; gap: 8px; min-width: 0;
+  padding: 4px 8px 4px 5px; border-radius: 11px; cursor: pointer;
+  background: var(--surface-2); border: 1px solid var(--border);
+  transition: background .16s ease, border-color .16s ease, box-shadow .16s ease;
+}
+.ws-pill:hover { background: var(--primary-soft); border-color: color-mix(in srgb, var(--primary) 40%, transparent); }
+.ws-pill .nm { font-size: 13.5px; font-weight: 750; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ws-pill .caret { width: 12px; height: 12px; stroke: var(--text-2); fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.ws-sq {
+  width: 21px; height: 21px; border-radius: 7px; flex: none;
+  display: grid; place-items: center; font-size: 11px; font-weight: 900; color: #fff;
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, .16);
+}
+.icon-btn {
+  width: 27px; height: 27px; border-radius: 8px; flex: none; cursor: pointer;
+  display: grid; place-items: center; border: 1px solid var(--border);
+  background: var(--win-bg); color: var(--text-2);
+}
+.icon-btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.icon-btn:hover { background: var(--primary-soft); color: var(--primary); border-color: transparent; }
+
+.fpanel-tabs { display: flex; gap: 2px; margin: 8px 10px 6px; padding: 2px; border-radius: 10px; background: var(--surface-2); flex: none; }
+.fpanel-tabs span { flex: 1; text-align: center; font-size: 12.5px; font-weight: 650; color: var(--text-2); padding: 6px 0; border-radius: 8px; }
+.fpanel-tabs span.on { background: var(--win-bg); color: var(--text); box-shadow: var(--shadow-1); }
+.tree { padding: 2px 8px 12px; overflow: hidden; }
+.tree-row { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-radius: 9px; font-size: 13px; }
+.tree-row .cnt { margin-left: auto; font-size: 11px; font-weight: 700; color: var(--primary); background: var(--primary-soft); padding: 2px 7px; border-radius: 999px; }
+.tree-row.dim { color: var(--text-2); }
+.tree-row.on { background: var(--primary-soft); }
+.tree-row .bar { width: 3px; height: 14px; border-radius: 2px; background: var(--border-strong); }
+
+/* 弹出层 */
+.popover {
+  position: absolute; left: 10px; top: 46px; width: 300px; z-index: 40;
+  background: var(--win-bg); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); box-shadow: var(--shadow-3); padding: 8px;
+}
+.pop-head {
+  display: flex; align-items: center; gap: 8px; padding: 6px 8px 8px;
+  font-size: 11.5px; font-weight: 700; letter-spacing: .04em; color: var(--text-3); text-transform: uppercase;
+}
+.pop-head .hint { margin-left: auto; text-transform: none; letter-spacing: 0; font-weight: 500; color: var(--text-3); font-size: 11px; }
+.ws-row {
+  position: relative; display: flex; align-items: center; gap: 10px;
+  padding: 7px 8px; border-radius: 12px; cursor: pointer;
+  transition: background .14s ease;
+}
+.ws-row:hover { background: var(--surface-2); }
+.ws-row.current { background: var(--primary-soft); }
+.ws-row .txt { min-width: 0; flex: 1; }
+.ws-row .ln1 { display: flex; align-items: center; gap: 6px; }
+.ws-row .nm { font-size: 13.5px; font-weight: 700; letter-spacing: -.01em; }
+.ws-row .pth { font-size: 11px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: "Cascadia Mono", ui-monospace, monospace; }
+.ws-row .act { display: flex; gap: 4px; opacity: .55; transition: opacity .14s ease; }
+.ws-row:hover .act, .ws-row.current .act { opacity: 1; }
+.chip {
+  font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 6px; letter-spacing: .02em;
+  background: var(--primary); color: var(--primary-ink);
+}
+.chip.open { background: var(--ok-soft); color: var(--ok); }
+.pop-foot {
+  display: flex; align-items: center; gap: 8px; margin-top: 6px; padding: 9px 8px 4px;
+  border-top: 1px solid var(--border); font-size: 11.5px; color: var(--text-2);
+}
+.pop-foot .plus { width: 18px; height: 18px; border-radius: 6px; display: grid; place-items: center; background: var(--surface-2); color: var(--primary); font-weight: 800; }
+
+/* ===== 命令面板（方案 B） ===== */
+.dim-wrap { position: relative; height: 700px; }
+.dim-wrap .win-body { height: 100%; grid-template-columns: 48px 1fr; filter: blur(1.4px) saturate(.9); opacity: .55; }
+.scrim {
+  position: absolute; inset: 0; z-index: 30;
+  background: color-mix(in srgb, var(--win-bg) 30%, transparent);
+  backdrop-filter: blur(3px);
+  display: flex; justify-content: center; align-items: flex-start; padding-top: 92px;
+}
+.palette {
+  width: 620px; border-radius: 20px; overflow: hidden;
+  background: color-mix(in srgb, var(--win-bg) 96%, transparent);
+  border: 1px solid var(--border-strong); box-shadow: var(--shadow-3);
+  animation: pop .22s cubic-bezier(.38, 1.21, .22, 1) both;
+}
+@keyframes pop { from { transform: translateY(-10px) scale(.98); opacity: 0; } to { transform: none; opacity: 1; } }
+.pal-input { display: flex; align-items: center; gap: 12px; padding: 16px 18px; border-bottom: 1px solid var(--border); }
+.pal-input svg { width: 18px; height: 18px; stroke: var(--text-3); fill: none; stroke-width: 2; stroke-linecap: round; }
+.pal-input input {
+  flex: 1; border: 0; outline: 0; background: transparent; font-family: inherit;
+  font-size: 16px; font-weight: 600; color: var(--text); letter-spacing: -.01em;
+}
+.pal-input input::placeholder { color: var(--text-3); font-weight: 500; }
+.kbd {
+  font-family: inherit; font-size: 11px; font-weight: 700; color: var(--text-2);
+  padding: 3px 7px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--border);
+  box-shadow: 0 1px 0 var(--border-strong);
+}
+.pal-list { padding: 8px; max-height: 372px; overflow: hidden; }
+.pal-group { font-size: 11px; font-weight: 800; letter-spacing: .06em; color: var(--text-3); padding: 8px 10px 6px; }
+.pal-row {
+  display: flex; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 12px; cursor: pointer;
+}
+.pal-row:hover { background: var(--surface-2); }
+.pal-row.sel { background: var(--primary-soft); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--primary) 45%, transparent); }
+.pal-row .txt { flex: 1; min-width: 0; }
+.pal-row .nm { font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 7px; }
+.pal-row .sub { font-size: 11.5px; color: var(--text-3); margin-top: 2px; }
+.pal-row .go { font-size: 11px; font-weight: 700; color: var(--primary); opacity: 0; }
+.pal-row.sel .go { opacity: 1; }
+.pal-foot {
+  display: flex; align-items: center; gap: 16px; padding: 10px 16px;
+  border-top: 1px solid var(--border); background: var(--surface-2);
+  font-size: 11.5px; color: var(--text-2);
+}
+.pal-foot .k { display: inline-flex; align-items: center; gap: 5px; }
+
+/* ===== 设置页（方案 C） ===== */
+.settings { display: grid; grid-template-columns: 196px 1fr; height: 790px; }
+.set-nav { background: var(--dockbar); border-right: 1px solid var(--border); padding: 14px 10px; }
+.set-nav .grp { font-size: 10.5px; font-weight: 800; letter-spacing: .08em; color: var(--text-3); padding: 10px 10px 6px; }
+.set-nav .it { display: flex; align-items: center; gap: 9px; padding: 8px 10px; border-radius: 9px; font-size: 13px; color: var(--text-2); }
+.set-nav .it.on { background: var(--primary-soft); color: var(--primary); font-weight: 700; }
+.set-body { padding: 22px 26px; overflow: hidden; }
+.set-title { display: flex; align-items: flex-start; gap: 12px; }
+.set-title h3 { margin: 0; font-size: 19px; letter-spacing: -.01em; }
+.set-title p { margin: 5px 0 0; font-size: 12.5px; color: var(--text-2); }
+.btn {
+  display: inline-flex; align-items: center; gap: 7px; cursor: pointer;
+  border-radius: 999px; padding: 8px 15px; font-family: inherit; font-size: 12.5px; font-weight: 700;
+  border: 1px solid var(--border); background: var(--win-bg); color: var(--text);
+  box-shadow: var(--shadow-1);
+}
+.btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.btn.primary { background: var(--primary); color: var(--primary-ink); border-color: transparent; box-shadow: 0 6px 16px var(--primary-soft-2); }
+.btn.ghost { box-shadow: none; background: transparent; color: var(--text-2); }
+.btn.mini { padding: 6px 11px; font-size: 12px; }
+.cards { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 18px; }
+.wcard {
+  border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 14px;
+  background: var(--win-bg); box-shadow: var(--shadow-1); position: relative;
+}
+.wcard.cur { border-color: color-mix(in srgb, var(--primary) 55%, transparent); box-shadow: 0 0 0 3px var(--primary-soft), var(--shadow-1); }
+.wcard .top { display: flex; align-items: center; gap: 10px; }
+.wcard .nm { font-size: 15px; font-weight: 800; letter-spacing: -.01em; }
+.wcard .pth { font-size: 11px; color: var(--text-3); font-family: "Cascadia Mono", ui-monospace, monospace; margin-top: 3px; }
+.wcard .stats { display: flex; gap: 26px; margin: 12px 0 12px; font-size: 11px; color: var(--text-2); }
+.wcard .stats > div { min-width: 62px; }
+.wcard .stats b { color: var(--text); font-size: 13.5px; font-weight: 800; display: block; margin-bottom: 3px; letter-spacing: -.01em; }
+.wcard .acts { display: flex; gap: 8px; }
+.wcard .more { position: absolute; right: 10px; top: 10px; color: var(--text-3); letter-spacing: 1px; }
+.discover {
+  margin-top: 16px; border: 1px dashed var(--border-strong); border-radius: var(--radius-md);
+  padding: 12px 14px; display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--text-2);
+  background: var(--surface-2);
+}
+.discover .mono { font-family: "Cascadia Mono", ui-monospace, monospace; color: var(--text); font-size: 11.5px; }
+.discover .ok-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
+
+/* ===== 切换中遮罩 ===== */
+.boot {
+  position: absolute; inset: 0; z-index: 80; display: none;
+  place-items: center; text-align: center;
+  background: color-mix(in srgb, var(--win-bg) 74%, transparent);
+  backdrop-filter: blur(6px);
+}
+.boot.show { display: grid; }
+.boot .ring {
+  width: 46px; height: 46px; margin: 0 auto 16px; border-radius: 50%;
+  border: 3px solid var(--primary-soft-2); border-top-color: var(--primary);
+  animation: spin .9s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.boot h4 { margin: 0 0 6px; font-size: 16px; letter-spacing: -.01em; }
+.boot p { margin: 0; font-size: 12.5px; color: var(--text-2); }
+.boot .bar { width: 220px; height: 4px; border-radius: 99px; background: var(--surface-2); margin: 16px auto 0; overflow: hidden; }
+.boot .bar i { display: block; height: 100%; width: 40%; border-radius: 99px; background: var(--primary); animation: slide 1.1s ease-in-out infinite; }
+@keyframes slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
+
+/* ===== 注释条 ===== */
+.notes { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 18px; }
+.note {
+  border: 1px solid var(--border); border-radius: var(--radius-md); padding: 14px 16px;
+  background: var(--win-bg); box-shadow: var(--shadow-1);
+}
+.note h5 { margin: 0 0 8px; font-size: 12px; font-weight: 800; letter-spacing: .04em; color: var(--text-3); text-transform: uppercase; }
+.note ul { margin: 0; padding-left: 18px; font-size: 12.5px; line-height: 1.75; color: var(--text-2); }
+.note ul b { color: var(--text); }
+.note.caveat { border-color: color-mix(in srgb, var(--warn) 35%, transparent); background: color-mix(in srgb, var(--warn-soft) 45%, var(--win-bg)); }
+.foot {
+  max-width: 1520px; margin: 26px auto 0; padding: 0 24px;
+  font-size: 12px; color: var(--text-3); line-height: 1.7;
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="logo">闪</span>
+    <span>工作空间切换<small>闪卡小助手 · 效果图 A / B / C</small></span>
+  </div>
+  <div class="spacer"></div>
+  <div class="seg" role="tablist">
+    <button role="tab" data-plan="a" aria-selected="true">A · 面板胶囊</button>
+    <button role="tab" data-plan="b" aria-selected="false">B · 命令面板</button>
+    <button role="tab" data-plan="c" aria-selected="false">C · 设置页</button>
+  </div>
+  <button class="theme-btn" id="themeBtn">🌙 深色</button>
+</header>
+
+<!-- ============================ 方案 A ============================ -->
+<section class="plan" id="plan-a">
+  <div class="plan-head">
+    <span class="tag">方案 A · 推荐</span>
+    <div>
+      <h2>把「工作空间」做成闪卡面板顶部的胶囊</h2>
+      <p>标题左边一个 <b>One ▾</b> 胶囊，点开就是空间列表。切换入口就在每天用闪卡的地方，不新增任何按钮位；每个空间右侧两个小动作：<b>⚡ 在此窗口切换</b>、<b>⧉ 新窗口打开</b>。</p>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div class="win">
+      <div class="win-bar">
+        <span class="title">One — 思源</span>
+        <span class="path">E:\Siyuan\One</span>
+        <div class="win-ctrls"><span>—</span><span>▢</span><span class="close">✕</span></div>
+      </div>
+      <div class="win-body">
+        <div class="dockbar">
+          <div class="dock-ic"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h13"/></svg></div>
+          <div class="dock-ic"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></div>
+          <div class="dock-ic"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h5"/></svg></div>
+          <div class="dock-ic on"><svg viewBox="0 0 24 24"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></svg></div>
+          <div class="dock-sep"></div>
+          <div class="dock-ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg></div>
+        </div>
+
+        <div class="fpanel">
+          <div class="fpanel-head">
+            <div class="ws-pill">
+              <span class="ws-sq" style="background:#4c6ef5">O</span>
+              <span class="nm">One</span>
+              <svg class="caret" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+            </div>
+            <div style="display:flex;gap:6px">
+              <div class="icon-btn"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg></div>
+            </div>
+          </div>
+
+          <div class="fpanel-tabs"><span class="on">标签</span><span>文档</span></div>
+          <div class="tree">
+            <div class="tree-row on"><span class="bar" style="background:var(--primary)"></span># 读书笔记<span class="cnt">128</span></div>
+            <div class="tree-row"><span class="bar"></span># 英语单词<span class="cnt">312</span></div>
+            <div class="tree-row"><span class="bar"></span># 论文方法<span class="cnt">64</span></div>
+            <div class="tree-row dim"><span class="bar"></span># 待整理<span class="cnt">21</span></div>
+            <div class="tree-row"><span class="bar"></span># 项目记录<span class="cnt">47</span></div>
+            <div class="tree-row"><span class="bar"></span># 摘录<span class="cnt">88</span></div>
+            <div class="tree-row dim"><span class="bar"></span># 无标签<span class="cnt">9</span></div>
+            <div class="tree-row"><span class="bar"></span># 学习方法<span class="cnt">36</span></div>
+            <div class="tree-row"><span class="bar"></span># 唐诗<span class="cnt">74</span></div>
+            <div class="tree-row"><span class="bar"></span># 统计<span class="cnt">29</span></div>
+            <div class="tree-row dim"><span class="bar"></span># 代码片段<span class="cnt">18</span></div>
+            <div class="tree-row"><span class="bar"></span># 会议纪要<span class="cnt">12</span></div>
+            <div class="tree-row dim"><span class="bar"></span># 灵感<span class="cnt">25</span></div>
+            <div class="tree-row"><span class="bar"></span># 回忆录<span class="cnt">41</span></div>
+          </div>
+
+          <!-- 展开的空间切换层 -->
+          <div class="popover" id="popA">
+            <div class="pop-head">工作空间 <span class="hint">5 个 · 自动发现</span></div>
+
+            <div class="ws-row current">
+              <span class="ws-sq" style="background:#4c6ef5">O</span>
+              <div class="txt">
+                <div class="ln1"><span class="nm">One</span><span class="chip">当前</span></div>
+                <div class="pth">E:\Siyuan\One</div>
+              </div>
+              <div class="act">
+                <div class="icon-btn" title="已在此空间"><svg viewBox="0 0 24 24"><path d="m5 13 4 4L19 7"/></svg></div>
+              </div>
+            </div>
+
+            <div class="ws-row">
+              <span class="ws-sq" style="background:#12b886">M</span>
+              <div class="txt">
+                <div class="ln1"><span class="nm">Memo</span><span class="chip open">已打开</span></div>
+                <div class="pth">E:\Siyuan\Memo</div>
+              </div>
+              <div class="act">
+                <div class="icon-btn" data-switch="Memo" title="在此窗口切换"><svg viewBox="0 0 24 24"><path d="M4 8h13M14 5l3 3-3 3"/><path d="M20 16H7M10 13l-3 3 3 3"/></svg></div>
+                <div class="icon-btn" title="新窗口打开"><svg viewBox="0 0 24 24"><path d="M9 5H5v14h14v-4"/><path d="M14 4h6v6M20 4l-8 8"/></svg></div>
+              </div>
+            </div>
+
+            <div class="ws-row">
+              <span class="ws-sq" style="background:#f76707">F</span>
+              <div class="txt">
+                <div class="ln1"><span class="nm">Flash</span></div>
+                <div class="pth">E:\Siyuan\Flash · 昨天</div>
+              </div>
+              <div class="act">
+                <div class="icon-btn" data-switch="Flash"><svg viewBox="0 0 24 24"><path d="M4 8h13M14 5l3 3-3 3"/><path d="M20 16H7M10 13l-3 3 3 3"/></svg></div>
+                <div class="icon-btn"><svg viewBox="0 0 24 24"><path d="M9 5H5v14h14v-4"/><path d="M14 4h6v6M20 4l-8 8"/></svg></div>
+              </div>
+            </div>
+
+            <div class="ws-row">
+              <span class="ws-sq" style="background:#9c36b5">T</span>
+              <div class="txt">
+                <div class="ln1"><span class="nm">Think</span></div>
+                <div class="pth">E:\Siyuan\Think · 11-19</div>
+              </div>
+              <div class="act">
+                <div class="icon-btn" data-switch="Think"><svg viewBox="0 0 24 24"><path d="M4 8h13M14 5l3 3-3 3"/><path d="M20 16H7M10 13l-3 3 3 3"/></svg></div>
+                <div class="icon-btn"><svg viewBox="0 0 24 24"><path d="M9 5H5v14h14v-4"/><path d="M14 4h6v6M20 4l-8 8"/></svg></div>
+              </div>
+            </div>
+
+            <div class="ws-row">
+              <span class="ws-sq" style="background:#0b7285">W</span>
+              <div class="txt">
+                <div class="ln1"><span class="nm">Work</span></div>
+                <div class="pth">E:\Siyuan\Work · 10-30</div>
+              </div>
+              <div class="act">
+                <div class="icon-btn" data-switch="Work"><svg viewBox="0 0 24 24"><path d="M4 8h13M14 5l3 3-3 3"/><path d="M20 16H7M10 13l-3 3 3 3"/></svg></div>
+                <div class="icon-btn"><svg viewBox="0 0 24 24"><path d="M9 5H5v14h14v-4"/><path d="M14 4h6v6M20 4l-8 8"/></svg></div>
+              </div>
+            </div>
+
+            <div class="pop-foot">
+              <span class="plus">+</span> 打开其他目录…
+            </div>
+          </div>
+        </div>
+
+        <div class="editor">
+          <h1 class="doc-title">如何做好间隔重复</h1>
+          <div class="doc-meta">读书笔记 · 最后编辑 17:12</div>
+          <div class="ph w92"></div>
+          <div class="ph w80"></div>
+          <div class="ph w60"></div>
+          <h3>二、提取练习</h3>
+          <div class="ph w92"></div>
+          <div class="ph w45"></div>
+          <div class="card-block">
+            <span class="ws-sq" style="background:var(--primary);width:26px;height:26px;border-radius:8px;font-size:12px">闪</span>
+            <div><span class="q">间隔重复的核心参数是什么？</span> <span style="color:var(--text-3)">· 今天到期 12 张</span></div>
+          </div>
+          <h3>三、复习节奏</h3>
+          <div class="ph w80"></div>
+          <div class="ph w92"></div>
+          <div class="ph w60"></div>
+          <div class="ph w45"></div>
+        </div>
+      </div>
+
+      <div class="boot" id="bootA">
+        <div>
+          <div class="ring"></div>
+          <h4 id="bootTitleA">正在切换到 Memo…</h4>
+          <p>保存当前编辑 → 关闭内核 → 在新空间启动</p>
+          <div class="bar"><i></i></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="notes">
+    <div class="note">
+      <h5>优点</h5>
+      <ul>
+        <li>零新入口：藏在日常必开的闪卡面板里，<b>不占顶栏、不加图标</b></li>
+        <li>切换与闪卡操作同屏，切完接着复习</li>
+        <li>代价最低：一个胶囊 + 一个弹出层，复用时现有 popover 样式</li>
+      </ul>
+    </div>
+    <div class="note caveat">
+      <h5>取舍</h5>
+      <ul>
+        <li>必须先打开面板才能切（面板没开时够不到）</li>
+        <li>空间多于 6 个时列表会滚动，需要在弹出层里加搜索</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ 方案 B ============================ -->
+<section class="plan" id="plan-b" hidden>
+  <div class="plan-head">
+    <span class="tag warm">方案 B · 最快</span>
+    <div>
+      <h2>命令面板：Alt+W 一按，打字就能跳</h2>
+      <p>全屏居中的轻量面板，模仿思源自己的「快速切换 / 搜索」习惯。<b>↑↓ 选择、Enter 立即切换</b>，输入几个字母就能定位空间。悬浮球长按也唤出同一个面板。</p>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div class="win">
+      <div class="win-bar">
+        <span class="title">One — 思源</span>
+        <span class="path">E:\Siyuan\One</span>
+        <div class="win-ctrls"><span>—</span><span>▢</span><span class="close">✕</span></div>
+      </div>
+      <div class="dim-wrap">
+        <div class="win-body">
+          <div class="dockbar">
+            <div class="dock-ic"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h13"/></svg></div>
+            <div class="dock-ic"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></div>
+            <div class="dock-ic on"><svg viewBox="0 0 24 24"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></svg></div>
+          </div>
+          <div class="editor">
+            <h1 class="doc-title">如何做好间隔重复</h1>
+            <div class="ph w92"></div><div class="ph w80"></div><div class="ph w60"></div>
+            <div class="ph w92"></div><div class="ph w45"></div>
+          </div>
+        </div>
+
+        <div class="scrim">
+          <div class="palette">
+            <div class="pal-input">
+              <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+              <input id="palInput" value="" placeholder="搜索工作空间，或输入路径…" autocomplete="off">
+              <span class="kbd">Esc</span>
+            </div>
+            <div class="pal-list">
+              <div class="pal-group">工作空间</div>
+
+              <div class="pal-row sel">
+                <span class="ws-sq" style="background:#12b886;width:26px;height:26px;border-radius:8px;font-size:12px">M</span>
+                <div class="txt">
+                  <div class="nm">Memo <span class="chip open">已打开</span></div>
+                  <div class="sub">E:\Siyuan\Memo · 卡片 412 · 昨天编辑</div>
+                </div>
+                <span class="go">Enter 切换 →</span>
+              </div>
+
+              <div class="pal-row">
+                <span class="ws-sq" style="background:#f76707;width:26px;height:26px;border-radius:8px;font-size:12px">F</span>
+                <div class="txt">
+                  <div class="nm">Flash</div>
+                  <div class="sub">E:\Siyuan\Flash · 卡片 968 · 昨天编辑</div>
+                </div>
+                <span class="go">Enter 切换 →</span>
+              </div>
+
+              <div class="pal-row">
+                <span class="ws-sq" style="background:#9c36b5;width:26px;height:26px;border-radius:8px;font-size:12px">T</span>
+                <div class="txt">
+                  <div class="nm">Think</div>
+                  <div class="sub">E:\Siyuan\Think · 卡片 233 · 11-19</div>
+                </div>
+                <span class="go">Enter 切换 →</span>
+              </div>
+
+              <div class="pal-row">
+                <span class="ws-sq" style="background:#0b7285;width:26px;height:26px;border-radius:8px;font-size:12px">W</span>
+                <div class="txt">
+                  <div class="nm">Work</div>
+                  <div class="sub">E:\Siyuan\Work · 卡片 57 · 10-30</div>
+                </div>
+                <span class="go">Enter 切换 →</span>
+              </div>
+
+              <div class="pal-group">动作</div>
+              <div class="pal-row">
+                <span class="ws-sq" style="background:var(--surface-2);color:var(--text-2);width:26px;height:26px;border-radius:8px;font-size:14px;box-shadow:none">+</span>
+                <div class="txt">
+                  <div class="nm">打开其他目录…</div>
+                  <div class="sub">从磁盘选一个工作空间文件夹</div>
+                </div>
+              </div>
+            </div>
+            <div class="pal-foot">
+              <span class="k"><span class="kbd">↑</span><span class="kbd">↓</span> 选择</span>
+              <span class="k"><span class="kbd">Enter</span> 在此窗口切换</span>
+              <span class="k"><span class="kbd">Ctrl</span>+<span class="kbd">Enter</span> 新窗口打开</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="boot" id="bootB">
+        <div>
+          <div class="ring"></div>
+          <h4>正在切换到 Memo…</h4>
+          <p>保存当前编辑 → 关闭内核 → 在新空间启动</p>
+          <div class="bar"><i></i></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="notes">
+    <div class="note">
+      <h5>优点</h5>
+      <ul>
+        <li>最快：<b>Alt+W → 打两个字母 → Enter</b>，全程不碰鼠标</li>
+        <li>和思源「快速搜索」的操作手感一致，迁移成本低</li>
+        <li>空间再多也能靠输入过滤，不用滚动</li>
+      </ul>
+    </div>
+    <div class="note caveat">
+      <h5>取舍</h5>
+      <ul>
+        <li>需要记住快捷键（虽然悬浮球长按也能唤出）</li>
+        <li>实现量比 A 大：键盘导航、焦点陷阱、Esc 关闭都要处理</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ 方案 C ============================ -->
+<section class="plan" id="plan-c" hidden>
+  <div class="plan-head">
+    <span class="tag ok">方案 C · 最全</span>
+    <div>
+      <h2>设置里新增一个「工作空间」页，卡片式管理</h2>
+      <p>信息最全：每个空间一张卡，显示<b>路径、卡片数、最近编辑</b>，可切换、可新窗口打开、可在资源管理器定位、可从列表移除。适合空间多、还要做整理的人。</p>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div class="win">
+      <div class="win-bar">
+        <span class="title">设置 — 闪卡小助手</span>
+        <span class="path">设置窗口</span>
+        <div class="win-ctrls"><span>—</span><span>▢</span><span class="close">✕</span></div>
+      </div>
+      <div class="settings">
+        <div class="set-nav">
+          <div class="grp">闪卡</div>
+          <div class="it">常规</div>
+          <div class="it">复习</div>
+          <div class="it">数据</div>
+          <div class="grp">系统</div>
+          <div class="it on">工作空间</div>
+          <div class="it">快捷键</div>
+          <div class="it">关于</div>
+        </div>
+        <div class="set-body">
+          <div class="set-title">
+            <div style="flex:1">
+              <h3>工作空间</h3>
+              <p>切换后，当前窗口会重启并载入目标工作空间（约 2 秒）。</p>
+            </div>
+            <button class="btn"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>添加</button>
+          </div>
+
+          <div class="cards">
+            <div class="wcard cur">
+              <div class="more">⋯</div>
+              <div class="top">
+                <span class="ws-sq" style="background:#4c6ef5;width:30px;height:30px;border-radius:9px;font-size:13px">O</span>
+                <div><div class="nm">One</div><div class="pth">E:\Siyuan\One</div></div>
+              </div>
+              <div class="stats">
+                <div><b>1,284</b>卡片</div><div><b>316</b>文档</div><div><b>今天</b>最近编辑</div>
+              </div>
+              <div class="acts">
+                <button class="btn mini" disabled style="opacity:.55">当前空间</button>
+                <button class="btn mini ghost">在资源管理器打开</button>
+              </div>
+            </div>
+
+            <div class="wcard">
+              <div class="more">⋯</div>
+              <div class="top">
+                <span class="ws-sq" style="background:#12b886;width:30px;height:30px;border-radius:9px;font-size:13px">M</span>
+                <div><div class="nm">Memo <span class="chip open">已打开</span></div><div class="pth">E:\Siyuan\Memo</div></div>
+              </div>
+              <div class="stats">
+                <div><b>412</b>卡片</div><div><b>87</b>文档</div><div><b>昨天</b>最近编辑</div>
+              </div>
+              <div class="acts">
+                <button class="btn mini primary" data-switch="Memo">在此窗口切换</button>
+                <button class="btn mini">新窗口</button>
+              </div>
+            </div>
+
+            <div class="wcard">
+              <div class="more">⋯</div>
+              <div class="top">
+                <span class="ws-sq" style="background:#f76707;width:30px;height:30px;border-radius:9px;font-size:13px">F</span>
+                <div><div class="nm">Flash</div><div class="pth">E:\Siyuan\Flash</div></div>
+              </div>
+              <div class="stats">
+                <div><b>968</b>卡片</div><div><b>154</b>文档</div><div><b>昨天</b>最近编辑</div>
+              </div>
+              <div class="acts">
+                <button class="btn mini primary" data-switch="Flash">在此窗口切换</button>
+                <button class="btn mini">新窗口</button>
+              </div>
+            </div>
+
+            <div class="wcard">
+              <div class="more">⋯</div>
+              <div class="top">
+                <span class="ws-sq" style="background:#9c36b5;width:30px;height:30px;border-radius:9px;font-size:13px">T</span>
+                <div><div class="nm">Think</div><div class="pth">E:\Siyuan\Think</div></div>
+              </div>
+              <div class="stats">
+                <div><b>233</b>卡片</div><div><b>61</b>文档</div><div><b>11-19</b>最近编辑</div>
+              </div>
+              <div class="acts">
+                <button class="btn mini primary" data-switch="Think">在此窗口切换</button>
+                <button class="btn mini">新窗口</button>
+              </div>
+            </div>
+
+            <div class="wcard">
+              <div class="more">⋯</div>
+              <div class="top">
+                <span class="ws-sq" style="background:#0b7285;width:30px;height:30px;border-radius:9px;font-size:13px">W</span>
+                <div><div class="nm">Work</div><div class="pth">E:\Siyuan\Work</div></div>
+              </div>
+              <div class="stats">
+                <div><b>57</b>卡片</div><div><b>22</b>文档</div><div><b>10-30</b>最近编辑</div>
+              </div>
+              <div class="acts">
+                <button class="btn mini primary" data-switch="Work">在此窗口切换</button>
+                <button class="btn mini">新窗口</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="discover">
+            <span class="ok-dot"></span>
+            自动发现同目录下的工作空间：<span class="mono">E:\Siyuan\*</span> · 已收录 5 个，另有 <b style="color:var(--text)">1</b> 个未收录
+            <span style="margin-left:auto;color:var(--primary);font-weight:700">全部添加</span>
+          </div>
+        </div>
+      </div>
+      <div class="boot" id="bootC">
+        <div>
+          <div class="ring"></div>
+          <h4 id="bootTitleC">正在切换到 Memo…</h4>
+          <p>保存当前编辑 → 关闭内核 → 在新空间启动</p>
+          <div class="bar"><i></i></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="notes">
+    <div class="note">
+      <h5>优点</h5>
+      <ul>
+        <li>信息最全：卡片数、文档数、最近编辑时间一眼看全</li>
+        <li>天然是个管理页：添加、移除、在资源管理器打开都有位置</li>
+        <li>入口稳定，不依赖面板是否打开</li>
+      </ul>
+    </div>
+    <div class="note caveat">
+      <h5>取舍</h5>
+      <ul>
+        <li>入口最深：设置 → 工作空间，切换一次要点三四下</li>
+        <li>统计其他空间需要读磁盘，首个版本可能只显示「最近编辑」</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<div class="foot">
+  原型说明：三套方案共用同一套切换动作 —— 点「切换」会走 <code>app.relaunch(--workspace=目标)</code> + 优雅退出，
+  所以会看到约 2 秒的启动遮罩（图中已模拟：点任意 ⚡ / 「在此窗口切换」按钮可预览）。
+  数据为示意值。
+</div>
+
+<script>
+(function () {
+  var root = document.documentElement;
+  var qs = new URLSearchParams(location.search);
+  if (qs.get('theme') === 'dark') root.setAttribute('data-theme', 'dark');
+
+  // 主题
+  var themeBtn = document.getElementById('themeBtn');
+  function paintTheme() {
+    var dark = root.getAttribute('data-theme') === 'dark';
+    themeBtn.textContent = dark ? '☀️ 浅色' : '🌙 深色';
+  }
+  themeBtn.addEventListener('click', function () {
+    root.setAttribute('data-theme', root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+    paintTheme();
+  });
+  paintTheme();
+
+  // 方案切换
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('.seg button'));
+  function showPlan(key) {
+    ['a', 'b', 'c'].forEach(function (k) {
+      var sec = document.getElementById('plan-' + k);
+      if (sec) sec.hidden = (k !== key);
+    });
+    tabs.forEach(function (b) { b.setAttribute('aria-selected', String(b.dataset.plan === key)); });
+    if (location.hash !== '#' + key) history.replaceState(null, '', '#' + key);
+    window.scrollTo(0, 0);
+  }
+  tabs.forEach(function (b) {
+    b.addEventListener('click', function () { showPlan(b.dataset.plan); });
+  });
+  var start = (location.hash || '#a').slice(1);
+  showPlan(['a', 'b', 'c'].indexOf(start) >= 0 ? start : 'a');
+
+  // 切换演示：点任意切换按钮 → 播 2 秒启动遮罩
+  function playBoot(name, planKey) {
+    var boot = document.getElementById('boot' + planKey.toUpperCase());
+    if (!boot) return;
+    var title = boot.querySelector('h4');
+    if (title) title.textContent = '正在切换到 ' + name + '…';
+    boot.classList.add('show');
+    setTimeout(function () { boot.classList.remove('show'); }, 2200);
+  }
+  document.addEventListener('click', function (ev) {
+    var el = ev.target.closest ? ev.target.closest('[data-switch]') : null;
+    if (!el) return;
+    var sec = el.closest('.plan');
+    var key = sec ? sec.id.replace('plan-', '') : 'a';
+    playBoot(el.dataset.switch, key);
+  });
+
+  // 方案 B：输入过滤 + 上下选择
+  var input = document.getElementById('palInput');
+  if (input) {
+    var rows = Array.prototype.slice.call(document.querySelectorAll('#plan-b .pal-row'));
+    function setSel(i) {
+      rows.forEach(function (r, k) { r.classList.toggle('sel', k === i); });
+    }
+    var sel = 0;
+    input.addEventListener('input', function () {
+      var q = input.value.trim().toLowerCase();
+      rows.forEach(function (r) {
+        var hit = !q || r.textContent.toLowerCase().indexOf(q) >= 0;
+        r.style.display = hit ? '' : 'none';
+      });
+      sel = 0; setSel(0);
+    });
+    input.addEventListener('keydown', function (e) {
+      var vis = rows.filter(function (r) { return r.style.display !== 'none'; });
+      if (e.key === 'ArrowDown') { e.preventDefault(); sel = Math.min(sel + 1, vis.length - 1); }
+      if (e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(sel - 1, 0); }
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        var row = vis[sel];
+        var nm = row && row.querySelector('.nm');
+        playBoot(nm ? nm.textContent.trim().replace(/\s+/g, ' ') : '工作空间', 'b');
+      }
+      rows.forEach(function (r) { r.classList.remove('sel'); });
+      if (vis[sel]) vis[sel].classList.add('sel');
+    });
+    input.addEventListener('focus', function () { setSel(sel); });
+  }
+
+  // ?boot=1 直接演示「切换中」遮罩（截图用）
+  if (qs.get('boot') === '1') {
+    setTimeout(function () {
+      playBoot('Memo', (location.hash || '#a').slice(1));
+    }, 120);
+  }
+})();
+</script>
+</body>
+</html>

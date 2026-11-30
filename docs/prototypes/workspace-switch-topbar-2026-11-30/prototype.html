@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>交互原型 · B 并列按钮 + 已打开秒切</title>
+<link rel="stylesheet" href="mock.css">
+<style>
+  body { padding-bottom: 40px; }
+  .proto { width: 1112px; margin: 0 auto; padding: 26px 20px 0; }
+  .proto-head h1 { font-size: 22px; margin: 0 0 6px; color: #2f2e2b; }
+  .proto-head p { margin: 0; font-size: 12.5px; color: #6f6a61; line-height: 1.7; }
+  .proto-head .kbd {
+    display: inline-block; padding: 1px 6px; border-radius: 4px;
+    border: 1px solid #ddd6c8; background: #fff; font-size: 11px; color: #6f6a61;
+  }
+  .proto-body { display: flex; gap: 22px; margin-top: 20px; align-items: flex-start; }
+  .main-col { position: relative; }
+  .side-col { width: 330px; flex: none; }
+  .side-card {
+    background: #fff; border-radius: 14px; padding: 14px 16px;
+    box-shadow: var(--shadow-1); border: 1px solid rgba(60,52,40,.05);
+    margin-bottom: 14px;
+  }
+  .side-card h3 { margin: 0 0 4px; font-size: 13px; color: #3d3c39; }
+  .side-card .sub { margin: 0 0 10px; font-size: 11.5px; color: #9b958a; line-height: 1.6; }
+  .hud { display: flex; gap: 14px; font-size: 11.5px; color: #6f6a61; }
+  .hud b { display: block; font-size: 18px; color: #2f2e2b; line-height: 1.2; }
+  .hud .focus b { color: #2b7a35; }
+  .hud .restart b { color: #c2410c; }
+
+  /* 其他窗口卡片 */
+  .wins { display: flex; flex-direction: column; gap: 10px; }
+  .wincard {
+    position: relative; border-radius: 10px; overflow: hidden;
+    border: 1px solid #e6e1d7; background: var(--win);
+    cursor: pointer; transition: transform .12s, box-shadow .12s;
+  }
+  .wincard:hover { transform: translateY(-1px); box-shadow: var(--shadow-1); }
+  .wincard.flash { box-shadow: 0 0 0 2px #2f9e44, var(--shadow-2); }
+  .wincard .wt {
+    height: 26px; display: flex; align-items: center; gap: 6px;
+    padding: 0 8px; font-size: 11.5px; color: #55514a;
+    background: var(--win);
+  }
+  .wincard .wt i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+  .wincard .wb { height: 62px; background: #fff; border-top-left-radius: 8px; padding: 8px 10px; }
+  .wincard .wb .ln { height: 6px; border-radius: 3px; background: #f1f2f4; margin: 6px 0; }
+  .wincard .wb .ln.s { width: 55%; }
+  .wincard .tag {
+    position: absolute; right: 6px; top: 5px; font-size: 9.5px;
+    padding: 1px 5px; border-radius: 4px; background: var(--ok-soft); color: #2b7a35;
+  }
+  .wincard.booting .wb { display: grid; place-items: center; color: #9b958a; font-size: 11px; }
+  .win-empty { font-size: 11.5px; color: #b3ac9f; padding: 10px 2px; }
+
+  /* 顶栏按钮可点 */
+  .ws-swap { cursor: pointer; }
+  .ws-swap:active { transform: scale(.94); }
+
+  /* 菜单可点 */
+  .mrow { cursor: pointer; transition: background .1s; }
+  .mrow:hover { background: #f6f3ec; }
+  .mrow.cur { cursor: default; }
+  .mrow.cur:hover { background: rgba(139,47,191,.07); }
+  .mact span { cursor: pointer; }
+  .mact span:hover { background: #f1ede5; color: #3d3c39; }
+  .menu-foot span:first-child { cursor: pointer; }
+  .menu-foot span:first-child:hover { color: #3d3c39; }
+
+  /* 重启遮罩 */
+  .boot {
+    position: absolute; inset: 0; z-index: 30;
+    background: rgba(242,238,231,.94);
+    display: grid; place-items: center;
+    border-radius: 12px;
+  }
+  .boot .box { text-align: center; }
+  .boot .ring {
+    width: 34px; height: 34px; margin: 0 auto 12px;
+    border-radius: 50%; border: 3px solid #e6dff2; border-top-color: #8b2fbf;
+    animation: spin .8s linear infinite;
+  }
+  .boot .t { font-size: 13px; font-weight: 600; color: #3d3c39; }
+  .boot .s { margin-top: 4px; font-size: 11px; color: #9b958a; }
+  .boot .bar { width: 170px; height: 3px; border-radius: 2px; background: #e8e2d6; margin: 12px auto 0; overflow: hidden; }
+  .boot .bar i { display: block; height: 100%; width: 0; background: #8b2fbf; transition: width 1.2s linear; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* toast */
+  .toast {
+    position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%) translateY(8px);
+    background: #2f2e2b; color: #fff; font-size: 12.5px;
+    padding: 9px 16px; border-radius: 10px; box-shadow: var(--shadow-2);
+    opacity: 0; pointer-events: none; transition: .18s;
+    z-index: 99; white-space: nowrap;
+  }
+  .toast.on { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* Alt+W 命令面板 */
+  .pal-mask {
+    position: fixed; inset: 0; z-index: 200;
+    background: rgba(30,26,20,.28);
+    display: none; align-items: flex-start; justify-content: center;
+    padding-top: 14vh;
+  }
+  .pal-mask.on { display: flex; }
+  .pal {
+    width: 420px; background: #fff; border-radius: 14px; overflow: hidden;
+    box-shadow: var(--shadow-2);
+  }
+  .pal-in { display: flex; align-items: center; gap: 8px; padding: 11px 14px; border-bottom: 1px solid #f0ede7; }
+  .pal-in svg { width: 15px; height: 15px; stroke: #9b958a; fill: none; stroke-width: 1.8; }
+  .pal-in input { flex: 1; border: none; outline: none; font-size: 13px; font-family: inherit; color: #3d3c39; }
+  .pal-in input::placeholder { color: #b3ac9f; }
+  .pal-in kbd { font-size: 10px; color: #9b958a; border: 1px solid #e6e1d7; border-radius: 4px; padding: 1px 5px; background: #faf8f3; }
+  .pal-list { max-height: 300px; overflow: auto; padding: 6px 0; }
+  .pal-row {
+    display: flex; align-items: center; gap: 9px; padding: 8px 12px; cursor: pointer;
+    margin: 0 4px; border-radius: 9px;
+  }
+  .pal-row:hover, .pal-row.sel { background: #f5f2fb; }
+  .pal-row .go { margin-left: auto; font-size: 10.5px; color: #b3ac9f; }
+  .pal-foot {
+    display: flex; gap: 14px; padding: 9px 14px; border-top: 1px solid #f0ede7;
+    font-size: 10.5px; color: #9b958a; background: #faf8f3;
+  }
+  .pal-foot b { color: #6f6a61; font-weight: 600; }
+  .empty { padding: 16px; text-align: center; color: #b3ac9f; font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="proto">
+  <div class="proto-head">
+    <h1>交互原型 · B + 已打开窗口秒切</h1>
+    <p>
+      点顶栏 ⇄ 打开空间菜单 · 「已打开」的空间点一下<b>聚焦窗口（不重启）</b> · 行尾 ⇄ 才是在此窗口重启切换 · ⧉ 新窗口并存 ·
+      <span class="kbd">Alt</span> + <span class="kbd">W</span> 命令面板 · <span class="kbd">Esc</span> 关闭
+    </p>
+  </div>
+
+  <div class="proto-body">
+    <div class="main-col">
+      <div class="win" id="win">
+        <div class="wtop">
+          <span class="native" id="native">One <svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span>
+          <span class="ws-swap" id="swapBtn" title="工作空间：One（Alt+W）">
+            <svg viewBox="0 0 24 24"><path d="M4 8h13M14 5l3 3-3 3"/><path d="M20 16H7M10 13l-3 3 3 3"/></svg><i id="swapDot"></i>
+          </span>
+          <span class="top-ic sync"><svg viewBox="0 0 24 24"><path d="M6.6 18a4.1 4.1 0 0 1-.5-8.2A6 6 0 0 1 17.6 10a3.9 3.9 0 0 1 .3 8"/><path d="m9.4 13.6 1.9 1.9 3.4-3.6"/></svg></span>
+          <span class="top-ic"><svg viewBox="0 0 24 24"><path d="M3.5 8.2c0-1 .8-1.8 1.8-1.8h4l2 2h7.4c1 0 1.8.8 1.8 1.8v7.6c0 1-.8 1.8-1.8 1.8H5.3c-1 0-1.8-.8-1.8-1.8z"/></svg></span>
+        </div>
+        <div class="wbody">
+          <div class="rail">
+            <svg viewBox="0 0 24 24"><rect x="7" y="4" width="13" height="16" rx="2"/><path d="M4 7v10"/></svg>
+            <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h12M4 18h15"/></svg>
+            <svg viewBox="0 0 24 24"><path d="M20 13.5 13.5 20 4 10.5V4h6.5z"/><circle cx="8.4" cy="8.4" r="1.2"/></svg>
+            <svg viewBox="0 0 24 24"><path d="M6 4h12v17l-6-4-6 4z"/></svg>
+          </div>
+          <div class="paper">
+            <div class="doc-ttl" id="docTtl">Flow 工作台</div>
+            <div class="doc-line mid"></div>
+            <div class="doc-line"></div>
+            <div class="doc-line short"></div>
+            <div class="doc-quote" id="docQuote">闪卡复习 · 今天到期 37 张</div>
+            <div class="doc-line mid"></div>
+            <div class="doc-line short"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="side-col">
+      <div class="side-card">
+        <h3>操作计数</h3>
+        <p class="sub">证明「秒切」不重启：聚焦不计入重启。</p>
+        <div class="hud">
+          <div class="focus"><b id="nFocus">0</b>聚焦秒切</div>
+          <div class="restart"><b id="nRestart">0</b>重启切换</div>
+          <div><b id="nNew">0</b>新开窗口</div>
+        </div>
+      </div>
+      <div class="side-card">
+        <h3>其他空间窗口</h3>
+        <p class="sub">已开窗口点一下聚焦；未开的空间在菜单里 ⧉ 新开。</p>
+        <div class="wins" id="wins"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="pal-mask" id="palMask">
+  <div class="pal">
+    <div class="pal-in">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="palInput" placeholder="搜索工作空间，或输入路径…" autocomplete="off" spellcheck="false">
+      <kbd>Esc</kbd>
+    </div>
+    <div class="pal-list" id="palList"></div>
+    <div class="pal-foot"><span><b>Enter</b> 聚焦 / 切换</span><span><b>Ctrl</b>+<b>Enter</b> 新窗口</span></div>
+  </div>
+</div>
+
+<script>
+/* ================= 假数据 ================= */
+var SPACES = [
+  { id: "one",   name: "One",   initial: "O", color: "#8b2fbf", path: "E:\\SiYuan\\One",   meta: "12 个笔记本 · 今天",   doc: "Flow 工作台", due: "今天到期 37 张" },
+  { id: "memo",  name: "Memo",  initial: "M", color: "#12b886", path: "E:\\SiYuan\\Memo",  meta: "6 个笔记本 · 昨天",   doc: "日记 · 2026-11", due: "今天到期 12 张" },
+  { id: "stock", name: "Stock", initial: "S", color: "#f76707", path: "E:\\SiYuan\\Stock", meta: "3 个笔记本 · 3 天前", doc: "行情观察", due: "今天到期 5 张" },
+  { id: "work",  name: "Work",  initial: "W", color: "#0b7285", path: "E:\\SiYuan\\Work",  meta: "4 个笔记本 · 11-24", doc: "项目周报", due: "今天到期 21 张" }
+];
+var state = {
+  current: "one",
+  open: { memo: true },          // 其他窗口（不含当前）
+  booting: {},                   // 新开窗口启动中
+  hud: { focus: 0, restart: 0, nnew: 0 }
+};
+
+/* ================= 工具 ================= */
+function $(s, r) { return (r || document).querySelector(s); }
+function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+function byId(id) { for (var i = 0; i < SPACES.length; i++) if (SPACES[i].id === id) return SPACES[i]; return null; }
+function cur() { return byId(state.current); }
+
+var toastEl = $("#toast"), toastT = 0;
+function toast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add("on");
+  clearTimeout(toastT);
+  toastT = setTimeout(function () { toastEl.classList.remove("on"); }, 2400);
+}
+
+/* ================= 主窗口渲染 ================= */
+function renderWindow() {
+  var s = cur();
+  $("#native").innerHTML = esc(s.name) + ' <svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>';
+  $("#swapDot").style.background = s.color;
+  $("#swapBtn").setAttribute("title", "工作空间：" + s.name + "（Alt+W）");
+  $("#docTtl").textContent = s.doc;
+  $("#docQuote").textContent = "闪卡复习 · " + s.due;
+  renderWins();
+}
+
+/* ================= 其他窗口卡片 ================= */
+function renderWins() {
+  var wrap = $("#wins");
+  var ids = Object.keys(state.open).filter(function (id) { return state.open[id] && id !== state.current; });
+  if (!ids.length) {
+    wrap.innerHTML = '<div class="win-empty">还没有其他空间窗口。菜单里 ⧉ 可新开一个。</div>';
+    return;
+  }
+  wrap.innerHTML = ids.map(function (id) {
+    var s = byId(id);
+    var booting = !!state.booting[id];
+    return '<div class="wincard' + (booting ? " booting" : "") + '" data-id="' + id + '">' +
+      '<div class="wt"><i style="--c:' + s.color + '"></i>' + esc(s.name) + ' — 思源' +
+        (booting ? "" : '<span class="tag">已打开</span>') + '</div>' +
+      '<div class="wb">' + (booting ? "正在启动内核…" :
+        '<div class="ln"></div><div class="ln s"></div><div class="ln"></div>') + '</div>' +
+    '</div>';
+  }).join("");
+  wrap.querySelectorAll(".wincard").forEach(function (card) {
+    card.addEventListener("click", function () {
+      if (state.booting[card.dataset.id]) return;
+      focusSpace(card.dataset.id);
+    });
+  });
+}
+
+function focusSpace(id) {
+  if (id === state.current) return;
+  var card = $('.wincard[data-id="' + id + '"]');
+  if (card) {
+    card.classList.add("flash");
+    setTimeout(function () { card.classList.remove("flash"); }, 900);
+  }
+  state.hud.focus++;
+  $("#nFocus").textContent = state.hud.focus;
+  toast("已聚焦 " + byId(id).name + " 窗口（秒切，无重启）");
+}
+
+function newWindow(id) {
+  if (id === state.current || state.open[id]) { closeMenu(); focusSpace(id); return; }
+  state.open[id] = true;
+  state.booting[id] = true;
+  state.hud.nnew++;
+  $("#nNew").textContent = state.hud.nnew;
+  closeMenu();
+  renderWins();
+  toast("正在新开 " + byId(id).name + " 窗口…");
+  setTimeout(function () {
+    delete state.booting[id];
+    renderWins();
+    toast(byId(id).name + " 窗口已打开，两个空间可并排对照");
+  }, 900);
+}
+
+/* ================= 重启式切换 ================= */
+var bootTimer = 0;
+function restartTo(id) {
+  if (id === state.current) return;
+  var s = byId(id);
+  closeMenu();
+  closePalette();
+  var win = $("#win");
+  var old = $(".boot", win);
+  if (old) old.remove();
+  var el = document.createElement("div");
+  el.className = "boot";
+  el.innerHTML = '<div class="box"><div class="ring"></div>' +
+    '<div class="t">正在切换到 ' + esc(s.name) + '…</div>' +
+    '<div class="s">保存当前编辑 → 关闭内核 → 在新空间启动</div>' +
+    '<div class="bar"><i></i></div></div>';
+  win.appendChild(el);
+  void el.offsetWidth;
+  $(".bar i", el).style.width = "100%";
+  clearTimeout(bootTimer);
+  bootTimer = setTimeout(function () {
+    el.remove();
+    // 重启式切换会退出整个应用，其他空间窗口一并关闭
+    state.open = {};
+    state.current = id;
+    state.hud.restart++;
+    $("#nRestart").textContent = state.hud.restart;
+    renderWindow();
+    toast("已切换到 " + s.name + "（重启 1 次，其他空间窗口已关闭）");
+  }, 1500);
+}
+
+/* ================= 空间菜单 ================= */
+var menuEl = null;
+function toggleMenu() { menuEl ? closeMenu() : openMenu(); }
+
+function rowHtml(s, i) {
+  var isCur = s.id === state.current;
+  var isOpen = isCur || !!state.open[s.id];
+  var chip = isCur ? '<em class="chip">当前</em>' : (isOpen ? '<em class="chip open">已打开</em>' : "");
+  var acts = "";
+  if (isCur) {
+    acts = '<span class="on" title="当前空间"><svg viewBox="0 0 24 24"><path d="m5 13 4 4L19 7"/></svg></span>';
+  } else if (isOpen) {
+    acts = '<span class="act-focus" data-id="' + s.id + '" title="聚焦已开窗口（秒切）"><svg viewBox="0 0 24 24"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></svg></span>' +
+           '<span class="act-restart" data-id="' + s.id + '" title="在此窗口重启切换"><svg viewBox="0 0 24 24"><path d="M4 8h13M14 5l3 3-3 3"/><path d="M20 16H7M10 13l-3 3 3 3"/></svg></span>';
+  } else {
+    acts = '<span class="act-restart" data-id="' + s.id + '" title="在此窗口重启切换"><svg viewBox="0 0 24 24"><path d="M4 8h13M14 5l3 3-3 3"/><path d="M20 16H7M10 13l-3 3 3 3"/></svg></span>' +
+           '<span class="act-new" data-id="' + s.id + '" title="新窗口打开"><svg viewBox="0 0 24 24"><path d="M9 5H5v14h14v-4"/><path d="M14 4h6v6M20 4l-8 8"/></svg></span>';
+  }
+  return '<div class="mrow' + (isCur ? " cur" : "") + '" data-id="' + s.id + '" data-open="' + (isOpen ? 1 : 0) + '">' +
+    '<span class="msq" style="background:' + s.color + '">' + esc(s.initial) + '</span>' +
+    '<div class="mmain"><div class="mnm">' + esc(s.name) + " " + chip + '</div>' +
+    '<div class="msub">' + esc(s.path) + ' · ' + esc(s.meta) + '</div></div>' +
+    '<div class="mact">' + acts + '</div></div>';
+}
+
+function openMenu() {
+  closeMenu();
+  var rows = SPACES.map(function (s) { return rowHtml(s); }).join("");
+  menuEl = document.createElement("div");
+  menuEl.className = "menu";
+  menuEl.style.left = "92px";
+  menuEl.style.top = "44px";
+  menuEl.innerHTML =
+    '<div class="menu-head"><b>工作空间</b><span>' + SPACES.length + ' 个 · 自动发现</span></div>' +
+    rows +
+    '<div class="menu-foot"><span class="foot-add">+ 打开其他目录…</span><span class="hint">Alt+W 快速切换</span></div>';
+  $("#win").appendChild(menuEl);
+
+  menuEl.addEventListener("click", function (e) {
+    var t = e.target;
+    var act = t.closest("[class^='act-']");
+    if (act) {
+      e.stopPropagation();
+      var id = act.getAttribute("data-id");
+      if (act.classList.contains("act-focus")) { closeMenu(); focusSpace(id); }
+      else if (act.classList.contains("act-restart")) { restartTo(id); }
+      else if (act.classList.contains("act-new")) { newWindow(id); }
+      return;
+    }
+    if (t.closest(".foot-add")) { closeMenu(); toast("打开目录选择器（原型占位）"); return; }
+    var row = t.closest(".mrow");
+    if (!row) return;
+    e.stopPropagation();
+    var rid = row.getAttribute("data-id");
+    if (rid === state.current) { closeMenu(); return; }
+    // 行点击 = 主操作：已打开→聚焦；未打开→新窗口并存
+    if (row.getAttribute("data-open") === "1") { closeMenu(); focusSpace(rid); }
+    else { newWindow(rid); }
+  });
+
+  setTimeout(function () { document.addEventListener("mousedown", outside); }, 0);
+  document.addEventListener("keydown", escKey);
+}
+function outside(e) {
+  if (!menuEl) return;
+  if (menuEl.contains(e.target)) return;
+  if (e.target.closest && e.target.closest("#swapBtn")) return;
+  closeMenu();
+}
+function escKey(e) { if (e.key === "Escape") { closeMenu(); closePalette(); } }
+function closeMenu() {
+  if (!menuEl) return;
+  document.removeEventListener("mousedown", outside);
+  document.removeEventListener("keydown", escKey);
+  if (menuEl.parentNode) menuEl.parentNode.removeChild(menuEl);
+  menuEl = null;
+}
+
+$("#swapBtn").addEventListener("click", function (e) {
+  e.preventDefault(); e.stopPropagation();
+  toggleMenu();
+});
+
+/* ================= Alt+W 命令面板 ================= */
+var palMask = $("#palMask"), palInput = $("#palInput"), palList = $("#palList");
+var palVis = [], palSel = 0;
+
+function openPalette() {
+  closeMenu();
+  palMask.classList.add("on");
+  palInput.value = "";
+  palSel = 1;   // 0 是当前空间，默认落在第二个（最可能想切的那个）
+  renderPalette("");
+  setTimeout(function () { palInput.focus(); }, 30);
+}
+function closePalette() { palMask.classList.remove("on"); }
+
+function renderPalette(q) {
+  var kw = String(q || "").trim().toLowerCase();
+  palVis = [];
+  var rows = SPACES.filter(function (s) {
+    if (kw && (s.name + " " + s.path).toLowerCase().indexOf(kw) < 0) return false;
+    palVis.push(s.id);
+    return true;
+  }).map(function (s) {
+    var isCur = s.id === state.current;
+    var isOpen = isCur || !!state.open[s.id];
+    var chip = isCur ? '<em class="chip">当前</em>' : (isOpen ? '<em class="chip open">已打开</em>' : "");
+    return '<div class="pal-row" data-id="' + s.id + '">' +
+      '<span class="msq" style="background:' + s.color + '">' + s.initial + '</span>' +
+      '<div class="mmain"><div class="mnm">' + esc(s.name) + " " + chip + '</div>' +
+      '<div class="msub">' + esc(s.path) + '</div></div>' +
+      '<span class="go">' + (isCur ? "" : (isOpen ? "Enter 聚焦 →" : "Enter 切换 →")) + '</span></div>';
+  }).join("");
+  palList.innerHTML = rows || '<div class="empty">没有匹配的工作空间</div>';
+  if (palSel >= palVis.length) palSel = Math.max(0, palVis.length - 1);
+  paintPalette();
+}
+function paintPalette() {
+  palList.querySelectorAll(".pal-row").forEach(function (row, i) {
+    row.classList.toggle("sel", i === palSel);
+  });
+}
+function palChoose(ctrl) {
+  var id = palVis[palSel];
+  if (!id) return;
+  closePalette();
+  if (ctrl) { newWindow(id); return; }
+  if (id === state.current) return;
+  // 与菜单一致：已打开的空间直接聚焦，未打开的才重启切换
+  if (state.open[id]) focusSpace(id);
+  else restartTo(id);
+}
+palInput.addEventListener("input", function () { palSel = 0; renderPalette(palInput.value); });
+palInput.addEventListener("keydown", function (e) {
+  if (e.key === "ArrowDown") { e.preventDefault(); if (palVis.length) { palSel = Math.min(palSel + 1, palVis.length - 1); paintPalette(); } return; }
+  if (e.key === "ArrowUp") { e.preventDefault(); if (palVis.length) { palSel = Math.max(palSel - 1, 0); paintPalette(); } return; }
+  if (e.key === "Enter") { e.preventDefault(); palChoose(e.ctrlKey || e.metaKey); }
+});
+palList.addEventListener("click", function (e) {
+  var row = e.target.closest(".pal-row");
+  if (!row) return;
+  var i = palVis.indexOf(row.dataset.id);
+  if (i >= 0) { palSel = i; palChoose(e.ctrlKey || e.metaKey); }
+});
+palMask.addEventListener("mousedown", function (e) { if (e.target === palMask) closePalette(); });
+
+document.addEventListener("keydown", function (e) {
+  if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && (e.key === "w" || e.key === "W")) {
+    e.preventDefault();
+    palMask.classList.contains("on") ? closePalette() : openPalette();
+  }
+});
+
+/* ================= 启动 ================= */
+renderWindow();
+
+/* 截图/自检用：?auto=menu | palette | focus | restart | new */
+var auto = new URLSearchParams(location.search).get("auto");
+if (auto === "menu") openMenu();
+if (auto === "palette") openPalette();
+if (auto === "focus") focusSpace("memo");
+if (auto === "restart") restartTo("stock");
+if (auto === "new") newWindow("stock");
+</script>
+</body>
+</html>

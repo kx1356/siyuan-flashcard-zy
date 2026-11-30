@@ -69,6 +69,17 @@ class FlashcardPc extends Plugin {
         this._bfProtyleFn = null;
         this._rateBusy = false;      // 评分/跳过进行中，防连点重复提交
         this._doneTimer = null;      // 复习完成自动关闭定时器
+        // ===== 工作空间切换（胶囊 / 弹出列表 / Alt+W 面板）=====
+        this._wsBusy = false;        // 切换进行中（重启前置位，防重复点击）
+        this._wsMenuEl = null;       // 胶囊弹出层
+        this._wsPaletteEl = null;    // Alt+W 命令面板
+        this._wsPalItems = null;
+        this._wsPalVis = null;
+        this._wsPalSel = 0;
+        this._wsBootEl = null;       // 「切换中」遮罩
+        this._altWFn = null;
+        this._wsItems = null;
+        this._wsTopbarEl = null;     // 顶栏 ⇄ 入口（插件 addTopBar）
         this._session = { t0: 0, rated: 0, forgot: 0, newRated: 0, skipped: 0 };
         this._history = [];          // 本次复习操作栈（撤销上一步）
         var self = this;
@@ -118,6 +129,9 @@ class FlashcardPc extends Plugin {
         // PC 端：拦截 Alt+F（内置「间隔重复」），改为打开自研复习面板
         this._bindAltF();
 
+        // PC 端：Alt+W 唤出「工作空间切换」命令面板（桌面端才绑）
+        this._bindAltW();
+
         // 内核实体冲突（同步/迁移遗留）兜底：冲突会让所有闪卡 API 报错，这里统一弹窗解决
         this._initConflictWatch();
 
@@ -132,8 +146,14 @@ class FlashcardPc extends Plugin {
         this._initSetting();          // 读档后再构建设置面板，控件回显已保存的值
         this._applyBreadcrumbBtn();   // 依「编辑器面包屑显示复习按钮」开关注册/移除（含位置观察）
         this._applyBreadcrumbScale(); // 应用面包屑闪卡按钮放大倍数
+        // 顶栏 ⇄ 入口：挂上后头栏胶囊自动退回普通标题；挂不上则保留胶囊兜底
+        this._wsMountTopbar();
+        var s0 = this;
+        setTimeout(function () { if (s0._wsMountTopbar()) { s0._wsPlaceTopbar(); } }, 1500);
         var s = this;
         this._tid = setTimeout(function() { s._mk(); }, 500);
+        // 空闲时预热工作空间列表（胶囊要显示当前空间名，列表里当前项靠 closed 标记兜底判定）
+        this._wsWarm();
         // 空闲时预热标签统计，第一次打开筛选面板可走缓存
         this._warmTid = setTimeout(function() { s._fetchTags(); }, 800);
     }
@@ -158,6 +178,15 @@ class FlashcardPc extends Plugin {
         if (this._escFn) { document.removeEventListener("keydown", this._escFn); this._escFn = null; }
         this._unbindKeys();
         this._unbindAltF();
+        this._unbindAltW();
+        if (this._wsTopbarEl) {
+            try { if (typeof this.removeTopBar === "function") { this.removeTopBar("fqa-ws"); } } catch (e) { /* ignore */ }
+            if (this._wsTopbarEl.parentNode) { this._wsTopbarEl.parentNode.removeChild(this._wsTopbarEl); }
+            this._wsTopbarEl = null;
+        }
+        this._wsCloseMenu();
+        this._wsClosePalette();
+        this._wsHideBoot();
         if (this._review) { this._closeReview(); }
         if (this._panel) { this._panel.remove(); this._panel = null; }
         this._dock = null;
@@ -222,7 +251,7 @@ class FlashcardPc extends Plugin {
 
 }
 
-// 其余方法（data / review / manage / settings / ui / overdue 六个模块）挂到原型上，行为与类内定义完全一致
+// 其余方法（data / review / manage / settings / ui / overdue / workspace 等模块）挂到原型上，行为与类内定义完全一致
 Object.assign(FlashcardPc.prototype,
     require("./data"),
     require("./review"),
@@ -230,6 +259,7 @@ Object.assign(FlashcardPc.prototype,
     require("./settings"),
     require("./overdue"),
     require("./conflicts"),
+    require("./workspace"),
     require("./ui")
 );
 

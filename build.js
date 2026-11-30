@@ -19,13 +19,13 @@ var ENTRY = "./main";
 
 var BANNER = [
     "/**",
-    " * 闪卡小助手（ZY）v22.0.0 —— 本文件由 build.js 从 src/ 模块打包生成，请勿直接修改！",
+    " * 闪卡小助手（ZY）v24.0.0 —— 本文件由 build.js 从 src/ 模块打包生成，请勿直接修改！",
     " * 源码结构：src/main.js（入口/生命周期）、src/common.js（公共常量）、",
     " *           src/core/mode.js（模式探测）、src/core/api.js（Flashcard V2 接口层）、",
     " *           src/core/render.js（V2 渲染模型 → DOM）、",
     " *           src/data.js（拉卡统计）、src/review.js（复习面板）、src/manage.js（闪卡管理面板）、",
     " *           src/settings.js（设置/面包屑）、src/ui.js（悬浮球/筛选/Dock）、src/overdue.js（逾期重学）、",
-    " *           src/conflicts.js（内核实体冲突兜底）",
+    " *           src/conflicts.js（内核实体冲突兜底）、src/workspace.js（工作空间切换：胶囊/Alt+W）",
     " * 改代码：改 src/ 下对应模块 → 在插件目录执行 node build.js → node --check index.js 验证",
     " *",
     " * 内核适配：思源 3.9 起闪卡底层换成 Flashcard V2，旧 /api/riff/* 退化为兼容投影层。",

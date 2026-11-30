@@ -12,3 +12,6 @@ package.zip
 # Python 运行缓存
 __pycache__/
 *.pyc
+
+# 原型效果图渲染产物（HTML/CSS 是源文件，PNG 可重新导出）
+docs/prototypes/**/*.png

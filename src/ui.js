@@ -204,6 +204,15 @@ module.exports = {
         document.addEventListener("keydown", this._escFn);
     },
 
+    /** 「我的点评」按钮的提示文案带上数量（点评存在内存 _notes 里，随插件启动加载） */
+    _syncNotesBtn: function (root) {
+        if (!root || !root.querySelector) return;
+        var btn = root.querySelector(".fqa-panel-notes, .fqa-dock-notes");
+        if (!btn) return;
+        var n = Object.keys(this._notes || {}).length;
+        btn.title = n > 0 ? ("我的点评（" + n + " 张）") : "我的点评";
+    },
+
     // ==================== Dock 栏：闪卡筛选 ====================
 
     /** Dock 面板初始化：构建骨架 + 拉取数据 + 渲染默认页签 */
@@ -223,8 +232,11 @@ module.exports = {
         element.classList.add("fqa-dock");
         element.innerHTML =
             '<div class="fqa-dock-head">' +
-                '<span class="fqa-dock-title">闪卡筛选</span>' +
+                this._wsHeaderHtml("闪卡筛选", "fqa-dock-title") +
                 '<span class="fqa-dock-tools">' +
+                    '<button class="fqa-dock-notes" title="我的点评">' +
+                        '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>' +
+                    '</button>' +
                     '<button class="fqa-dock-manage" title="闪卡管理"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h10v2H4z"/></svg></button>' +
                     '<button class="fqa-dock-refresh" title="刷新"><svg viewBox="0 0 24 24" width="14" height="14"><use xlink:href="#iconRefresh"></use></svg></button>' +
                 '</span>' +
@@ -241,6 +253,7 @@ module.exports = {
             e.stopPropagation();
             self._refreshDock(true);
         });
+        this._wsBindPill(element);
 
         var dockMg = element.querySelector(".fqa-dock-manage");
         if (dockMg) {
@@ -249,6 +262,16 @@ module.exports = {
                 self.openManagePanel();
             });
         }
+
+        // 「我的点评」按钮：与「闪卡管理」并列放在头栏（入口从列表里挪上来）
+        var dockNotes = element.querySelector(".fqa-dock-notes");
+        if (dockNotes) {
+            dockNotes.addEventListener("click", function(e) {
+                e.stopPropagation();
+                self._openNoteList();
+            });
+        }
+        this._syncNotesBtn(element);
         element.querySelectorAll(".fqa-panel-tab").forEach(function(tab) {
             tab.addEventListener("click", function(e) {
                 e.stopPropagation();
@@ -308,6 +331,7 @@ module.exports = {
         element.querySelectorAll(".fqa-panel-tab").forEach(function(t) {
             t.classList.toggle("is-active", t.getAttribute("data-tab") === start);
         });
+        this._syncNotesBtn(element);
         this._renderFilterTab(element, start, this._dock, this._dock.pinned);
     },
 
@@ -414,7 +438,10 @@ module.exports = {
         panel.className = "fqa-panel" + (isMobile() ? " fqa-panel--fullscreen" : "");
         panel.innerHTML =
             '<div class="fqa-panel-head">' +
-                '<span class="fqa-panel-title">选择复习范围</span>' +
+                this._wsHeaderHtml("选择复习范围", "fqa-panel-title") +
+                '<button class="fqa-panel-notes" title="我的点评">' +
+                    '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>' +
+                '</button>' +
                 '<button class="fqa-panel-manage" title="闪卡管理">' +
                     '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h10v2H4z"/></svg>' +
                 '</button>' +
@@ -441,6 +468,8 @@ module.exports = {
 
         document.body.appendChild(panel);
         this._panel = panel;
+        this._syncNotesBtn(panel);
+        this._wsBindPill(panel);
 
         panel.querySelector(".fqa-panel-close").addEventListener("click", function(e) {
             e.stopPropagation();
@@ -453,6 +482,16 @@ module.exports = {
                 e.stopPropagation();
                 self._closePanel();
                 self.openManagePanel();
+            });
+        }
+
+        // 「我的点评」按钮：头栏里与「闪卡管理」并列（原列表入口已移除）
+        var notesBtn = panel.querySelector(".fqa-panel-notes");
+        if (notesBtn) {
+            notesBtn.addEventListener("click", function(e) {
+                e.stopPropagation();
+                self._closePanel();
+                self._openNoteList();
             });
         }
 
@@ -558,13 +597,11 @@ module.exports = {
             var t = e.target;
             if (!t || !t.closest) return;
 
-            // 「已暂停 / 待编辑 / 我的点评」入口（也是 .fqa-card，所以要排在卡片判定之前）
+            // 「已暂停 / 待编辑」入口（也是 .fqa-card，所以要排在卡片判定之前）
             var mgEl = t.closest(".fqa-managed-entry");
             if (mgEl) {
                 e.stopPropagation();
-                var mgKind = mgEl.dataset.managed;
-                if (mgKind === "notes") { self._openNoteList(); }
-                else { self._openManagedList(mgKind); }
+                self._openManagedList(mgEl.dataset.managed);
                 return;
             }
 
@@ -665,7 +702,8 @@ module.exports = {
         });
     },
 
-    /** 「已暂停 / 待编辑 / 我的点评」入口（有数量才出现）：这三类内容不进复习队列，必须单独给入口 */
+    /** 「已暂停 / 待编辑」入口（有数量才出现）：这两类内容不进复习队列，必须单独给入口
+     *  （「我的点评」已挪到面板头栏做成按钮，不再占列表行） */
     _managedEntryHtml: function (managed) {
         var out = "";
         if (managed) {
@@ -685,16 +723,6 @@ module.exports = {
                         '<span class="fqa-card-num"><b>' + managed.editLater + '</b> 张</span>' +
                     '</div></div>';
             }
-        }
-        // 点评数据在内存里（notes.json 随插件启动加载），不依赖 V2 计数接口
-        var noteCount = Object.keys(this._notes || {}).length;
-        if (noteCount > 0) {
-            out += '<div class="fqa-card is-plain fqa-managed-entry" data-managed="notes">' +
-                '<div class="fqa-card-head">' +
-                    '<span class="fqa-card-ico">✍</span>' +
-                    '<span class="fqa-card-name">我的点评</span>' +
-                    '<span class="fqa-card-num"><b>' + noteCount + '</b> 张</span>' +
-                '</div></div>';
         }
         return out;
     },

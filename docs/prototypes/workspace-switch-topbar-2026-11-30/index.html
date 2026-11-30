@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>工作空间入口搬到思源顶栏 · 效果图 A/B/C</title>
+<link rel="stylesheet" href="mock.css">
+</head>
+<body>
+<div class="page">
+
+  <div class="page-head">
+    <h1>工作空间入口 · 搬到思源顶栏</h1>
+    <p>
+      <span class="badge">图一</span>插件面板头栏的胶囊
+      <span class="badge" style="margin-left:14px">图二</span>思源顶栏「One ⌄」右侧空位
+    </p>
+  </div>
+
+  <div class="callouts">
+    <div class="callout">
+      <h3>① 入口能搬上去吗？<span class="q">位置</span></h3>
+      <p><span class="yes">能。</span>插件可以向思源顶栏（#toolbar）注入控件，也可以按需隐藏原生空间名。下面 A/B/C 是三种形态，区别在「占多宽、碰不碰原生」。</p>
+    </div>
+    <div class="callout">
+      <h3>② 多个空间能共用一个窗口吗？<span class="q">机制</span></h3>
+      <p><span class="no">同时共用一个窗口：不能。</span>思源的内核与窗口按 webContents 绑定，一个窗口只服务一个空间。<br>
+      <span class="yes">轮流共用一个窗口：能，就是现在的重启式切换。</span>要两空间同时对照，只能多窗口。</p>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><h2>甲 · 顶栏入口的三个形态</h2><span>点开的菜单内容三版一致，只是触发器不同</span></div>
+
+    <!-- ============ A ============ -->
+    <div class="plan">
+      <div class="thumb">
+        <div class="win">
+          <div class="wtop">
+            <span class="ws-cap">
+              <span class="cap-sq">O</span><span class="cap-nm">One</span>
+              <svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+            </span>
+            <span class="top-ic sync"><svg viewBox="0 0 24 24"><path d="M6.6 18a4.1 4.1 0 0 1-.5-8.2A6 6 0 0 1 17.6 10a3.9 3.9 0 0 1 .3 8"/><path d="m9.4 13.6 1.9 1.9 3.4-3.6"/></svg></span>
+            <span class="top-ic"><svg viewBox="0 0 24 24"><path d="M3.5 8.2c0-1 .8-1.8 1.8-1.8h4l2 2h7.4c1 0 1.8.8 1.8 1.8v7.6c0 1-.8 1.8-1.8 1.8H5.3c-1 0-1.8-.8-1.8-1.8z"/></svg></span>
+          </div>
+          <div class="wbody">
+            <div class="rail">
+              <svg viewBox="0 0 24 24"><rect x="7" y="4" width="13" height="16" rx="2"/><path d="M4 7v10"/></svg>
+              <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h12M4 18h15"/></svg>
+              <svg viewBox="0 0 24 24"><path d="M20 13.5 13.5 20 4 10.5V4h6.5z"/><circle cx="8.4" cy="8.4" r="1.2"/></svg>
+              <svg viewBox="0 0 24 24"><path d="M6 4h12v17l-6-4-6 4z"/></svg>
+            </div>
+            <div class="paper">
+              <div class="doc-ttl">Flow 工作台</div>
+              <div class="doc-line mid"></div>
+              <div class="doc-line"></div>
+              <div class="doc-line short"></div>
+              <div class="doc-quote">闪卡复习 · 今天到期 37 张</div>
+              <div class="doc-line mid"></div>
+              <div class="doc-line short"></div>
+            </div>
+          </div>
+          <div class="menu" style="left:14px">
+            <div class="menu-head"><b>工作空间</b><span>4 个 · 自动发现</span></div>
+            <div class="mrow cur">
+              <span class="msq" style="background:var(--one)">O</span>
+              <div class="mmain"><div class="mnm">One <em class="chip">当前</em></div><div class="msub">E:\SiYuan\One · 12 个笔记本 · 今天</div></div>
+              <div class="mact"><span class="on"><svg viewBox="0 0 24 24"><path d="m5 13 4 4L19 7"/></svg></span></div>
+            </div>
+            <div class="mrow">
+              <span class="msq" style="background:var(--memo)">M</span>
+              <div class="mmain"><div class="mnm">Memo <em class="chip open">已打开</em></div><div class="msub">E:\SiYuan\Memo · 6 个笔记本 · 昨天</div></div>
+              <div class="mact"><span class="on"><svg viewBox="0 0 24 24"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></svg></span><span><svg viewBox="0 0 24 24"><path d="M4 8h13M14 5l3 3-3 3"/><path d="M20 16H7M10 13l-3 3 3 3"/></svg></span></div>
+            </div>
+            <div class="mrow">
+              <span class="msq" style="background:var(--stock)">S</span>
+              <div class="mmain"><div class="mnm">Stock</div><div class="msub">E:\SiYuan\Stock · 3 个笔记本 · 3 天前</div></div>
+              <div class="mact"><span><svg viewBox="0 0 24 24"><path d="M4 8h13M14 5l3 3-3 3"/><path d="M20 16H7M10 13l-3 3 3 3"/></svg></span><span><svg viewBox="0 0 24 24"><path d="M9 5H5v14h14v-4"/><path d="M14 4h6v6M20 4l-8 8"/></svg></span></div>
+            </div>
+            <div class="menu-foot"><span>+ 打开其他目录…</span><span class="hint">Alt+W 快速切换</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="plan-info">
+        <div class="plan-title"><span class="letter">A</span><h3>接管式胶囊</h3></div>
+        <p>原生「One ⌄」整块换成插件胶囊：首字母色块 + 空间名 + 箭头，单行压缩（顶栏放不下「选择复习范围」副标题）。点开就是现在的空间菜单，原生菜单项（打开空间目录 / 同步状态）并到菜单底部。</p>
+        <div class="chips">
+          <span class="good">视觉最接近图一，入口唯一不重复</span>
+          <span class="warn">风险中：依赖顶栏 DOM，思源升级需适配</span>
+          <span>顶栏占宽 ≈ 原生名</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ B ============ -->
+    <div class="plan">
+      <div class="thumb">
+        <div class="win">
+          <div class="wtop">
+            <span class="native">One <svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span>
+            <span class="ws-swap"><svg viewBox="0 0 24 24"><path d="M4 8h13M14 5l3 3-3 3"/><path d="M20 16H7M10 13l-3 3 3 3"/></svg><i></i></span>
+            <span class="top-ic sync"><svg viewBox="0 0 24 24"><path d="M6.6 18a4.1 4.1 0 0 1-.5-8.2A6 6 0 0 1 17.6 10a3.9 3.9 0 0 1 .3 8"/><path d="m9.4 13.6 1.9 1.9 3.4-3.6"/></svg></span>
+            <span class="top-ic"><svg viewBox="0 0 24 24"><path d="M3.5 8.2c0-1 .8-1.8 1.8-1.8h4l2 2h7.4c1 0 1.8.8 1.8 1.8v7.6c0 1-.8 1.8-1.8 1.8H5.3c-1 0-1.8-.8-1.8-1.8z"/></svg></span>
+          </div>
+          <div class="wbody">
+            <div class="rail">
+              <svg viewBox="0 0 24 24"><rect x="7" y="4" width="13" height="16" rx="2"/><path d="M4 7v10"/></svg>
+              <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h12M4 18h15"/></svg>
+              <svg viewBox="0 0 24 24"><path d="M20 13.5 13.5 20 4 10.5V4h6.5z"/><circle cx="8.4" cy="8.4" r="1.2"/></svg>
+              <svg viewBox="0 0 24 24"><path d="M6 4h12v17l-6-4-6 4z"/></svg>
+            </div>
+            <div class="paper">
+              <div class="doc-ttl">Flow 工作台</div>
+              <div class="doc-line mid"></div>
+              <div class="doc-line"></div>
+              <div class="doc-line short"></div>
+              <div class="doc-quote">闪卡复习 · 今天到期 37 张</div>
+              <div class="doc-line mid"></div>
+              <div class="doc-line short"></div>
+            </div>
+          </div>
+          <div class="menu" style="left:92px">
+            <div class="menu-head"><b>工作空间</b><span>4 个 · 自动发现</span></div>
+            <div class="mrow cur">
+              <span class="msq" style="background:var(--one)">O</span>
+              <div class="mmain"><div class="mnm">One <em class="chip">当前</em></div><div class="msub">E:\SiYuan\One · 12 个笔记本 · 今天</div></div>
+              <div class="mact"><span class="on"><svg viewBox="0 0 24 24"><path d="m5 13 4 4L19 7"/></svg></span></div>
+            </div>
+            <div class="mrow">
+              <span class="msq" style="background:var(--memo)">M</span>
+              <div class="mmain"><div class="mnm">Memo <em class="chip open">已打开</em></div><div class="msub">E:\SiYuan\Memo · 6 个笔记本 · 昨天</div></div>
+              <div class="mact"><span class="on"><svg viewBox="0 0 24 24"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></svg></span><span><svg viewBox="0 0 24 24"><path d="M4 8h13M14 5l3 3-3 3"/><path d="M20 16H7M10 13l-3 3 3 3"/></svg></span></div>
+            </div>
+            <div class="mrow">
+              <span class="msq" style="background:var(--stock)">S</span>
+              <div class="mmain"><div class="mnm">Stock</div><div class="msub">E:\SiYuan\Stock · 3 个笔记本 · 3 天前</div></div>
+              <div class="mact"><span><svg viewBox="0 0 24 24"><path d="M4 8h13M14 5l3 3-3 3"/><path d="M20 16H7M10 13l-3 3 3 3"/></svg></span><span><svg viewBox="0 0 24 24"><path d="M9 5H5v14h14v-4"/><path d="M14 4h6v6M20 4l-8 8"/></svg></span></div>
+            </div>
+            <div class="menu-foot"><span>+ 打开其他目录…</span><span class="hint">Alt+W 快速切换</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="plan-info">
+        <div class="plan-title"><span class="letter rec">B</span><h3>并列图标按钮</h3><span class="tag-rec">推荐</span></div>
+        <p>原生「One ⌄」保持不动，右侧你说的空位加一枚 25px 的 ⇄ 按钮（空间主色淡底 + 小圆点），悬浮提示「工作空间：One（Alt+W）」，点开同一个空间菜单。不改、不隐藏任何原生控件。</p>
+        <div class="chips">
+          <span class="good">最稳：零原生交互冲突，升级不怕</span>
+          <span class="good">占宽最小</span>
+          <span class="warn">空间名不在顶栏常显，靠色点和提示</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ C ============ -->
+    <div class="plan">
+      <div class="thumb">
+        <div class="win">
+          <div class="wtop">
+            <span class="native">One <svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span>
+            <span class="spaces">
+              <span class="sp"><i style="--c:var(--memo)"></i>Memo</span>
+              <span class="sp"><i style="--c:var(--stock)"></i>Stock</span>
+              <span class="sp"><i style="--c:var(--work)"></i>Work</span>
+              <span class="sp more">+1</span>
+            </span>
+            <span class="top-ic sync"><svg viewBox="0 0 24 24"><path d="M6.6 18a4.1 4.1 0 0 1-.5-8.2A6 6 0 0 1 17.6 10a3.9 3.9 0 0 1 .3 8"/><path d="m9.4 13.6 1.9 1.9 3.4-3.6"/></svg></span>
+            <span class="top-ic"><svg viewBox="0 0 24 24"><path d="M3.5 8.2c0-1 .8-1.8 1.8-1.8h4l2 2h7.4c1 0 1.8.8 1.8 1.8v7.6c0 1-.8 1.8-1.8 1.8H5.3c-1 0-1.8-.8-1.8-1.8z"/></svg></span>
+          </div>
+          <div class="wbody">
+            <div class="rail">
+              <svg viewBox="0 0 24 24"><rect x="7" y="4" width="13" height="16" rx="2"/><path d="M4 7v10"/></svg>
+              <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h12M4 18h15"/></svg>
+              <svg viewBox="0 0 24 24"><path d="M20 13.5 13.5 20 4 10.5V4h6.5z"/><circle cx="8.4" cy="8.4" r="1.2"/></svg>
+              <svg viewBox="0 0 24 24"><path d="M6 4h12v17l-6-4-6 4z"/></svg>
+            </div>
+            <div class="paper">
+              <div class="doc-ttl">Flow 工作台</div>
+              <div class="doc-line mid"></div>
+              <div class="doc-line"></div>
+              <div class="doc-line short"></div>
+              <div class="doc-quote">闪卡复习 · 今天到期 37 张</div>
+              <div class="doc-line mid"></div>
+              <div class="doc-line short"></div>
+            </div>
+          </div>
+          <div class="menu" style="left:92px">
+            <div class="menu-head"><b>工作空间</b><span>4 个 · 自动发现</span></div>
+            <div class="mrow cur">
+              <span class="msq" style="background:var(--one)">O</span>
+              <div class="mmain"><div class="mnm">One <em class="chip">当前</em></div><div class="msub">E:\SiYuan\One · 12 个笔记本 · 今天</div></div>
+              <div class="mact"><span class="on"><svg viewBox="0 0 24 24"><path d="m5 13 4 4L19 7"/></svg></span></div>
+            </div>
+            <div class="mrow">
+              <span class="msq" style="background:var(--memo)">M</span>
+              <div class="mmain"><div class="mnm">Memo <em class="chip open">已打开</em></div><div class="msub">E:\SiYuan\Memo · 6 个笔记本 · 昨天</div></div>
+              <div class="mact"><span class="on"><svg viewBox="0 0 24 24"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></svg></span><span><svg viewBox="0 0 24 24"><path d="M4 8h13M14 5l3 3-3 3"/><path d="M20 16H7M10 13l-3 3 3 3"/></svg></span></div>
+            </div>
+            <div class="mrow">
+              <span class="msq" style="background:var(--stock)">S</span>
+              <div class="mmain"><div class="mnm">Stock</div><div class="msub">E:\SiYuan\Stock · 3 个笔记本 · 3 天前</div></div>
+              <div class="mact"><span><svg viewBox="0 0 24 24"><path d="M4 8h13M14 5l3 3-3 3"/><path d="M20 16H7M10 13l-3 3 3 3"/></svg></span><span><svg viewBox="0 0 24 24"><path d="M9 5H5v14h14v-4"/><path d="M14 4h6v6M20 4l-8 8"/></svg></span></div>
+            </div>
+            <div class="menu-foot"><span>+ 打开其他目录…</span><span class="hint">Alt+W 快速切换</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="plan-info">
+        <div class="plan-title"><span class="letter">C</span><h3>空间切片</h3></div>
+        <p>原生名表示当前空间，右侧把其余空间排成小切片（色点 + 名称），点一下直接聚焦已开窗口或新开，超出收进「+N」。适合多窗口并存、频繁在几个空间之间跳。</p>
+        <div class="chips">
+          <span class="good">切换最快：目标在顶栏，1 步直达</span>
+          <span class="warn">空间多时顶栏变宽</span>
+          <span class="warn">与思源顶栏自定义 / 拖动排序有冲突</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="legend">
+      菜单行尾：<b>⚡</b> 聚焦已开窗口（秒切） · <b>⇄</b> 在此窗口重启切换 · <b>⧉</b> 新窗口打开
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><h2>乙 · 多空间与窗口的关系</h2><span>回答「多个空间可以共用同一个窗口吗」</span></div>
+    <table class="cmp">
+      <tr>
+        <th style="width:180px">方案</th>
+        <th style="width:110px">能同时开吗</th>
+        <th style="width:190px">切换耗时</th>
+        <th>代价</th>
+        <th style="width:180px">结论</th>
+      </tr>
+      <tr>
+        <td><b>① 单窗口轮流</b><br>（现状，重启式）</td>
+        <td class="tag-no">否，一次一个</td>
+        <td>1~3 秒重启遮罩</td>
+        <td>重启会关掉同时开着的其他空间窗口</td>
+        <td>只用得起一个窗口时选它</td>
+      </tr>
+      <tr>
+        <td><b>② 多窗口并存 + 顶栏秒切</b></td>
+        <td class="tag-ok">是，每空间一个窗口</td>
+        <td>已打开 = 瞬间聚焦<br>未打开 = 启动内核</td>
+        <td>任务栏窗口变多；占内存</td>
+        <td><span class="cmp-plan">推荐</span>，两个空间可并排对照</td>
+      </tr>
+      <tr>
+        <td><b>③ 单窗口内的多空间标签</b></td>
+        <td class="tag-no">不行</td>
+        <td>—</td>
+        <td>内核与窗口按 webContents 绑定，一个窗口只服务一个空间；插件直读别的空间磁盘只能做到只读统计，评分/排期写不回去</td>
+        <td class="tag-no">不做</td>
+      </tr>
+    </table>
+  </div>
+
+  <div class="next">
+    <h3>推荐组合（等你定）</h3>
+    入口 <b>B</b>（想完全复刻图一就选 <b>A</b>）＋ 行为 <b>②</b>：顶栏列表里「已打开」的空间点一下直接聚焦窗口、绝不重启；未打开的才新开窗口；菜单里保留「⇄ 在此窗口重启切换」给只想单窗口的场景。<br>
+    上顶栏后，面板 / Dock 头栏恢复成普通标题「选择复习范围 / 闪卡筛选」，避免两个入口重复；顶栏注入失败或思源升级顶栏结构时，自动回退到原来的头栏胶囊。<br>
+    <span style="color:#9b958a">回复 A / B / C（可带 ② 说明）我再出可点击的交互原型。</span>
+  </div>
+
+</div>
+</body>
+</html>
