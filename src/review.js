@@ -332,10 +332,21 @@ module.exports = {
                     '<div class="fqa-review-head-actions">' +
                         '<button class="fqa-review-nb" title="筛选"><svg viewBox="0 0 24 24" width="14" height="14"><use xlink:href="#iconFilter"></use></svg></button>' +
                         '<button class="fqa-review-collect fn__none" title="加入复习集"><svg viewBox="0 0 24 24" width="14" height="14"><use xlink:href="#iconInbox"></use></svg></button>' +
-                        '<button class="fqa-review-more" title="更多">⋯</button>' +
                         '<button class="fqa-review-refresh" title="刷新（重新拉取当前范围）"><svg viewBox="0 0 24 24" width="14" height="14"><use xlink:href="#iconRefresh"></use></svg></button>' +
                         '<button class="fqa-review-close" title="关闭">✕</button>' +
                     '</div>' +
+                '</div>' +
+                // 第二行：卡片操作条（原 ⋯ 菜单摊开）。随当前卡同步显隐，完成页整行收起
+                '<div class="fqa-review-ops fn__none">' +
+                    '<button class="fqa-op" data-op="edit" title="稍后编辑"><svg viewBox="0 0 24 24" width="13" height="13"><use xlink:href="#iconEdit"></use></svg><span>稍后编辑</span></button>' +
+                    '<button class="fqa-op" data-op="suspend" title="暂停复习，直到手动恢复"><svg viewBox="0 0 24 24" width="13" height="13"><use xlink:href="#iconPause"></use></svg><span>暂停</span></button>' +
+                    '<button class="fqa-op" data-op="suspendSource" title="暂停同源派生出的所有卡"><svg viewBox="0 0 24 24" width="13" height="13"><use xlink:href="#iconPause"></use></svg><span>暂停同源</span></button>' +
+                    '<button class="fqa-op" data-op="reset" title="重置（不可撤销）"><svg viewBox="0 0 24 24" width="13" height="13"><use xlink:href="#iconUndo"></use></svg><span>重置</span></button>' +
+                    '<button class="fqa-op" data-op="due" title="设置到期时间"><svg viewBox="0 0 24 24" width="13" height="13"><use xlink:href="#iconClock"></use></svg><span>改期</span></button>' +
+                    '<button class="fqa-op" data-op="flag" title="旗标"><svg viewBox="0 0 24 24" width="13" height="13"><use xlink:href="#iconBookmark"></use></svg><span>旗标</span></button>' +
+                    '<button class="fqa-op" data-op="tagSource" title="标签 - 卡源"><svg viewBox="0 0 24 24" width="13" height="13"><use xlink:href="#iconTag"></use></svg><span>卡源标签</span></button>' +
+                    '<button class="fqa-op fqa-op--danger" data-op="del" title="删除闪卡"><svg viewBox="0 0 24 24" width="13" height="13"><use xlink:href="#iconTrashcan"></use></svg><span>删除</span></button>' +
+                    '<button class="fqa-op fqa-op--icon" data-op="info" title="卡片信息"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M12 11v5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="12" cy="8" r=".9" fill="currentColor"/></svg></button>' +
                 '</div>' +
                 '<div class="card__main fn__flex-1 fqa-card-main">' +
                     '<div class="fqa-stats" title="打卡统计（点击定位到该闪卡所在位置）">' +
@@ -366,6 +377,7 @@ module.exports = {
                         '</div>' +
                         '<div class="fqa-actions-before">' +
                             '<button class="fqa-btn fqa-btn-prev" data-type="-2" title="' + (isMobile() ? "撤销上一步" : "撤销上一步 (p/q)") + '">← 上一步</button>' +
+                            '<button class="fqa-btn fqa-btn-finish fn__none" title="结束本次复习（关闭复习面板 / 页签）">结束</button>' +
                             '<button class="fqa-btn fqa-btn-reveal">显示答案</button>' +
                             '<button class="fqa-btn fqa-btn-skip" data-type="-3">跳过</button>' +
                         '</div>' +
@@ -397,11 +409,6 @@ module.exports = {
         reviewEl.querySelector(".fqa-review-nb").addEventListener("click", function(e) {
             e.stopPropagation();
             self._openFilterMenu();
-        });
-        reviewEl.querySelector(".fqa-review-more").addEventListener("click", function(e) {
-            e.stopPropagation();
-            var card = self._cards[self._idx];
-            if (card) self._openMoreMenu(card);
         });
         reviewEl.querySelector(".fqa-review-collect").addEventListener("click", function(e) {
             e.stopPropagation();
@@ -448,6 +455,49 @@ module.exports = {
         reviewEl.querySelector(".fqa-btn-reveal").addEventListener("click", function() {
             self._reveal();
         });
+        // 完成页的「结束」：直接关掉复习面板 / 页签（等价于右上角 ✕）
+        var finishBtn = reviewEl.querySelector(".fqa-btn-finish");
+        if (finishBtn) {
+            finishBtn.addEventListener("click", function() {
+                self._closeReview();
+            });
+        }
+        // 顶部第二行操作条（原 ⋯ 菜单摊开）：统一委托，当前卡为空时整行已由 _syncOpsRow 收起
+        var curCard = function () { return (self._cards && self._idx < self._cards.length) ? self._cards[self._idx] : null; };
+        var ops = reviewEl.querySelector(".fqa-review-ops");
+        if (ops) {
+            ops.addEventListener("click", function (e) {
+                var btn = e.target.closest(".fqa-op");
+                if (!btn) return;
+                e.stopPropagation();
+                var c = curCard();
+                if (!c) return;
+                var op = btn.getAttribute("data-op");
+                if (op === "del") {
+                    self._confirm("删除闪卡", "删除后这张卡会从卡包里移除，且不可撤销。确定继续？", function () {
+                        self._removeCard(c);
+                    });
+                } else if (op === "reset") {
+                    self._resetCard(c);
+                } else if (op === "due") {
+                    self._setDueTime(c);
+                } else if (op === "info") {
+                    self._openCardInfo(c);
+                } else if (op === "edit") {
+                    self._v2EditLater(c);
+                } else if (op === "suspend") {
+                    self._v2Suspend(c);
+                } else if (op === "suspendSource") {
+                    self._confirm("暂停同源卡片", "同一卡源派生出的所有卡会一起暂停，直到手动恢复。确定继续？", function () {
+                        self._v2SuspendSource(c);
+                    });
+                } else if (op === "flag") {
+                    self._openFlagMenu(c);
+                } else if (op === "tagSource") {
+                    self._v2OpenTagPicker(c, "source");
+                }
+            });
+        }
         reviewEl.querySelectorAll(".fqa-btn-prev").forEach(function(btn) {
             btn.addEventListener("click", function() {
                 self._prev();
@@ -774,6 +824,57 @@ module.exports = {
         if (p && this._idx < (this._cards ? this._cards.length : 0)) {
             p.textContent = this._progressText();
         }
+        this._syncOpsRow(el);
+    },
+
+    /**
+     * 顶部第二行操作条（原 ⋯ 菜单摊开）：随当前卡同步显隐与文案。
+     *   稍后编辑 / 暂停 / 暂停同源 / 旗标 / 卡源标签 只对 V2 卡出现；
+     *   新卡不显示重置（和原菜单一致）；完成页没有卡，整行收起。
+     */
+    _syncOpsRow: function (el, card) {
+        if (!el || !el.querySelector) return;
+        var ops = el.querySelector(".fqa-review-ops");
+        if (!ops) return;
+        if (card === undefined) {
+            card = (this._cards && this._idx < this._cards.length) ? this._cards[this._idx] : null;
+        }
+        ops.classList.toggle("fn__none", !card);
+        if (!card) return;
+
+        var v2 = !!card._v2;
+        var show = {
+            edit: v2,
+            suspend: v2,
+            suspendSource: v2,
+            reset: card.state !== 0,
+            flag: v2,
+            tagSource: v2
+        };
+        Object.keys(show).forEach(function (k) {
+            var b = ops.querySelector('[data-op="' + k + '"]');
+            if (b) { b.classList.toggle("fn__none", !show[k]); }
+        });
+
+        var sus = ops.querySelector('[data-op="suspend"]');
+        if (sus) {
+            sus.title = card.suspended ? "恢复复习" : "暂停复习，直到手动恢复";
+            var use = sus.querySelector("use");
+            if (use) {
+                use.setAttributeNS("http://www.w3.org/1999/xlink", "xlink:href", card.suspended ? "#iconPlay" : "#iconPause");
+            }
+            var label = sus.querySelector("span");
+            if (label) { label.textContent = card.suspended ? "恢复" : "暂停"; }
+        }
+
+        var flagBtn = ops.querySelector('[data-op="flag"]');
+        if (flagBtn && v2) {
+            var f = card.flag || 0;
+            flagBtn.style.color = (f && FLAG_COLORS[f]) || "";
+            flagBtn.title = f
+                ? "旗标：" + ["无", "红", "橙", "绿", "蓝", "紫", "青", "粉"][f]
+                : "旗标";
+        }
     },
 
     /** 本次已评分张数 + 队列剩余；有新卡 / 本场遗忘才追加 */
@@ -875,6 +976,8 @@ module.exports = {
             colEl.classList.toggle("fn__none", !(card && card._v2));
             if (card && card._v2) { colEl.title = "加入复习集"; }
         }
+        // 顶排的第二行操作条跟着当前卡走（完成页 card = null → 整行收起）
+        this._syncOpsRow(dlg, card || null);
     },
 
     /**
@@ -1126,78 +1229,50 @@ module.exports = {
     },
 
     /**
-     * 更多菜单。V2 卡片对齐原生会话菜单：
-     *   稍后编辑 → 暂停（含同源）/ → 重置 / 改期 / 旗标 / 卡源标签 / 删除 / 信息
-     * 「编辑」「跳过」已有其它入口（统计条点击定位 / 底部跳过键）；
-     * 「稍后再学」「埋藏」「标签 - 闪卡」已下沉到底部工具行（.fqa-foot-tools），故不在此重复。
-     * 旧内核只有改期 / 重置 / 删除 / 信息（保持原样）。
+     * 卡片信息（原 ⋯ 菜单底部的只读块）：PC 贴第二行 ⓘ 弹出菜单，移动端用小弹窗。
      */
-    _openMoreMenu: function (card) {
-        var self = this;
+    _openCardInfo: function (card) {
+        if (!card) return;
+        var rows =
+            '<div class="fn__flex"><div class="fn__flex-1 ft__breakword">遗忘次数</div><div class="fn__space"></div><div>' + card.lapses + '</div></div>' +
+            '<div class="fn__flex"><div class="fn__flex-1 ft__breakword">复习次数</div><div class="fn__space"></div><div>' + card.reps + '</div></div>' +
+            '<div class="fn__flex"><div class="fn__flex-1 ft__breakword">卡片状态</div><div class="fn__space"></div><div class="ft__primary">' +
+                (card.stateName === "new" ? "新卡" : (card.stateName === "review" ? "复习" : "学习中")) + '</div></div>' +
+            (card.flag ? '<div class="fn__flex"><div class="fn__flex-1 ft__breakword">旗标</div><div class="fn__space"></div><div>' + card.flag + '</div></div>' : '') +
+            (card.lastReview > 0 ? '<div class="fn__flex"><div class="fn__flex-1 ft__breakword">最后复习时间</div><div class="fn__space"></div><div>' +
+                this._esc(this._fmtDate(card.lastReview)) + '</div></div>' : '');
+
+        if (isMobile()) {
+            var dlg = new Dialog({
+                title: "卡片信息",
+                width: "92vw",
+                content: '<div class="b3-dialog__content">' + rows + '</div>' +
+                         '<div class="b3-dialog__action"><button class="b3-button b3-button--cancel" id="fqa-info-close">关闭</button></div>'
+            });
+            dlg.element.classList.add("fqa-dialog");
+            if (this._reviewHostSelfMade()) {
+                dlg.element.style.zIndex = String(this._layerAbovePanel());
+            }
+            dlg.element.querySelector("#fqa-info-close").addEventListener("click", function () { dlg.destroy(); });
+            return;
+        }
+
         var el = this._review.element ? this._review.element : this._review;
-        var btn = el ? el.querySelector(".fqa-review-more") : null;
+        var btn = el ? el.querySelector('.fqa-op[data-op="info"]') : null;
         var rect = btn ? btn.getBoundingClientRect() : { left: innerWidth - 60, bottom: 0 };
         var menu = new Menu();
+        menu.addItem({ id: "cardInfo", iconHTML: "", type: "readonly", label: rows });
+        this._openMenuAbove(menu, rect);
+    },
 
-        if (card && card._v2) {
-            menu.addItem({
-                id: "editLater", icon: "iconEdit", label: "稍后编辑…",
-                click: function() { self._v2EditLater(card); }
-            });
-            menu.addSeparator();
-
-            menu.addItem({
-                id: "suspend", icon: "iconPause", label: card.suspended ? "恢复复习" : "暂停复习，直到手动恢复",
-                click: function() { self._v2Suspend(card); }
-            });
-            menu.addItem({
-                id: "suspendSource", icon: "iconPause", label: "暂停同源卡片",
-                click: function() { self._v2SuspendSource(card); }
-            });
-            menu.addSeparator();
-        }
-
-        if (card.state !== 0) {
-            menu.addItem({
-                id: "reset", icon: "iconRefresh", label: "重置",
-                click: function() { self._resetCard(card); }
-            });
-        }
-        menu.addItem({
-            id: "setDueTime", icon: "iconClock", label: "设置到期时间",
-            click: function() { self._setDueTime(card); }
-        });
-
-        if (card && card._v2) {
-            menu.addItem({
-                id: "flag", icon: "iconBookmark", label: "旗标",
-                submenu: this._v2FlagItems(card)
-            });
-            menu.addItem({
-                id: "tagSource", icon: "iconTag", label: "标签 - 卡源",
-                click: function() { self._v2OpenTagPicker(card, "source"); }
-            });
-            menu.addItem({
-                id: "collectCard", icon: "iconInbox", label: "加入复习集",
-                click: function() { self._openCollectMenu(); }
-            });
-        }
-
-        menu.addItem({
-            id: "removeRiffCard", icon: "iconTrashcan", label: "删除闪卡",
-            click: function() { self._removeCard(card); }
-        });
-        menu.addSeparator();
-        menu.addItem({
-            id: "cardInfo", iconHTML: "", type: "readonly",
-            label:
-                '<div class="fn__flex"><div class="fn__flex-1 ft__breakword">遗忘次数</div><div class="fn__space"></div><div>' + card.lapses + '</div></div>' +
-                '<div class="fn__flex"><div class="fn__flex-1 ft__breakword">复习次数</div><div class="fn__space"></div><div>' + card.reps + '</div></div>' +
-                '<div class="fn__flex"><div class="fn__flex-1 ft__breakword">卡片状态</div><div class="fn__space"></div><div class="ft__primary">' +
-                    (card.stateName === "new" ? "新卡" : (card.stateName === "review" ? "复习" : "学习中")) + '</div></div>' +
-                (card.flag ? '<div class="fn__flex"><div class="fn__flex-1 ft__breakword">旗标</div><div class="fn__space"></div><div>' + card.flag + '</div></div>' : '') +
-                (card.lastReview > 0 ? '<div class="fn__flex"><div class="fn__flex-1 ft__breakword">最后复习时间</div><div class="fn__space"></div><div>' + self._esc(self._fmtDate(card.lastReview)) + '</div></div>' : '')
-        });
+    /** 旗标菜单（贴第二行「旗标」按钮弹出） */
+    _openFlagMenu: function (card) {
+        if (!card) return;
+        var el = this._review.element ? this._review.element : this._review;
+        var btn = el ? el.querySelector('.fqa-op[data-op="flag"]') : null;
+        var rect = btn ? btn.getBoundingClientRect() : { left: innerWidth - 60, bottom: 0 };
+        var menu = new Menu();
+        this._v2FlagItems(card).forEach(function (item) { menu.addItem(item); });
         this._openMenuAbove(menu, rect);
     },
 
@@ -1858,6 +1933,7 @@ module.exports = {
             showMessage("无法打开对话框", 2000);
             return;
         }
+        this._setDialogWidth(dlg, isMobile() ? "92vw" : "420px");
         if (dlg.element && this._reviewHostSelfMade()) {
             dlg.element.style.zIndex = String(this._layerAbovePanel());
         }
@@ -1919,6 +1995,9 @@ module.exports = {
         }
         card.flag = flag;
         this._invalidateV2Cards();
+        // 头栏旗标色点 + 第二行「旗标」按钮颜色当场刷新，不用等下一张卡
+        var el = this._review && (this._review.element ? this._review.element : this._review);
+        if (el) { this._syncCardBadges(el, card); }
         showMessage(flag ? "已设置旗标" : "已清除旗标", 1200);
     },
 
@@ -1930,7 +2009,8 @@ module.exports = {
         var self = this;
         var tags = await api.tags();
         var el = this._review.element ? this._review.element : this._review;
-        var btn = el ? el.querySelector(".fqa-review-more") : null;
+        // 锚点：卡源标签贴第二行「卡源标签」按钮；卡片标签贴底部「标签」胶囊
+        var btn = el ? el.querySelector(targetType === "card" ? ".fqa-tool-tag" : '.fqa-op[data-op="tagSource"]') : null;
         var rect = btn ? btn.getBoundingClientRect() : { left: innerWidth - 60, bottom: 0 };
         var current = (targetType === "card" ? (card.cardTagIDs || []) : (card.sourceTagIDs || [])).slice();
         var menu = new Menu();
@@ -1962,29 +2042,60 @@ module.exports = {
     },
 
     /**
-     * 标签管理：内核只有 saveTag（建/改名），没有删除接口，所以这里只做改名。
-     * 每行独立保存，改完即生效，不用整表提交。
+     * 官方 Dialog 的 `width` 选项在 3.9 上已经不落到 .b3-dialog__container 了：
+     * .b3-dialog 是全屏 flex 容器，真正需要宽度的是里面的 container，它默认
+     * `flex-grow:0` + `max-width:88vw`，于是内容（grid 的 1fr 两列）会把它顶到 88vw，
+     * 表现为"弹窗横穿半个屏幕"。这里统一显式设宽，并锁住不参与 flex 拉伸。
+     * @param {Object} dlg Dialog 实例
+     * @param {string} w   CSS 宽度，如 "260px"
      */
-    _openTagManager: async function () {
+    _setDialogWidth: function (dlg, w) {
+        try {
+            var host = dlg && dlg.element && dlg.element.querySelector(".b3-dialog__container");
+            if (!host) return;
+            host.style.width = w;
+            host.style.maxWidth = "calc(100vw - 24px)";
+            host.style.flex = "0 0 auto";
+        } catch (e) { /* 结构变了就退回默认宽度，不影响功能 */ }
+    },
+
+    /**
+     * 标签管理（v25.0.0 起：胶囊两列，紧凑且带删除）。
+     *
+     * 交互：
+     *   - 点胶囊本体 → 就地变输入框，回车保存 / Esc 取消 / 失焦也保存
+     *   - 点胶囊右侧 ✕ → 胶囊进入待删态（红底划线），再点一次才真删
+     *   - 右下「＋ 新建」→ 就地输入，回车创建
+     *
+     * ⚠️ 内核只有 saveTag（建/改名），**没有删除标签实体的接口**
+     *    （3.9.0-alpha.6 的 /api/flashcard/* 里穷举过，deleteTag / deleteEntity 均不存在）。
+     *    所以「删除」= 把这个 tagID 从所有卡片、所有卡源上解绑，卡片本身一张不删；
+     *    内核里仍残留一个 0 卡的标签实体，只是不再出现在任何列表里。
+     *
+     * @param {Function} [onChanged] 改名 / 删除 / 新建后回调，面板用它刷新标签列表
+     */
+    _openTagManager: async function (onChanged) {
         var self = this;
         var tags = await api.tags();
-        var rows = tags.map(function (t, i) {
-            return '<div class="fqa-tagmgr-row">' +
-                '<input class="b3-text-field fqa-tagmgr-input" data-idx="' + i + '" maxlength="60" value="' +
-                    self._esc(t.name) + '">' +
-                '<button class="b3-button b3-button--outline fqa-tagmgr-save" data-idx="' + i + '">保存</button>' +
-            '</div>';
-        }).join("");
-        if (!rows) {
-            rows = '<div class="fqa-managed-empty">还没有闪卡标签，用「新建标签…」创建</div>';
-        }
+        var state = {
+            tags: tags.map(function (t) { return { id: t.id, name: t.name, revisionID: t.revisionID, payload: t.payload }; })
+                // 按名字排，避免沿用内核返回顺序（与页面列表的到期排序不同，这里要稳定可找）
+                .sort(function (a, b) { return String(a.name).localeCompare(String(b.name), "zh"); }),
+            count: null,      // tagID → 卡数；异步补，拿不到就不显示数字
+            editIdx: -1,
+            armIdx: -1,
+            creating: false
+        };
 
         var dlg;
         try {
             dlg = new Dialog({
-                title: "管理闪卡标签（" + tags.length + "）",
-                width: isMobile() ? "92vw" : "520px",
-                content: '<div class="b3-dialog__content fqa-managed">' + rows + '</div>' +
+                title: "闪卡标签",
+                width: isMobile() ? "92vw" : "260px",
+                content: '<div class="b3-dialog__content fqa-tagmgr">' +
+                        '<div class="fqa-tm-head"></div>' +
+                        '<div class="fqa-tm-grid"></div>' +
+                    '</div>' +
                     '<div class="b3-dialog__action">' +
                         '<button class="b3-button b3-button--cancel" id="fqa-tm-close">关闭</button>' +
                     '</div>'
@@ -1994,45 +2105,309 @@ module.exports = {
             showMessage("无法打开标签管理", 2000);
             return;
         }
-        if (dlg.element && this._reviewHostSelfMade()) {
+        this._setDialogWidth(dlg, isMobile() ? "92vw" : "260px");
+        // 官方 Dialog 的 z-index 取自全局计数器（通常 < 1000），会被自研复习面板（1002）
+        // 和筛选面板（1030）盖住。从「选择复习范围 → 标签 → 管理」进来时面板是开着的，
+        // 必须把弹层顶到面板之上，否则弹窗看着"没反应"。
+        if (dlg.element && (this._reviewHostSelfMade() || this._panel)) {
             dlg.element.style.zIndex = String(this._layerAbovePanel());
         }
-        dlg.element.querySelector("#fqa-tm-close").addEventListener("click", function () { dlg.destroy(); });
+        var grid = dlg.element.querySelector(".fqa-tm-grid");
+        var headEl = dlg.element.querySelector(".fqa-tm-head");
 
-        dlg.element.querySelectorAll(".fqa-tagmgr-save").forEach(function (btn) {
-            btn.addEventListener("click", async function () {
-                var idx = parseInt(btn.getAttribute("data-idx"), 10);
-                var tag = tags[idx];
-                if (!tag) return;
-                var input = dlg.element.querySelector('.fqa-tagmgr-input[data-idx="' + idx + '"]');
-                var name = (input.value || "").trim();
-                if (!name) { input.focus(); return; }
-                if (name === tag.name) { showMessage("名字没变", 1200); return; }
+        function notify() {
+            if (typeof onChanged === "function") { try { onChanged(); } catch (e) { /* 刷新失败不影响对话框 */ } }
+        }
 
-                btn.disabled = true;
-                btn.textContent = "保存中…";
-                var res = await api.saveTag({
-                    tagID: tag.id,
-                    name: name,
-                    expectedRevisionID: tag.revisionID,
-                    updatedAt: Date.now()
-                });
-                btn.disabled = false;
-                btn.textContent = "保存";
+        function paint() {
+            var html = state.tags.map(function (t, i) {
+                if (state.editIdx === i) {
+                    return '<div class="fqa-tm-chip is-edit">' +
+                        '<input class="fqa-tm-inp" maxlength="60" value="' + self._esc(t.name) + '">' +
+                    '</div>';
+                }
+                var arming = state.armIdx === i;
+                var c = state.count ? state.count[t.id] : null;
+                return '<div class="fqa-tm-chip' + (arming ? " is-arm" : "") + '" data-idx="' + i + '">' +
+                    '<span class="fqa-tm-name" title="' + self._esc(t.name) + '">' + self._esc(t.name) + '</span>' +
+                    (c == null ? "" : '<span class="fqa-tm-cnt">' + c + '</span>') +
+                    '<button class="fqa-tm-del" data-del="' + i + '" title="' +
+                        (arming ? "再点一次删除" : "删除") + '">' + (arming ? "删" : "✕") + '</button>' +
+                '</div>';
+            }).join("");
+
+            html += state.creating
+                ? '<div class="fqa-tm-chip is-edit"><input class="fqa-tm-inp" maxlength="60" value="" placeholder="新标签名"></div>'
+                : '<button class="fqa-tm-new" data-new="1">＋ 新建</button>';
+            if (!state.tags.length && !state.creating) {
+                html = '<div class="fqa-tm-empty">还没有闪卡标签</div>' + html;
+            }
+
+            grid.innerHTML = html;
+            if (headEl) {
+                headEl.innerHTML = '共 <b>' + state.tags.length + '</b> 个 · 点名字改，✕ 两下删除';
+            }
+            var inp = grid.querySelector(".fqa-tm-inp");
+            if (inp && dlg.element.contains(inp) && document.activeElement !== inp) {
+                inp.focus();
+                if (inp.select) inp.select();
+            }
+        }
+
+        function readInp() {
+            var inp = grid.querySelector(".fqa-tm-inp");
+            return inp ? String(inp.value || "").trim() : "";
+        }
+
+        function paintLater() {
+            // 卡数是异步补的：正在编辑时不要重画，否则输入框会被打断
+            if (state.editIdx < 0 && !state.creating) { paint(); }
+        }
+
+        function saveRename(tag, name) {
+            api.saveTag({
+                tagID: tag.id,
+                name: name,
+                expectedRevisionID: tag.revisionID,
+                updatedAt: Date.now()
+            }).then(function (res) {
                 if (!res || res.code !== 0) {
                     var msg = (res && res.msg) || "未知错误";
-                    if (/duplicated/i.test(msg)) { msg = "已有同名标签，换个名字试试"; }
+                    if (/duplicat/i.test(msg)) { msg = "已有同名标签，换个名字试试"; }
                     showMessage("改名失败：" + msg, 3000);
                     return;
                 }
-                // 拿新 revisionID：下一次改名要用，否则会被并发校验拒掉
+                // 拿新 revisionID：下次改名要用，否则会被并发校验拒掉
                 tag.name = name;
                 tag.revisionID = (res.data && res.data.revisionID) || tag.revisionID;
                 self._invalidateV2Cards();
                 self._invalidateTagsCache();
+                paint();
                 showMessage("已改名为「" + name + "」", 1600);
+                notify();
             });
+        }
+
+        function commitEdit() {
+            var i = state.editIdx;
+            if (i < 0) return;
+            var tag = state.tags[i];
+            var name = readInp();
+            state.editIdx = -1;
+            paint();
+            if (!tag || !name || name === tag.name) return;
+            saveRename(tag, name);
+        }
+
+        function commitCreate() {
+            if (!state.creating) return;
+            var name = readInp();
+            state.creating = false;
+            paint();
+            if (!name) return;
+            var id = api.uuid();
+            api.saveTag({ tagID: id, name: name, updatedAt: Date.now() }).then(function (res) {
+                if (!res || res.code !== 0) {
+                    var msg = (res && res.msg) || "未知错误";
+                    if (/duplicat/i.test(msg)) { msg = "已有同名标签"; }
+                    showMessage("新建失败：" + msg, 3000);
+                    return;
+                }
+                state.tags.push({
+                    id: id,
+                    name: name,
+                    revisionID: (res.data && res.data.revisionID) || "",
+                    payload: (res.data && res.data.payload) || null
+                });
+                if (state.count) { state.count[id] = 0; }
+                paint();
+                showMessage("已创建标签「" + name + "」", 1600);
+                notify();
+            });
+        }
+
+        async function onDeleteChip(i) {
+            var tag = state.tags[i];
+            if (!tag) return;
+            if (state.armIdx !== i) {
+                // 第一下只进入待删态，避免误触不可逆
+                state.armIdx = i;
+                state.editIdx = -1;
+                state.creating = false;
+                paint();
+                return;
+            }
+            state.armIdx = -1;
+            var chip = grid.querySelector('.fqa-tm-chip[data-idx="' + i + '"]');
+            if (chip) { chip.classList.add("is-busy"); }
+            showMessage("正在删除「" + tag.name + "」…", 1500);
+            // ① 先解除所有卡片 / 卡源上的归属：不清引用直接删实体会在原生菜单里留死链
+            var r = await self._tagDetachEverywhere(tag.id);
+            if (r.fail) {
+                paint();
+                showMessage("有 " + r.fail + " 处解绑失败" + (r.msg ? "：" + r.msg : "") + "，请重试", 4000);
+                return;
+            }
+            // ② 再删标签实体本身。只解绑是不够的：listEntities 按实体表返回，
+            //    0 张卡的标签照样列出来，表现就是「删了又出现」。
+            var del = await self._deleteTagEntity(tag);
+            if (!del.ok) {
+                paint();
+                showMessage("标签已从卡片上解绑，但删除失败：" + del.msg, 5000);
+                return;
+            }
+            state.tags.splice(i, 1);
+            if (state.count) { delete state.count[tag.id]; }
+            if (state.editIdx > i) { state.editIdx--; }
+            paint();
+            showMessage("已删除「" + tag.name + "」：解除 " + r.cards + " 张卡 · " + r.sources + " 个卡源", 2600);
+            notify();
+        }
+
+        grid.addEventListener("click", function (e) {
+            var t = e.target;
+            if (!t || !t.closest) return;
+
+            var del = t.closest("[data-del]");
+            if (del) {
+                e.stopPropagation();
+                onDeleteChip(parseInt(del.getAttribute("data-del"), 10));
+                return;
+            }
+            if (t.closest("[data-new]")) {
+                e.stopPropagation();
+                state.creating = true;
+                state.editIdx = -1;
+                state.armIdx = -1;
+                paint();
+                return;
+            }
+            var chip = t.closest(".fqa-tm-chip[data-idx]");
+            if (!chip) return;
+            var idx = parseInt(chip.getAttribute("data-idx"), 10);
+            if (state.armIdx >= 0) {
+                // 待删态下点别处 = 取消，不进入改名
+                state.armIdx = -1;
+                state.editIdx = -1;
+                paint();
+                return;
+            }
+            if (state.editIdx === idx) return;
+            state.editIdx = idx;
+            state.creating = false;
+            paint();
         });
+
+        grid.addEventListener("keydown", function (e) {
+            if (!e.target || !e.target.classList || !e.target.classList.contains("fqa-tm-inp")) return;
+            if (e.key === "Enter") {
+                e.preventDefault();
+                if (state.creating) { commitCreate(); } else { commitEdit(); }
+            } else if (e.key === "Escape") {
+                e.preventDefault();
+                state.editIdx = -1;
+                state.creating = false;
+                paint();
+            }
+        });
+
+        // 失焦即存：focusout 在 click 之前同步触发，所以直接提交不会和"点下一行"打架
+        grid.addEventListener("focusout", function (e) {
+            if (!e.target || !e.target.classList || !e.target.classList.contains("fqa-tm-inp")) return;
+            if (state.creating) { commitCreate(); } else { commitEdit(); }
+        });
+
+        dlg.element.querySelector("#fqa-tm-close").addEventListener("click", function () { dlg.destroy(); });
+        paint();
+
+        // 卡数（与「标签」页签同口径：卡上 + 卡源上挂了都算）异步补齐
+        this._fetchFlashTags().then(function (list) {
+            var c = {};
+            (list || []).forEach(function (x) { c[x.id] = x.cards || 0; });
+            state.count = c;
+            paintLater();
+        }).catch(function () { /* 拿不到卡数就不显示 */ });
+    },
+
+    /**
+     * 删除标签实体（软删，listEntities 之后不再返回它）。
+     * revisionID 可能已被别的窗口改名顶掉（内核报 revision conflict），
+     * 冲突时重拉一次标签表、带上新 revision 再试一次。
+     * @return {Promise<{ok:boolean, msg:string}>}
+     */
+    _deleteTagEntity: async function (tag) {
+        var cur = tag;
+        if (!cur.payload || !cur.revisionID) {
+            // 刚在本次会话里新建的标签只有 id/name，删之前先把实体取全（payload 是删的必需项）
+            var all = await api.tags();
+            for (var k = 0; k < all.length; k++) { if (all[k].id === tag.id) { cur = all[k]; } }
+        }
+        var res = await api.deleteTag({ id: cur.id, revisionID: cur.revisionID, payload: cur.payload });
+        if (res && res.code === 0) {
+            this._invalidateTagsCache();
+            return { ok: true, msg: "" };
+        }
+        var msg = (res && res.msg) || "";
+        if (/revision/i.test(msg)) {
+            var list = await api.tags();
+            var fresh = null;
+            for (var i = 0; i < list.length; i++) {
+                if (list[i].id === tag.id) { fresh = list[i]; }
+            }
+            if (fresh) {
+                res = await api.deleteTag({ id: fresh.id, revisionID: fresh.revisionID, payload: fresh.payload });
+                if (res && res.code === 0) {
+                    this._invalidateTagsCache();
+                    return { ok: true, msg: "" };
+                }
+                msg = (res && res.msg) || msg;
+            }
+        }
+        return { ok: false, msg: msg || "未知错误" };
+    },
+
+    /**
+     * 把一个闪卡标签从所有卡片、所有卡源上解绑（不动卡片本身）。
+     * setTagAssignments 是「整体替换」，所以必须按「剩余 tagIDs 集合」分组提交：
+     * 同一组里的 target 共享同一个剩余集合，才能一次请求带一批 ID。
+     * @return {Promise<{cards:number, sources:number, fail:number, msg:string}>}
+     */
+    _tagDetachEverywhere: async function (tagID) {
+        var all = this._uniqCards(await this._v2AllCards());
+        var groups = {};
+
+        function addGroup(type, ids, tagIDs) {
+            var rest = (tagIDs || []).filter(function (x) { return x !== tagID; }).sort();
+            var k = type + "|" + rest.join(",");
+            var g = groups[k] || (groups[k] = { type: type, tags: rest, ids: {} });
+            (ids || []).forEach(function (id) { if (id) { g.ids[id] = 1; } });
+        }
+
+        all.forEach(function (c) {
+            if (!c) return;
+            if ((c.cardTagIDs || []).indexOf(tagID) >= 0) { addGroup("card", [c.cardID], c.cardTagIDs); }
+            if ((c.sourceTagIDs || []).indexOf(tagID) >= 0) { addGroup("source", [c.sourceID], c.sourceTagIDs); }
+        });
+
+        var cards = 0, sources = 0, fail = 0, msg = "";
+        var keys = Object.keys(groups);
+        for (var i = 0; i < keys.length; i++) {
+            var g = groups[keys[i]];
+            var ids = Object.keys(g.ids);
+            for (var k = 0; k < ids.length; k += 200) {
+                var chunk = ids.slice(k, k + 200);
+                var res = await api.setTags({ targetType: g.type, targetIDs: chunk, tagIDs: g.tags });
+                if (!res || res.code !== 0) {
+                    fail += chunk.length;
+                    if (!msg) { msg = (res && res.msg) || "未知错误"; }
+                } else if (g.type === "card") { cards += chunk.length; } else { sources += chunk.length; }
+            }
+        }
+        if (cards || sources) {
+            this._invalidateV2Cards();
+            this._invalidateTagsCache();
+        }
+        return { cards: cards, sources: sources, fail: fail, msg: msg };
     },
 
     /** 新建闪卡标签，建成后直接挂到当前卡/卡源上 */
@@ -2556,6 +2931,8 @@ module.exports = {
         dlg.querySelector(".fqa-actions-after").classList.add("fn__none");
         dlg.querySelector(".fqa-btn-reveal").classList.add("fn__none");
         dlg.querySelectorAll(".fqa-btn-skip").forEach(function(b) { b.classList.add("fn__none"); });
+        var finBtn = dlg.querySelector(".fqa-btn-finish");
+        if (finBtn) { finBtn.classList.remove("fn__none"); }
         this._syncFootTools(null, dlg);   // 完成页没有卡，工具行一并收掉
         dlg.querySelectorAll(".fqa-btn-prev").forEach(function(btn) {
             btn.textContent = "← 撤销上一步";
@@ -3078,6 +3455,8 @@ module.exports = {
 
         dlg.querySelector(".fqa-btn-reveal").classList.remove("fn__none");
         dlg.querySelectorAll(".fqa-btn-skip").forEach(function(b) { b.classList.remove("fn__none"); });
+        var finBtnA = dlg.querySelector(".fqa-btn-finish");
+        if (finBtnA) { finBtnA.classList.add("fn__none"); }
         dlg.querySelectorAll(".fqa-btn-prev").forEach(function(btn) {
             btn.textContent = "← 上一步";
             if (self._history && self._history.length) { btn.removeAttribute("disabled"); }
@@ -3154,6 +3533,8 @@ module.exports = {
         if (statsBar) { statsBar.classList.remove("fn__none"); }
         dlg.querySelector(".fqa-btn-reveal").classList.remove("fn__none");
         dlg.querySelectorAll(".fqa-btn-skip").forEach(function (b) { b.classList.remove("fn__none"); });
+        var finBtnB = dlg.querySelector(".fqa-btn-finish");
+        if (finBtnB) { finBtnB.classList.add("fn__none"); }
         dlg.querySelectorAll(".fqa-btn-prev").forEach(function (btn) {
             btn.textContent = "← 上一步";
             if (self._history && self._history.length) { btn.removeAttribute("disabled"); }

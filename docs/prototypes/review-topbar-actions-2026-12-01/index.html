@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>复习面板 · 「更多菜单」摊成顶部按钮 · 效果图 A/B/C/D</title>
+<link rel="stylesheet" href="mock.css">
+</head>
+<body>
+<div class="page">
+
+  <h1>复习面板 · 「⋯ 更多」摊成顶部按钮</h1>
+  <p class="sub">
+    作用对象：PC 页签 / 浮窗复习面板。菜单里是 <b>9 个操作</b> + <b>3 行卡片信息</b>；下面 4 种形态各给两种宽度下的样子——
+    <b>296px</b>（你截图里的面板宽）和 <b>560px</b>（常见页签宽）。删除、重置本来就有确认框，单点不会误删。
+  </p>
+  <div class="inv">
+    <span><b>菜单现有：</b></span>
+    <span>稍后编辑…</span><span>暂停复习</span><span>暂停同源卡片</span><span>重置</span>
+    <span>设置到期时间</span><span>旗标 ›</span><span>标签 - 卡源</span><span>加入复习集</span><span>删除闪卡</span>
+    <span>信息（遗忘 / 复习 / 状态）</span>
+  </div>
+
+  <!-- ==================== A ==================== -->
+  <div class="plan">
+    <div class="plan-h"><span class="letter">A</span><h3>全摊成一排（纯图标）</h3><span class="steps">菜单 2 步 → <b>1 步</b></span></div>
+    <div class="shots">
+      <div class="shot">
+        <div class="shot-cap warn">296px · 按钮组被裁到 6 个，标题只剩图标</div>
+        <div id="slot-A-296"></div>
+      </div>
+      <div class="shot">
+        <div class="shot-cap">560px · 12 个勉强排下</div>
+        <div id="slot-A-560"></div>
+      </div>
+    </div>
+    <p class="desc">12 个图标并进现有按钮组，菜单取消；信息改成悬停进度胶囊查看。560px 勉强成形，<b>296px 右侧按钮直接被裁掉</b>。</p>
+    <div class="chips"><span class="good">高频操作一步直达</span><span class="bad">296px 不可用：按钮被裁</span><span class="bad">触控目标 24px，易误点</span></div>
+  </div>
+
+  <!-- ==================== B ==================== -->
+  <div class="plan">
+    <div class="plan-h"><span class="letter rec">B</span><h3>第二行图标条</h3><span class="tag-rec">推荐</span><span class="steps">菜单 2 步 → <b>1 步</b></span></div>
+    <div class="shots">
+      <div class="shot">
+        <div class="shot-cap">296px · 第二行 8 个操作一行放下</div>
+        <div id="slot-B-296"></div>
+      </div>
+      <div class="shot">
+        <div class="shot-cap">560px · 最右 ⓘ 点开就是原来的卡片信息</div>
+        <div id="slot-B-560"></div>
+      </div>
+    </div>
+    <p class="desc">
+      第一行只留导航：标题、进度、筛选、复习集、刷新、关闭；新增一条 <b>44px 操作条</b>，8 个卡片操作等距排开，删除置右标红，最右 <b>ⓘ</b> 打开遗忘 / 复习 / 状态信息。菜单取消。
+    </p>
+    <div class="chips">
+      <span class="good">296 / 560 两种宽度都一行放下</span><span class="good">标题、进度不被挤压</span>
+      <span class="good">常用与危险操作一眼看到</span><span class="warn">顶部多占 44px，卡片区矮一点</span>
+    </div>
+  </div>
+
+  <!-- ==================== C ==================== -->
+  <div class="plan">
+    <div class="plan-h"><span class="letter">C</span><h3>常用上顶 + 菜单保留</h3><span class="steps">常用 1 步、其余仍 2 步</span></div>
+    <div class="shots">
+      <div class="shot">
+        <div class="shot-cap warn">296px · 9 个键压到 21px，标题整块隐藏</div>
+        <div id="slot-C-296"></div>
+      </div>
+      <div class="shot">
+        <div class="shot-cap">560px · ⋯ 里只剩低频项 + 信息（展开态）</div>
+        <div id="slot-C-560"></div>
+      </div>
+    </div>
+    <p class="desc">只把最常用的 <b>暂停 / 重置 / 改期 / 删除</b> 加进现有按钮组；稍后编辑、暂停同源、旗标、卡源标签、信息留在 <b>⋯</b>。</p>
+    <div class="chips"><span class="good">改动最小，窄屏仍可用</span><span class="warn">仍要开菜单，没彻底解决</span><span class="warn">296px 下按钮 21px、标题消失</span></div>
+  </div>
+
+  <!-- ==================== D ==================== -->
+  <div class="plan">
+    <div class="plan-h"><span class="letter">D</span><h3>第二行图标 + 文字</h3><span class="steps">菜单 2 步 → <b>1 步</b></span></div>
+    <div class="shots">
+      <div class="shot">
+        <div class="shot-cap warn">296px · 折成 3 行，顶部 +110px</div>
+        <div id="slot-D-296"></div>
+      </div>
+      <div class="shot">
+        <div class="shot-cap warn">560px · 仍折成 2 行，顶部 +70px</div>
+        <div id="slot-D-560"></div>
+      </div>
+    </div>
+    <p class="desc">与 B 同位置，但每个按钮带 2~4 字说明，不用记图标含义。</p>
+    <div class="chips"><span class="good">零学习成本，一眼懂</span><span class="warn">顶部明显变高（70~110px）</span><span class="warn">与底部「埋藏 / 稍后再学 / 标签」观感重复</span></div>
+  </div>
+
+  <div class="note">
+    <b>移动端：</b>现在头栏已有一排 4 个管理按钮（暂停 / 重置 / 改期 / 删除）。选 B / D 时建议把这 8 个同步搬到第二行（等距、可横滑）；选 C 则移动端保持原样。<br>
+    <b>卡片信息</b>（遗忘次数 / 复习次数 / 状态 / 最后复习）不是操作：B / D 收到 ⓘ 里，C 留在 ⋯ 底部，A 改为悬停进度胶囊。<br>
+    <b>下一步：</b>已选 <b>D</b>；可点击原型见 <b>prototype.html</b>（宽 296 / 560 / 720 与移动端可切换）。确认「交互可以」后我动手改 <b>src/review.js</b>。
+  </div>
+
+</div>
+
+<script src="mock.js"></script>
+<script>
+function fill(id, v, w, opt) {
+  var el = document.getElementById(id);
+  if (el) { el.innerHTML = FQA.panel(v, w, opt || {}); }
+}
+fill('slot-A-296', 'A', 296);
+fill('slot-A-560', 'A', 560);
+fill('slot-B-296', 'B', 296);
+fill('slot-B-560', 'B', 560, { popover: true });
+fill('slot-C-296', 'C', 296);
+fill('slot-C-560', 'C', 560, { menu: true });
+fill('slot-D-296', 'D', 296);
+fill('slot-D-560', 'D', 560);
+</script>
+</body>
+</html>

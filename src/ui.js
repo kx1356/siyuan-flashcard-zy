@@ -613,6 +613,22 @@ module.exports = {
                 return;
             }
 
+            // 标签分组标题右侧的「管理」：改名 / 删除 / 新建闪卡标签。
+            // 面板不关，删完就地刷新当前页签，关掉对话框还能接着选复习范围。
+            var mgrEl = t.closest("[data-ftag-mgr]");
+            if (mgrEl) {
+                e.stopPropagation();
+                self._openTagManager(function () {
+                    self._fetchFlashTags().then(function (v) {
+                        data.flashTags = v || [];
+                        if (self._panel === panel) {
+                            self._renderFilterTab(panel, tabName, data, self._panelPinned || null);
+                        }
+                    }).catch(function () { /* 刷新失败保留旧列表 */ });
+                });
+                return;
+            }
+
             // 复习集卡片的 ⋯（改名 / 加卡 / 删除）——必须在卡片判定之前
             var moreEl = t.closest(".fqa-card-more");
             if (moreEl) {
@@ -818,14 +834,52 @@ module.exports = {
         return html + '</div>';
     },
 
-    /** 分组标题（标签页签用：闪卡标签 / 笔记标签 两个体系分开） */
-    _groupHead: function (icon, label, count, hint) {
+    /**
+     * 分组标题（标签页签用：闪卡标签 / 笔记标签 两个体系分开）
+     * @param {string} [action] 右侧操作按钮的 HTML（有它就把 hint 挤掉，见「管理」入口）
+     */
+    _groupHead: function (icon, label, count, hint, action) {
         return '<div class="fqa-group">' +
             '<span class="fqa-group-ico">' + icon + '</span>' +
             '<span class="fqa-group-name">' + label + '</span>' +
             '<span class="fqa-group-count">' + count + '</span>' +
+            (action || "") +
             (hint ? '<span class="fqa-group-hint">' + hint + '</span>' : '') +
         '</div>';
+    },
+
+    /** 「标签」页签分组标题右侧的入口：打开闪卡标签管理（改名 / 删除 / 新建） */
+    _tagMgrBtn: function () {
+        return '<button class="fqa-group-mgr" data-ftag-mgr="1" title="管理闪卡标签（改名 / 删除 / 新建）">⚙ 管理</button>';
+    },
+
+    /** 闪卡标签配色盘：按名字取色，同一个标签每次打开都是同一个颜色。
+     *  刻意不放正红——正红在本插件里是「遗忘 / 危险」的语义（评分键、删除键）。 */
+    _TAG_COLORS: ["#4c6ef5", "#f2994a", "#4a9d5f", "#9b6bdf", "#3f9fb5", "#c86aa8"],
+
+    _tagColor: function (name) {
+        var s = String(name || "");
+        var h = 0;
+        for (var i = 0; i < s.length; i++) { h = (h * 31 + s.charCodeAt(i)) % 100003; }
+        return this._TAG_COLORS[h % this._TAG_COLORS.length];
+    },
+
+    /** 闪卡标签的行图标：思源 iconTag 轮廓 + 按名字取色（16px，落在 .fqa-card-ico 的 22px 槽里） */
+    _tagGlyph: function (name) {
+        return '<svg class="fqa-tag-glyph" viewBox="0 0 24 24" width="16" height="16" ' +
+            'style="color:' + this._tagColor(name) + '" aria-hidden="true">' +
+            '<use xlink:href="#iconTag"></use></svg>';
+    },
+
+    /**
+     * 「闪卡标签」分组标题的图标：两张错位的卡片。
+     * 不能用 iconRiffCard——那个造型本身就是一道闪电，正是这次要换掉的东西。
+     */
+    _cardsGlyph: function () {
+        return '<svg class="fqa-cards-glyph" viewBox="0 0 24 24" width="14" height="14" fill="none" ' +
+            'stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+            '<rect x="3.4" y="6.8" width="11.6" height="13.6" rx="2.2"/>' +
+            '<path d="M8.2 3.6h8.4a2 2 0 0 1 2 2v11.4"/></svg>';
     },
 
     /**
@@ -839,15 +893,26 @@ module.exports = {
         var note = data.tags;
         var flash = data.flashTags;
         if (note == null && flash == null) {
-            return { html: "", foot: "加载标签统计中…", bind: false };
+            // 加载中也要先给「管理」入口：标签为 0 时唯一的出路就是从这儿新建
+            return {
+                html: this._groupHead(this._cardsGlyph(), "闪卡标签", 0, "", this._tagMgrBtn()) +
+                    '<div class="fqa-group-empty">加载中…</div>',
+                foot: "加载标签统计中…",
+                bind: true
+            };
         }
         if ((!note || !note.length) && (!flash || !flash.length)) {
-            return { html: "", foot: "没有可用的标签", bind: false };
+            return {
+                html: this._groupHead(this._cardsGlyph(), "闪卡标签", 0, "", this._tagMgrBtn()) +
+                    '<div class="fqa-group-empty">还没有闪卡标签 · 点右上「管理」新建</div>',
+                foot: "没有可用的标签",
+                bind: true
+            };
         }
 
         var html = "";
 
-        html += this._groupHead("⚡", "闪卡标签", flash ? flash.length : 0, "挂在卡片上");
+        html += this._groupHead(this._cardsGlyph(), "闪卡标签", flash ? flash.length : 0, "", this._tagMgrBtn());
         if (flash == null) {
             html += '<div class="fqa-group-empty">加载中…</div>';
         } else if (!flash.length) {
@@ -860,7 +925,7 @@ module.exports = {
             } else {
                 html += ordF.map(function (t) {
                     return self._cardHtml({
-                        kind: "ftag", id: t.id, name: t.name, icon: "⚡",
+                        kind: "ftag", id: t.id, name: t.name, icon: self._tagGlyph(t.name),
                         cards: t.cards || 0, due: t.due || 0, plain: true,
                         key: t.key, pinKind: "tag", isPin: pinned.tags.indexOf(t.key) >= 0
                     });

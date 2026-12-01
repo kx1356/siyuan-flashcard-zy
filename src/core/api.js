@@ -360,8 +360,37 @@ module.exports = {
                 id: e.entityID || p.id,
                 name: p.name || e.entityID,
                 parentID: p.parentID || "",
-                revisionID: e.revisionID || ""   // 重命名时要带，避免覆盖别的窗口的修改
+                revisionID: e.revisionID || "",   // 重命名/删除时要带，避免覆盖别的窗口的修改
+                payload: p                        // 删实体时必须原样回传（内核校验 name/normalizedName）
             };
+        });
+    },
+
+    /**
+     * 删除标签实体。
+     * 内核**没有** deleteTag 端点（3.9.0-alpha.12 已复查），唯一通道是
+     * mutateEntities 的 mutation.deleted —— 三件事缺一不可：
+     *   ① 带 expectedRevisionID（否则并发覆盖）
+     *   ② payload 原样回传（缺 name/normalizedName 会报 "flashcard tag name is required"）
+     *   ③ deleted: true
+     * 只解除归属不会让标签消失：listEntities 是按实体表返回的，0 张卡的标签照样在列。
+     */
+    deleteTag: function (p) {
+        var payload = (p && p.payload) || {
+            id: p && p.id,
+            name: p && p.name,
+            normalizedName: (p && p.name) || ""
+        };
+        return post("mutateEntities", {
+            operationID: uuid(),
+            mutations: [{
+                entityType: "tag",
+                entityID: p.id,
+                expectedRevisionID: p.revisionID || "",
+                deleted: true,
+                updatedAt: Date.now(),
+                payload: payload
+            }]
         });
     },
 

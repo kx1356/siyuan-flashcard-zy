@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>方案 D · 可点击原型</title>
+<link rel="stylesheet" href="mock.css">
+<link rel="stylesheet" href="prototype.css">
+</head>
+<body class="proto">
+
+<div class="proto-head">
+  <h1>方案 D · 顶部按钮 + 第二行图标 / 文字条（可点击原型）</h1>
+  <p>点第二行任意按钮看对应弹层；暂停、删除、重置、改期会实时改面板状态。切换宽度看 296px 窄面板，切移动端看「文字收起 + 横滑」的形态。</p>
+</div>
+
+<div class="proto-bar">
+  <div class="grp">
+    <label>宽度</label>
+    <div class="seg" id="segW">
+      <button data-w="296">296</button>
+      <button data-w="560" class="on">560</button>
+      <button data-w="720">720</button>
+    </div>
+  </div>
+  <div class="grp">
+    <label>平台</label>
+    <div class="seg" id="segP">
+      <button data-p="desktop" class="on">桌面</button>
+      <button data-p="mobile">移动端 380</button>
+    </div>
+  </div>
+  <button class="reset" id="resetDemo">重置演示</button>
+</div>
+
+<div class="stage">
+  <div class="panel-col">
+    <div class="panel-hint" id="hint">提示：点第二行按钮试操作</div>
+    <div id="panelWrap"></div>
+  </div>
+  <div class="log">
+    <h4>操作记录</h4>
+    <ol id="logList"><li class="empty">还没有操作</li></ol>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="mock.js"></script>
+<script>
+(function () {
+  var panelWrap = document.getElementById('panelWrap');
+  var hint = document.getElementById('hint');
+  var logList = document.getElementById('logList');
+  var toastEl = document.getElementById('toast');
+  var view = { w: 560, plat: 'desktop' };
+
+  function pill(act, icon, label, extra, title) {
+    return '<span class="pillbtn ' + (extra || '') + '" data-act="' + act + '"' +
+      (title ? ' title="' + title + '"' : '') + '>' +
+      FQA.ico(icon) + (label ? '<span class="pl">' + label + '</span>' : '') + '</span>';
+  }
+  function actBtn(act, icon, tip) {
+    return '<span class="act" data-act="' + act + '" title="' + tip + '">' + FQA.ico(icon) + '</span>';
+  }
+
+  var PANEL_HTML =
+    '<div class="panel" data-v="D" id="panel">' +
+      '<div class="head">' +
+        '<div class="hmain">' +
+          '<span class="ttl"><span class="tic">🏷️</span><span class="tname">学习方法 · 概念卡</span></span>' +
+          '<span class="badge" id="badge">新</span>' +
+          '<span class="flagdot" id="flagdot" hidden></span>' +
+          '<span class="prog" id="prog">3 / 3</span>' +
+        '</div>' +
+        '<div class="acts">' +
+          actBtn('filter', 'filter', '筛选') +
+          actBtn('collect', 'collect', '加入复习集') +
+          actBtn('refresh', 'refresh', '刷新（重新拉取当前范围）') +
+          actBtn('close', 'close', '关闭') +
+        '</div>' +
+      '</div>' +
+      '<div class="row2 labeled" id="row2">' +
+        pill('edit', 'edit', '稍后编辑') +
+        pill('suspend', 'pause', '暂停', '', '暂停复习，直到手动恢复') +
+        pill('suspendSource', 'pauseAll', '暂停同源', '', '暂停同源派生出的所有卡') +
+        pill('reset', 'reset', '重置') +
+        pill('due', 'due', '改期', '', '设置到期时间') +
+        pill('flag', 'flag', '旗标') +
+        pill('tagSource', 'tag', '卡源标签') +
+        pill('del', 'trash', '删除', 'danger', '删除闪卡') +
+        pill('info', 'info', '', 'only-ico', '卡片信息') +
+      '</div>' +
+      '<div class="body">' +
+        '<div class="stats" id="stats"><span>今日 <b>12</b></span><span>连续 <b>3</b> 天</span><span class="path">/ 学习方法 / 概念卡</span></div>' +
+        '<div class="qcard" id="qcard"><span class="qtag">问</span><span id="qtext"></span></div>' +
+        '<div class="answer" id="answer" hidden><span class="qtag">答</span><span id="atext"></span></div>' +
+        '<div class="done" id="done" hidden><span class="big">🎉</span>本轮复习完成<button id="restart">重新开始演示</button></div>' +
+        '<div class="foot" id="foot">' +
+          '<div class="foot-tools"><span class="ftool">埋藏</span><span class="ftool">稍后再学</span><span class="ftool">标签</span></div>' +
+          '<div class="fbtns" id="actionsBefore">' +
+            '<span class="fbtn prev" data-act="prev">← 上一步</span>' +
+            '<span class="fbtn reveal" data-act="reveal">显示答案</span>' +
+            '<span class="fbtn skip" data-act="skip">跳过</span>' +
+          '</div>' +
+          '<div class="rate-row" id="actionsAfter" hidden>' +
+            '<button class="rate r1" data-rate="1">忘记<small>1 分钟</small></button>' +
+            '<button class="rate r2" data-rate="2">困难<small>8 分钟</small></button>' +
+            '<button class="rate r3" data-rate="3">良好<small>3 天</small></button>' +
+            '<button class="rate r4" data-rate="4">简单<small>7 天</small></button>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+
+  var INIT_CARDS = [
+    { q: '什么是间隔重复？', a: '把同一知识点的复习分散到逐渐拉长的时间点：1 天 → 3 天 → 7 天……，在「快要忘记」时再复习，用更少的总次数换更牢的长期记忆。', state: '学习中', reps: 2, lapses: 0, last: '昨天', flag: null, suspended: false },
+    { q: '描述符与分类（描述性知识）的区别是什么？', a: '描述符回答「是什么」，产出概念定义；分类回答「属于哪一类」，产出层级归属。两者常一起用，但评分时要分清。', state: '复习', reps: 5, lapses: 1, last: '3 天前', flag: '#f2a33c', suspended: false },
+    { q: '为什么闪卡要「一问一卡」？', a: '一张卡只考一个最小知识点，评分才准；把多个考点塞进一张卡，「忘记」时无法定位到底忘的是哪一条。', state: '新', reps: 0, lapses: 0, last: '—', flag: null, suspended: false }
+  ];
+
+  var S, panel, els = {}, currentPop = null, toastTimer = null;
+
+  function resetState() {
+    S = {
+      idx: 0,
+      cards: JSON.parse(JSON.stringify(INIT_CARDS)),
+      revealed: false,
+      tags: { '方法': true, '易错': false, '公式': false, '高频': false }
+    };
+  }
+  function cur() { return S.cards[S.idx]; }
+
+  function log(txt) {
+    var empty = logList.querySelector('.empty');
+    if (empty) empty.remove();
+    var d = new Date();
+    var t = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+    var li = document.createElement('li');
+    li.innerHTML = '<b>' + t + '</b>' + txt;
+    logList.insertBefore(li, logList.firstChild);
+    while (logList.children.length > 12) logList.lastChild.remove();
+  }
+  function toast(t) {
+    toastEl.textContent = t;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 1900);
+  }
+
+  function closePop() {
+    if (currentPop) { currentPop.remove(); currentPop = null; }
+  }
+  function openPop(el, html, width, onPick) {
+    closePop();
+    var pr = panel.getBoundingClientRect();
+    var r = el.getBoundingClientRect();
+    var m = document.createElement('div');
+    m.className = 'menu';
+    m.innerHTML = html;
+    m.style.right = 'auto';
+    m.style.width = (width || 200) + 'px';
+    panel.appendChild(m);
+    var left = r.left - pr.left + r.width / 2 - (width || 200) / 2;
+    left = Math.max(6, Math.min(left, panel.clientWidth - (width || 200) - 6));
+    m.style.left = left + 'px';
+    m.style.top = (r.bottom - pr.top + 6) + 'px';
+    currentPop = m;
+    if (onPick) {
+      m.addEventListener('click', function (e) {
+        var it = e.target.closest('[data-k]');
+        if (it) { e.stopPropagation(); onPick(it.dataset.k, it); }
+      });
+    }
+    return m;
+  }
+
+  function modal(opt) {
+    var ov = document.createElement('div');
+    ov.className = 'ov';
+    ov.innerHTML =
+      '<div class="dlg">' +
+        '<div class="dlg-h">' + opt.title + '</div>' +
+        '<div class="dlg-b">' + (opt.body || '') + '</div>' +
+        '<div class="dlg-f">' +
+          (opt.cancel === false ? '' : '<button class="btn" data-x="no">取消</button>') +
+          '<button class="btn ' + (opt.danger ? 'danger' : 'primary') + '" data-x="ok">' + (opt.okText || '确定') + '</button>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(ov);
+    function close() { ov.remove(); }
+    ov.addEventListener('click', function (e) {
+      if (e.target === ov) { close(); return; }
+      var b = e.target.closest('[data-x]');
+      if (!b) return;
+      if (b.dataset.x === 'no') { close(); if (opt.onCancel) opt.onCancel(); return; }
+      var keep = opt.onOk ? opt.onOk(ov) : true;
+      if (keep !== false) close();
+    });
+    return ov;
+  }
+
+  function stateText(s) { return s === '新' ? '新卡' : (s === '复习' ? '复习' : '学习中'); }
+
+  function render() {
+    var c = cur();
+    var empty = !c;
+    els.badge.textContent = c ? c.state : '—';
+    els.badge.hidden = empty;
+    els.prog.textContent = empty ? '0 / 0' : ((S.cards.length - S.idx) + ' / ' + S.cards.length);
+    els.flagdot.hidden = !(c && c.flag);
+    if (c && c.flag) els.flagdot.style.background = c.flag;
+
+    els.qtext.textContent = c ? c.q : '';
+    els.atext.textContent = c ? c.a : '';
+    els.stats.hidden = empty;
+    els.qcard.hidden = empty;
+    els.answer.hidden = empty || !S.revealed;
+    els.done.hidden = !empty;
+    els.foot.hidden = empty;
+    els.actionsBefore.hidden = empty || S.revealed;
+    els.actionsAfter.hidden = empty || !S.revealed;
+
+    var sp = panel.querySelector('[data-act="suspend"]');
+    var susp = !!(c && c.suspended);
+    sp.classList.toggle('on', susp);
+    sp.innerHTML = FQA.ico(susp ? 'play' : 'pause') + '<span class="pl">' + (susp ? '恢复' : '暂停') + '</span>';
+    sp.title = susp ? '恢复复习' : '暂停复习，直到手动恢复';
+
+    applyView();
+  }
+
+  function applyView() {
+    panel.classList.toggle('narrow', view.plat === 'desktop' && view.w < 400);
+    panel.classList.toggle('mobile', view.plat === 'mobile');
+    panel.style.width = (view.plat === 'mobile' ? 380 : view.w) + 'px';
+    hint.innerHTML = view.plat === 'mobile'
+      ? '移动端：文字收起，第二行 <b>可横向滑动</b>（8 个操作 + ⓘ）'
+      : (view.w < 400 ? '296px 窄面板：文字自动折行，ⓘ 单独一行' : '点第二行按钮试操作');
+  }
+
+  function nextCard() {
+    if (S.idx < S.cards.length) S.idx++;
+    S.revealed = false;
+    render();
+    if (S.idx >= S.cards.length) { toast('本轮复习完成 🎉'); log('本轮复习完成'); }
+  }
+
+  var COLORS = [['#d64545', '红'], ['#f2a33c', '橙'], ['#e8c33c', '黄'], ['#3f9d6a', '绿'], ['#4c6ef5', '蓝']];
+  var TAGS = ['方法', '易错', '公式', '高频'];
+
+  var H = {
+    info: function (el) {
+      var c = cur(); if (!c) return;
+      openPop(el, [
+        '<div class="menu-t">卡片信息</div>',
+        '<div class="info-row"><span>遗忘次数</span><b>' + c.lapses + '</b></div>',
+        '<div class="info-row"><span>复习次数</span><b>' + c.reps + '</b></div>',
+        '<div class="info-row"><span>卡片状态</span><b class="blue">' + stateText(c.state) + '</b></div>',
+        '<div class="info-row"><span>最后复习</span><b>' + c.last + '</b></div>'
+      ].join(''), 190);
+      log('查看卡片信息');
+    },
+    filter: function (el) {
+      var opts = ['全部待复习', '今天到期', '仅新卡', '仅复习卡'];
+      var html = '<div class="menu-t">复习范围</div>' + opts.map(function (o) {
+        return '<div class="mi" data-k="' + o + '">' + FQA.ico('filter') + o + '</div>';
+      }).join('');
+      openPop(el, html, 175, function (k) { toast('范围：' + k); log('筛选 ' + k); closePop(); });
+    },
+    collect: function (el) {
+      var sets = ['默认复习集', '高频错题', '考前冲刺'];
+      var html = '<div class="menu-t">加入复习集</div>' + sets.map(function (s) {
+        return '<div class="mi" data-k="' + s + '">' + FQA.ico('collect') + s + '</div>';
+      }).join('');
+      openPop(el, html, 185, function (k) { toast('已加入「' + k + '」'); log('加入复习集 ' + k); closePop(); });
+    },
+    edit: function () {
+      modal({
+        title: '稍后编辑…',
+        okText: '保存',
+        body: '<textarea id="dlgNote" placeholder="写下你想到的点（原型不写回思源）"></textarea>' +
+              '<label class="row"><input type="checkbox" id="dlgDone"> 标记为已完成</label>',
+        onOk: function () { toast('已保存，稍后编辑'); log('稍后编辑（保存）'); return true; }
+      });
+    },
+    suspend: function () {
+      var c = cur(); if (!c) return;
+      c.suspended = !c.suspended;
+      render();
+      toast(c.suspended ? '已暂停，直到手动恢复' : '已恢复复习');
+      log(c.suspended ? '暂停复习' : '恢复复习');
+    },
+    suspendSource: function () {
+      modal({
+        title: '暂停同源卡片',
+        body: '同一卡源派生出的 <b>5 张</b>卡会一起暂停，直到手动恢复。',
+        okText: '一起暂停',
+        onOk: function () { toast('已暂停同源 5 张'); log('暂停同源 5 张'); return true; }
+      });
+    },
+    reset: function () {
+      var c = cur(); if (!c) return;
+      modal({
+        title: '重置',
+        body: '重置后这张卡会变回新卡，复习次数清零，且不可撤销。确定继续？',
+        okText: '重置', danger: true,
+        onOk: function () {
+          c.state = '新'; c.reps = 0; c.lapses = 0; c.last = '—';
+          render(); toast('已重置为新卡'); log('重置卡片'); return true;
+        }
+      });
+    },
+    due: function () {
+      var c = cur(); if (!c) return;
+      var ov = modal({
+        title: '设置到期时间',
+        okText: '确定',
+        body: '<div>几天后再次到期？</div>' +
+              '<div style="margin-top:8px"><input type="number" min="1" step="1" value="3" id="dlgDays"> 天</div>' +
+              '<div class="presets" id="dlgPresets">' +
+                '<button data-d="1">1 天</button><button data-d="3" class="on">3 天</button>' +
+                '<button data-d="7">7 天</button><button data-d="15">15 天</button>' +
+              '</div>',
+        onOk: function (o) {
+          var v = Math.max(1, parseInt(o.querySelector('#dlgDays').value, 10) || 1);
+          toast('已改期：' + v + ' 天后到期'); log('改期 ' + v + ' 天'); return true;
+        }
+      });
+      ov.querySelector('#dlgPresets').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-d]'); if (!b) return;
+        ov.querySelectorAll('#dlgPresets button').forEach(function (x) { x.classList.remove('on'); });
+        b.classList.add('on');
+        ov.querySelector('#dlgDays').value = b.dataset.d;
+      });
+    },
+    flag: function (el) {
+      var c = cur(); if (!c) return;
+      var html = '<div class="menu-t">设置旗标</div>';
+      COLORS.forEach(function (x) {
+        html += '<div class="mi" data-k="' + x[0] + '"><span class="flagdot" style="background:' + x[0] + ';box-shadow:none"></span>' + x[1] + '</div>';
+      });
+      html += '<div class="sep2"></div><div class="mi" data-k="none">清除旗标</div>';
+      openPop(el, html, 150, function (k) {
+        c.flag = k === 'none' ? null : k;
+        render();
+        toast(k === 'none' ? '已清除旗标' : '已设置旗标');
+        log(k === 'none' ? '清除旗标' : '设置旗标');
+        closePop();
+      });
+    },
+    tagSource: function (el) {
+      var html = '<div class="menu-t">标签 - 卡源</div><div style="padding:4px 12px 8px">';
+      TAGS.forEach(function (t) {
+        html += '<span class="chip ' + (S.tags[t] ? 'on' : '') + '" data-k="' + t + '">' + t + '</span>';
+      });
+      html += '</div>';
+      openPop(el, html, 215, function (k, it) {
+        S.tags[k] = !S.tags[k];
+        it.classList.toggle('on', S.tags[k]);
+        toast('标签「' + k + '」' + (S.tags[k] ? '已加上' : '已移除'));
+        log('卡源标签 ' + k + (S.tags[k] ? ' +' : ' -'));
+      });
+    },
+    del: function () {
+      var c = cur(); if (!c) return;
+      modal({
+        title: '删除闪卡',
+        body: '删除后这张卡会从卡包里移除，且不可撤销。确定继续？',
+        okText: '删除', danger: true,
+        onOk: function () {
+          S.cards.splice(S.idx, 1);
+          S.revealed = false;
+          render();
+          toast(S.cards.length ? '已删除闪卡' : '已删除，本轮没有待复习卡');
+          log('删除闪卡');
+          return true;
+        }
+      });
+    },
+    refresh: function () { toast('已重新拉取待复习卡 37 张'); log('刷新（37 张）'); },
+    close: function () { toast('原型不真的关闭面板'); log('关闭'); },
+    reveal: function () { S.revealed = true; render(); log('显示答案'); },
+    prev: function () {
+      if (S.idx > 0) { S.idx--; S.revealed = false; render(); log('上一步'); }
+      else toast('已经是第一张');
+    },
+    skip: function () { log('跳过'); nextCard(); }
+  };
+
+  function bind() {
+    panel.addEventListener('click', function (e) {
+      var el = e.target.closest('[data-act]');
+      if (el) {
+        e.stopPropagation();
+        var fn = H[el.dataset.act];
+        if (fn) fn(el);
+        return;
+      }
+      var r = e.target.closest('[data-rate]');
+      if (r) {
+        var names = { '1': '忘记', '2': '困难', '3': '良好', '4': '简单' };
+        toast('已评分：' + names[r.dataset.rate]);
+        log('评分 ' + names[r.dataset.rate]);
+        nextCard();
+      }
+    });
+    document.addEventListener('click', function (e) {
+      if (currentPop && !currentPop.contains(e.target) && !e.target.closest('[data-act]')) closePop();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') {
+        closePop();
+        var ov = document.querySelector('.ov');
+        if (ov) ov.remove();
+      }
+    });
+    document.getElementById('restart').addEventListener('click', function () {
+      resetState(); render(); toast('已重新开始演示'); log('重新开始');
+    });
+  }
+
+  function build() {
+    panelWrap.innerHTML = PANEL_HTML;
+    panel = document.getElementById('panel');
+    els.badge = document.getElementById('badge');
+    els.flagdot = document.getElementById('flagdot');
+    els.prog = document.getElementById('prog');
+    els.stats = document.getElementById('stats');
+    els.qcard = document.getElementById('qcard');
+    els.qtext = document.getElementById('qtext');
+    els.answer = document.getElementById('answer');
+    els.atext = document.getElementById('atext');
+    els.done = document.getElementById('done');
+    els.foot = document.getElementById('foot');
+    els.actionsBefore = document.getElementById('actionsBefore');
+    els.actionsAfter = document.getElementById('actionsAfter');
+    bind();
+  }
+
+  function setWidth(w) {
+    view.w = w;
+    view.plat = 'desktop';
+    document.querySelectorAll('#segW button').forEach(function (b) { b.classList.toggle('on', +b.dataset.w === w); });
+    document.querySelectorAll('#segP button').forEach(function (b) { b.classList.toggle('on', b.dataset.p === 'desktop'); });
+    applyView();
+  }
+  function setPlatform(p) {
+    view.plat = p;
+    document.querySelectorAll('#segP button').forEach(function (b) { b.classList.toggle('on', b.dataset.p === p); });
+    applyView();
+  }
+
+  document.getElementById('segW').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-w]'); if (b) { setWidth(+b.dataset.w); log('宽度切到 ' + b.dataset.w + 'px'); }
+  });
+  document.getElementById('segP').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-p]'); if (b) { setPlatform(b.dataset.p); log(b.dataset.p === 'mobile' ? '切到移动端' : '切到桌面'); }
+  });
+  document.getElementById('resetDemo').addEventListener('click', function () {
+    resetState(); closePop(); render(); toast('演示已重置'); log('重置演示');
+  });
+
+  resetState();
+  build();
+  render();
+
+  var qs = new URLSearchParams(location.search);
+  if (qs.get('w')) setWidth(parseInt(qs.get('w'), 10) || 560);
+  if (qs.get('plat') === 'mobile') setPlatform('mobile');
+
+  var demo = qs.get('demo');
+  if (demo) {
+    setTimeout(function () {
+      var map = { info: 'info', flag: 'flag', collect: 'collect', filter: 'filter', tagSource: 'tagSource' };
+      if (map[demo]) {
+        var btn = panel.querySelector('[data-act="' + map[demo] + '"]');
+        if (btn) H[demo](btn);
+      } else if (demo === 'del' || demo === 'reset' || demo === 'due') {
+        H[demo]();
+      } else if (demo === 'reveal') {
+        H.reveal();
+      } else if (demo === 'suspend') {
+        H.suspend();
+      }
+    }, 120);
+  }
+})();
+</script>
+</body>
+</html>

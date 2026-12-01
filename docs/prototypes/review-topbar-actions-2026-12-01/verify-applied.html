@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>v27.0.0 顶部操作条 · 真实 CSS 校验</title>
+<link rel="stylesheet" href="../../../index.css">
+<style>
+    body { margin: 0; padding: 24px; background: #f6f5f2; font-family: "Microsoft YaHei", "Segoe UI", sans-serif; }
+    h1 { font-size: 18px; margin: 0 0 14px; color: #232323; }
+    .host { display: flex; gap: 22px; align-items: flex-start; flex-wrap: wrap; }
+    .frame { border: 1px dashed #c9c2b6; border-radius: 12px; overflow: hidden; background: #fff; }
+    .frame > .cap { font-size: 11px; color: #8a8177; padding: 4px 8px; background: #fbfaf7; border-bottom: 1px dashed #e2dccf; }
+    .frame .fqa-tab-container { width: 560px; height: 640px; }
+    .frame.narrow .fqa-tab-container { width: 296px; }
+    .frame.mobile .fqa-mobile-review {
+        position: relative !important;
+        left: auto !important; top: auto !important;
+        width: 380px !important; height: 640px !important;
+    }
+    .frame.old .fqa-tab-container { width: 420px; }
+</style>
+</head>
+<body>
+<h1>v27.0.0 校验：真实 index.css + 实际生成的复习界面标记（图标用本地 sprite 近似）</h1>
+
+<svg style="display:none" aria-hidden="true">
+    <symbol id="iconFilter" viewBox="0 0 24 24"><path d="M4.5 5.5h15l-5.8 7v5.6l-3.4-1.9v-3.7z" fill="currentColor"/></symbol>
+    <symbol id="iconInbox" viewBox="0 0 24 24"><path d="M4.5 5.5h15v9.5h-4.2l-1.6 2.3h-3.4l-1.6-2.3H4.5z" fill="none" stroke="currentColor" stroke-width="1.9"/></symbol>
+    <symbol id="iconRefresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.4-5.7M20.2 4.8v4.2h-4.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+    <symbol id="iconEdit" viewBox="0 0 24 24"><path d="M4.5 19.5h4L19 9a2.12 2.12 0 0 0-3-3L5.5 16.5v3zM14.6 6.4l3 3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></symbol>
+    <symbol id="iconPause" viewBox="0 0 24 24"><path d="M9.2 6v12M14.8 6v12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+    <symbol id="iconPlay" viewBox="0 0 24 24"><path d="M8.5 5.5v13l10-6.5z" fill="currentColor"/></symbol>
+    <symbol id="iconUndo" viewBox="0 0 24 24"><path d="M4.6 12a7.4 7.4 0 1 0 2.2-5.2M4.4 4.8v4.2h4.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+    <symbol id="iconClock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M12 7.3v4.9l3.3 2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+    <symbol id="iconBookmark" viewBox="0 0 24 24"><path d="M6.5 4.5h11v15l-5.5-3.4-5.5 3.4z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></symbol>
+    <symbol id="iconTag" viewBox="0 0 24 24"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h5.1c.4 0 .78.16 1.06.44l8.1 8.1c.6.6.6 1.55 0 2.15l-5.07 5.07a1.52 1.52 0 0 1-2.15 0l-8.1-8.1A1.5 1.5 0 0 1 4 10.6V5.5z" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="8.1" cy="8.1" r="1.35" fill="currentColor"/></symbol>
+    <symbol id="iconTrashcan" viewBox="0 0 24 24"><path d="M5 7h14M9.5 7V5.2h5V7M6.7 7l.9 12.3h8.8L17.3 7M10.3 10.5v5.5M13.7 10.5v5.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+
+<div class="host">
+
+    <!-- 560px 页签 -->
+    <div class="frame">
+        <div class="cap">560px · PC 页签 · V2 卡（全部操作）</div>
+        <div class="fqa-tab-container">
+            <div class="fqa-review" id="p560"></div>
+        </div>
+    </div>
+
+    <!-- 296px 窄面板 -->
+    <div class="frame narrow">
+        <div class="cap">296px · PC 窄面板（按钮折行）</div>
+        <div class="fqa-tab-container">
+            <div class="fqa-review" id="p296"></div>
+        </div>
+    </div>
+
+    <!-- 移动端 -->
+    <div class="frame mobile">
+        <div class="cap">移动端 380 · 文字收起 + 横滑</div>
+        <div class="fqa-mobile-review">
+            <div class="fqa-review" id="pmob"></div>
+        </div>
+    </div>
+
+    <!-- 旧内核：只有重置 / 改期 / 删除 / 信息 -->
+    <div class="frame old">
+        <div class="cap">旧内核卡 · 仅保留通用项</div>
+        <div class="fqa-tab-container">
+            <div class="fqa-review" id="pold"></div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+function reviewHtml(opts) {
+    opts = opts || {};
+    var ops = opts.ops || ['edit', 'suspend', 'suspendSource', 'reset', 'due', 'flag', 'tagSource', 'del', 'info'];
+    var LABEL = { edit: '稍后编辑', suspend: '暂停', suspendSource: '暂停同源', reset: '重置', due: '改期', flag: '旗标', tagSource: '卡源标签', del: '删除' };
+    var ICO = { edit: 'iconEdit', suspend: 'iconPause', suspendSource: 'iconPause', reset: 'iconUndo', due: 'iconClock', flag: 'iconBookmark', tagSource: 'iconTag', del: 'iconTrashcan' };
+
+    var opsHtml = ops.map(function (k) {
+        if (k === 'info') {
+            return '<button class="fqa-op fqa-op--icon" data-op="info" title="卡片信息"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M12 11v5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="12" cy="8" r=".9" fill="currentColor"/></svg></button>';
+        }
+        return '<button class="fqa-op' + (k === 'del' ? ' fqa-op--danger' : '') + '" data-op="' + k + '">' +
+            '<svg viewBox="0 0 24 24" width="13" height="13"><use xlink:href="#' + ICO[k] + '"></use></svg><span>' + LABEL[k] + '</span></button>';
+    }).join('');
+
+    return '' +
+        '<div class="fqa-review-head">' +
+            '<div class="fqa-review-head-main">' +
+                '<span class="fqa-review-title"><span class="fqa-review-title-icon">🏷️</span><span class="fqa-review-title-name">学习方法 · 概念卡</span></span>' +
+                '<span class="fqa-review-new is-learning">学习中</span>' +
+                '<span class="fqa-review-flag" style="background:#f2a33c"></span>' +
+                '<span class="fqa-review-progress">已复习 2 · 剩余 1</span>' +
+            '</div>' +
+            '<div class="fqa-review-head-actions">' +
+                '<button class="fqa-review-nb" title="筛选"><svg viewBox="0 0 24 24" width="14" height="14"><use xlink:href="#iconFilter"></use></svg></button>' +
+                '<button class="fqa-review-collect" title="加入复习集"><svg viewBox="0 0 24 24" width="14" height="14"><use xlink:href="#iconInbox"></use></svg></button>' +
+                '<button class="fqa-review-refresh" title="刷新"><svg viewBox="0 0 24 24" width="14" height="14"><use xlink:href="#iconRefresh"></use></svg></button>' +
+                '<button class="fqa-review-close" title="关闭">✕</button>' +
+            '</div>' +
+        '</div>' +
+        '<div class="fqa-review-ops">' + opsHtml + '</div>' +
+        '<div class="card__main fn__flex-1 fqa-card-main">' +
+            '<div class="fqa-stats"><div class="fqa-stats__stats"><span class="fqa-stats__item">今日 <b>12</b></span></div><div class="fqa-stats__path"><span class="fqa-stats__path-text">/ 学习方法 / 概念卡</span></div></div>' +
+            '<div class="card__block"><div class="protyle-wysiwyg">什么是间隔重复？</div></div>' +
+            '<div class="fqa-review-foot-inner">' +
+                '<div class="fqa-foot-tools"><button class="fqa-tool">埋藏</button><button class="fqa-tool">稍后再学</button><button class="fqa-tool">标签</button></div>' +
+                '<div class="fqa-actions-before">' +
+                    '<button class="fqa-btn fqa-btn-prev">← 上一步</button>' +
+                    '<button class="fqa-btn fqa-btn-reveal">显示答案</button>' +
+                    '<button class="fqa-btn fqa-btn-skip">跳过</button>' +
+                '</div>' +
+            '</div>' +
+        '</div>';
+}
+
+document.getElementById('p560').innerHTML = reviewHtml({});
+document.getElementById('p296').innerHTML = reviewHtml({});
+document.getElementById('pmob').innerHTML = reviewHtml({});
+document.getElementById('pold').innerHTML = reviewHtml({ ops: ['reset', 'due', 'del', 'info'] });
+</script>
+</body>
+</html>

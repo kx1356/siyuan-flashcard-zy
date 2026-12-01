@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>复习面板顶部按钮 · 放大图</title>
+<link rel="stylesheet" href="mock.css">
+</head>
+<body>
+<div class="single">
+  <h1 id="title">方案</h1>
+  <p class="sub" id="sub"></p>
+  <div class="stack">
+    <div>
+      <div class="shot-cap" id="cap1">296px</div>
+      <div id="p296"></div>
+    </div>
+    <div>
+      <div class="shot-cap" id="cap2">560px</div>
+      <div id="p560"></div>
+    </div>
+  </div>
+  <div class="chips" id="chips" style="margin-top:16px"></div>
+</div>
+
+<script src="mock.js"></script>
+<script>
+var v = (new URLSearchParams(location.search).get('v') || 'B').toUpperCase();
+var meta = FQA.variantMeta[v] || FQA.variantMeta.B;
+document.getElementById('title').textContent = '方案 ' + v + ' · ' + meta.title;
+document.getElementById('sub').innerHTML = meta.desc;
+
+document.getElementById('p296').innerHTML = FQA.panel(v, 296, {});
+document.getElementById('p560').innerHTML = FQA.panel(v, 560, {
+  popover: v === 'B',
+  menu: v === 'C'
+});
+
+if (v === 'A') {
+  document.getElementById('cap1').className = 'shot-cap warn';
+  document.getElementById('cap1').textContent = '296px · 按钮组被裁到 6 个，标题只剩图标';
+  document.getElementById('cap2').textContent = '560px · 12 个勉强排下';
+} else if (v === 'D') {
+  document.getElementById('cap1').className = 'shot-cap warn';
+  document.getElementById('cap1').textContent = '296px · 折成 3 行';
+  document.getElementById('cap2').className = 'shot-cap warn';
+  document.getElementById('cap2').textContent = '560px · 仍折成 2 行';
+} else if (v === 'B') {
+  document.getElementById('cap2').textContent = '560px · 最右 ⓘ 打开卡片信息（展示态）';
+} else if (v === 'C') {
+  document.getElementById('cap2').textContent = '560px · ⋯ 里只剩低频项 + 信息（展开态）';
+}
+
+document.getElementById('chips').innerHTML = (meta.chips || []).map(function (c) {
+  return '<span class="' + c[0] + '">' + c[1] + '</span>';
+}).join('');
+</script>
+</body>
+</html>
