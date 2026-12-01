@@ -1449,9 +1449,9 @@ html[data-theme-mode="dark"] .fqa-ws-palette-mask,
     display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px;
 }
 
-/* 底部工具行：稍后再学 / 埋藏 / 标签（原「更多」菜单项，仅 V2 卡 + 答案未显示阶段出现）
+/* 底部工具行：埋藏 / 标签（原「更多」菜单项，仅 V2 卡出现）
    宽度随内容自适应（fit-content），左边距由 `_syncFootTools()` 按「显示答案」按钮的
-   **中心**算出来——三键不等宽，容器居中 ≠ 按钮居中；胶囊多到超过按钮宽时，
+   **中心**算出来——两键不等宽，容器居中 ≠ 按钮居中；胶囊多到超过按钮宽时，
    以按钮中心为轴左右展开，再夹回内容区。JS 尚未写入时用 margin auto 居中兜底。 */
 .fqa-foot-tools {
     box-sizing: border-box;
@@ -1656,7 +1656,7 @@ html[data-theme-mode="dark"] .fqa-ws-palette-mask,
     opacity: .55;
 }
 
-/* 上一步 + 跳过：始终并排，不单独占行 */
+/* 上一步 + 稍后学：始终并排，不单独占行 */
 .fqa-nav-row {
     display: flex;
     flex-wrap: nowrap;
@@ -1666,17 +1666,17 @@ html[data-theme-mode="dark"] .fqa-ws-palette-mask,
     min-width: 0;
 }
 .fqa-nav-row .fqa-btn-prev,
-.fqa-nav-row .fqa-btn-skip {
+.fqa-nav-row .fqa-btn-later {
     flex: 1 1 0;
     min-width: 0;
 }
 .fqa-nav-row .fqa-btn-prev { border-radius: 28px 8px 8px 28px; }
-.fqa-nav-row .fqa-btn-skip { border-radius: 8px 28px 28px 8px; }
+.fqa-nav-row .fqa-btn-later { border-radius: 8px 28px 28px 8px; }
 .fqa-nav-row .fqa-btn-prev:hover,
-.fqa-nav-row .fqa-btn-skip:hover { border-radius: 20px; }
+.fqa-nav-row .fqa-btn-later:hover { border-radius: 20px; }
 
 /* 评分组容器——作为整体参与换行，空间不足时整组落到最底行，
-   其它按钮（上一步/跳过）保持在最顶行；空间足够时与其它按钮同行（PC） */
+   其它按钮（上一步/稍后学）保持在最顶行；空间足够时与其它按钮同行（PC） */
 .fqa-rate-row {
     display: flex;
     gap: 3px;
@@ -1724,7 +1724,7 @@ html[data-theme-mode="dark"] .fqa-ws-palette-mask,
 
 .fqa-actions-before .fqa-btn-prev { border-radius: 28px 8px 8px 28px; }
 .fqa-actions-before .fqa-btn-reveal { border-radius: 8px; }
-.fqa-actions-before .fqa-btn-skip { border-radius: 8px 28px 28px 8px; }
+.fqa-actions-before .fqa-btn-later { border-radius: 8px 28px 28px 8px; }
 .fqa-actions-before .fqa-btn-reveal:hover { border-radius: 24px; }
 
 /* 完成页「结束」——主色实心，与左侧「← 撤销上一步」拼成一对（左圆右圆、悬停回弹成胶囊） */
@@ -1745,13 +1745,13 @@ html[data-theme-mode="dark"] .fqa-ws-palette-mask,
     box-shadow: var(--fqa-elev-2);
 }
 .fqa-btn-prev,
-.fqa-btn-skip {
+.fqa-btn-later {
     background: var(--fqa-container-high);
     color: var(--b3-theme-on-background, #1c1b1f);
     border: none;
 }
 .fqa-btn-prev:hover,
-.fqa-btn-skip:hover { filter: none; background: var(--fqa-container); }
+.fqa-btn-later:hover { filter: none; background: var(--fqa-container); }
 
 .fqa-rate-1 { background: var(--fqa-error); }
 .fqa-rate-2 { background: var(--fqa-tertiary); }
@@ -1905,14 +1905,14 @@ html[data-theme-mode="dark"] .fqa-ws-palette-mask,
     .fqa-review-progress { font-size: 14px; padding: 0 10px; }   /* 原 12px；高度由基础规则定为 32px */
     .fqa-review-head { padding: 8px 8px 8px 12px; gap: 8px; }
 
-    /* 底部工具条：埋藏 / 稍后再学 / 标签（答案已显示时再加「点评」）
+    /* 底部工具条：埋藏 / 标签（答案已显示时再加「点评」）
        26px → 34px（+30%），字号 12 → 13、图标 13 → 15、圆角跟着收到 17（= 高度一半） */
     .fqa-foot-tools { margin-bottom: 7px; gap: 6px; }
     .fqa-tool { height: 34px; padding: 0 13px; font-size: 13px; border-radius: 17px; }
     .fqa-tool svg { width: 15px; height: 15px; }
 
-    /* 答案已显示：四枚工具胶囊（埋藏 / 稍后再学 / 标签 / 已点评）撑满整行，
-       左右边界与下面的「上一步 | 跳过」严格对齐；高度 26px → 34px（+30%） */
+    /* 答案已显示：三枚工具胶囊（埋藏 / 标签 / 已点评）撑满整行，
+       左右边界与下面的「上一步 | 稍后学」严格对齐；高度 26px → 34px（+30%） */
     .fqa-review-foot-inner:has(.fqa-actions-after:not(.fn__none)) .fqa-foot-tools {
         width: 100%;
         margin-left: 0 !important;   /* 兜住 _syncFootTools 在「未显示答案」阶段写入的内联左边距 */
@@ -1926,7 +1926,7 @@ html[data-theme-mode="dark"] .fqa-ws-palette-mask,
         border-radius: 17px;   /* 高度的一半，保持胶囊形 */
         white-space: nowrap;
     }
-    /* 超窄屏（≤345px）等宽放不下「稍后再学」：退回内容宽 + 两端对齐，左右边界照样贴齐 */
+    /* 超窄屏（≤345px）等宽放不下「已点评」：退回内容宽 + 两端对齐，左右边界照样贴齐 */
     @media (max-width: 345px) {
         .fqa-review-foot-inner:has(.fqa-actions-after:not(.fn__none)) .fqa-foot-tools {
             justify-content: space-between;
@@ -1952,7 +1952,7 @@ html[data-theme-mode="dark"] .fqa-ws-palette-mask,
         font-weight: 700;
     }
 
-    /* 未显示答案：上一步 | 显示答案 | 跳过 三键等宽一行 */
+    /* 未显示答案：上一步 | 显示答案 | 稍后学 三键等宽一行 */
     .fqa-actions-before .fqa-btn {
         flex: 1 1 0;
         min-width: 0;
@@ -1961,9 +1961,9 @@ html[data-theme-mode="dark"] .fqa-ws-palette-mask,
     }
     .fqa-actions-before .fqa-btn-prev { border-radius: 28px 8px 8px 28px; }
     .fqa-actions-before .fqa-btn-reveal { border-radius: 8px; }
-    .fqa-actions-before .fqa-btn-skip { border-radius: 8px 28px 28px 8px; }
+    .fqa-actions-before .fqa-btn-later { border-radius: 8px 28px 28px 8px; }
 
-    /* 已显示答案：第一行 上一步 | 跳过 并排；评分组整行（最底行） */
+    /* 已显示答案：第一行 上一步 | 稍后学 并排；评分组整行（最底行） */
     .fqa-actions-after {
         flex-wrap: wrap;
         row-gap: 8px;
@@ -1972,7 +1972,7 @@ html[data-theme-mode="dark"] .fqa-ws-palette-mask,
         flex: 1 1 100%;
     }
     .fqa-nav-row .fqa-btn-prev,
-    .fqa-nav-row .fqa-btn-skip {
+    .fqa-nav-row .fqa-btn-later {
         flex: 1 1 0;
         min-width: 0;
         height: 48px;   /* 原 56px，为评分行让出高度 */
@@ -1983,7 +1983,7 @@ html[data-theme-mode="dark"] .fqa-ws-palette-mask,
         white-space: nowrap;
     }
     .fqa-nav-row .fqa-btn-prev { border-radius: 28px 8px 8px 28px; }
-    .fqa-nav-row .fqa-btn-skip { border-radius: 8px 28px 28px 8px; }
+    .fqa-nav-row .fqa-btn-later { border-radius: 8px 28px 28px 8px; }
     .fqa-rate-row {
         flex: 1 1 100%;
         min-width: 0;

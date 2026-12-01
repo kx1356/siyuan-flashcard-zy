@@ -363,10 +363,6 @@ module.exports = {
                                 '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M20.7 14.3A8.6 8.6 0 0 1 9.7 3.3 8.6 8.6 0 1 0 20.7 14.3z"/></svg>' +
                                 '<span>埋藏</span>' +
                             '</button>' +
-                            '<button class="fqa-tool fqa-tool-later" title="稍后再学（把这张卡放到本轮最后）">' +
-                                '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M12 7.4v4.9l3.3 2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>' +
-                                '<span>稍后再学</span>' +
-                            '</button>' +
                             '<button class="fqa-tool fqa-tool-tag" title="标签 - 闪卡">' +
                                 '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M4 5.5A1.5 1.5 0 0 1 5.5 4h5.1c.4 0 .78.16 1.06.44l8.1 8.1c.6.6.6 1.55 0 2.15l-5.07 5.07a1.52 1.52 0 0 1-2.15 0l-8.1-8.1A1.5 1.5 0 0 1 4 10.6V5.5z"/><circle cx="8.1" cy="8.1" r="1.35" fill="currentColor"/></svg>' +
                                 '<span>标签</span>' +
@@ -380,12 +376,12 @@ module.exports = {
                             '<button class="fqa-btn fqa-btn-prev" data-type="-2" title="' + (isMobile() ? "撤销上一步" : "撤销上一步 (p/q)") + '">← 上一步</button>' +
                             '<button class="fqa-btn fqa-btn-finish fn__none" title="结束本次复习（关闭复习面板 / 页签）">结束</button>' +
                             '<button class="fqa-btn fqa-btn-reveal">显示答案</button>' +
-                            '<button class="fqa-btn fqa-btn-skip" data-type="-3">跳过</button>' +
+                            '<button class="fqa-btn fqa-btn-later" title="稍后学（把这张卡放到本轮最后）">稍后学</button>' +
                         '</div>' +
                         '<div class="fqa-actions-after fn__none">' +
                             '<div class="fqa-nav-row">' +
                                 '<button class="fqa-btn fqa-btn-prev" data-type="-2" title="' + (isMobile() ? "撤销上一步" : "撤销上一步 (p/q)") + '">← 上一步</button>' +
-                                '<button class="fqa-btn fqa-btn-skip" data-type="-3">跳过</button>' +
+                                '<button class="fqa-btn fqa-btn-later" title="稍后学（把这张卡放到本轮最后）">稍后学</button>' +
                             '</div>' +
                             '<div class="fqa-rate-row">' +
                                 '<button class="fqa-btn fqa-rate fqa-rate-1" data-type="1"></button>' +
@@ -415,15 +411,7 @@ module.exports = {
             e.stopPropagation();
             self._openCollectMenu();
         });
-        // 底部工具行：稍后再学 / 埋藏 / 标签（原来是「更多」菜单项，V2 卡专属）
-        var laterBtn = reviewEl.querySelector(".fqa-tool-later");
-        if (laterBtn) {
-            laterBtn.addEventListener("click", function(e) {
-                e.stopPropagation();
-                var card = self._cards[self._idx];
-                if (card && card._v2) { self._v2StudyLater(card); }
-            });
-        }
+        // 底部工具行：埋藏 / 标签（V2 卡专属）
         var buryBtn = reviewEl.querySelector(".fqa-tool-bury");
         if (buryBtn) {
             buryBtn.addEventListener("click", function(e) {
@@ -534,9 +522,9 @@ module.exports = {
                 self._prev();
             });
         });
-        reviewEl.querySelectorAll(".fqa-btn-skip").forEach(function(btn) {
+        reviewEl.querySelectorAll(".fqa-btn-later").forEach(function(btn) {
             btn.addEventListener("click", function() {
-                self._skip();
+                self._studyLater();
             });
         });
         reviewEl.querySelectorAll(".fqa-rate").forEach(function(btn) {
@@ -1040,8 +1028,8 @@ module.exports = {
 
     /**
      * 底部工具行：两个阶段共用同一条细行（不新增行高）
-     *   ① 答案未显示 → 埋藏 / 稍后再学 / 标签，且以「显示答案」按钮**中心**为轴对齐
-     *      （三键不等宽，容器居中 ≠ 按钮居中，实测偏 ~9px）；
+     *   ① 答案未显示 → 埋藏 / 标签，且以「显示答案」按钮**中心**为轴对齐
+     *      （两键不等宽，容器居中 ≠ 按钮居中，实测偏 ~9px）；
      *   ② 答案已显示 → 追加「点评」，整行交给 CSS 居中（此时没有「显示答案」可对齐）。
      * 完成页（card = null）与旧内核卡整行隐藏。
      */
@@ -1060,7 +1048,7 @@ module.exports = {
         else if (isV2 && after && !after.classList.contains("fn__none")) { phase = "post"; }
 
         tools.classList.toggle("fn__none", !phase);
-        // 管理胶囊（埋藏 / 稍后再学 / 标签）两个阶段都常驻；点评只在答案显示后出现
+        // 管理胶囊（埋藏 / 标签）两个阶段都常驻；点评只在答案显示后出现
         if (noteBtn) { noteBtn.classList.toggle("fn__none", phase !== "post"); }
 
         if (!phase) {
@@ -1407,9 +1395,12 @@ module.exports = {
         this._renderCard();
     },
 
-    /** 稍后再学：只调整本轮出场顺序，不评分、不改排期 */
-    _v2StudyLater: function (card) {
-        if (!this._cards || this._cards.length <= 1) {
+    /** 稍后学：只调整本轮出场顺序，不评分、不改排期 */
+    _studyLater: function () {
+        if (this._rateBusy) return;
+        var card = this._cards ? this._cards[this._idx] : null;
+        if (!card) return;
+        if (this._cards.length <= 1) {
             showMessage("本轮只有这一张卡，无法推后", 1800);
             return;
         }
@@ -2951,7 +2942,7 @@ module.exports = {
         dlg.querySelector(".fqa-actions-before").classList.remove("fn__none");
         dlg.querySelector(".fqa-actions-after").classList.add("fn__none");
         dlg.querySelector(".fqa-btn-reveal").classList.add("fn__none");
-        dlg.querySelectorAll(".fqa-btn-skip").forEach(function(b) { b.classList.add("fn__none"); });
+        dlg.querySelectorAll(".fqa-btn-later").forEach(function(b) { b.classList.add("fn__none"); });
         var finBtn = dlg.querySelector(".fqa-btn-finish");
         if (finBtn) { finBtn.classList.remove("fn__none"); }
         this._syncFootTools(null, dlg);   // 完成页没有卡，工具行一并收掉
@@ -2968,7 +2959,7 @@ module.exports = {
         }
     },
 
-    /** 上一步：撤销最近一次评分/跳过，回到该卡。再次评分时内核按官方 reviewCardCache 恢复原状态再记新分。 */
+    /** 上一步：撤销最近一次评分，回到该卡。再次评分时内核按官方 reviewCardCache 恢复原状态再记新分。 */
 
     _prev: async function () {
         if (this._rateBusy) return;
@@ -3074,7 +3065,7 @@ module.exports = {
         }
     },
 
-    /** 键盘快捷键（PC：空格/回车、0/x 跳过、p/q 上一步；不含 1-4 数字评分） */
+    /** 键盘快捷键（PC：空格/回车、0/x 稍后学、p/q 上一步；不含 1-4 数字评分） */
 
     _bindKeys: function () {
         if (isMobile()) return;
@@ -3103,7 +3094,7 @@ module.exports = {
                 if (!revealed) { self._reveal(); } else { self._rate("3"); }
             } else if (k === "0" || k === "x") {
                 e.preventDefault();
-                self._skip();
+                self._studyLater();
             } else if (k === "p" || k === "q") {
                 e.preventDefault();
                 self._prev();
@@ -3475,7 +3466,7 @@ module.exports = {
         if (statsBar) { statsBar.classList.remove("fn__none"); }
 
         dlg.querySelector(".fqa-btn-reveal").classList.remove("fn__none");
-        dlg.querySelectorAll(".fqa-btn-skip").forEach(function(b) { b.classList.remove("fn__none"); });
+        dlg.querySelectorAll(".fqa-btn-later").forEach(function(b) { b.classList.remove("fn__none"); });
         var finBtnA = dlg.querySelector(".fqa-btn-finish");
         if (finBtnA) { finBtnA.classList.add("fn__none"); }
         dlg.querySelectorAll(".fqa-btn-prev").forEach(function(btn) {
@@ -3553,7 +3544,7 @@ module.exports = {
         var statsBar = dlg.querySelector(".fqa-stats");
         if (statsBar) { statsBar.classList.remove("fn__none"); }
         dlg.querySelector(".fqa-btn-reveal").classList.remove("fn__none");
-        dlg.querySelectorAll(".fqa-btn-skip").forEach(function (b) { b.classList.remove("fn__none"); });
+        dlg.querySelectorAll(".fqa-btn-later").forEach(function (b) { b.classList.remove("fn__none"); });
         var finBtnB = dlg.querySelector(".fqa-btn-finish");
         if (finBtnB) { finBtnB.classList.add("fn__none"); }
         dlg.querySelectorAll(".fqa-btn-prev").forEach(function (btn) {
@@ -3822,50 +3813,6 @@ module.exports = {
             }
         } catch (e) {
             showMessage("评分失败", 3000);
-        } finally {
-            this._rateBusy = false;
-        }
-    },
-
-
-    _skip: async function () {
-        var card = this._cards[this._idx];
-        if (!card || this._rateBusy) return;
-        this._rateBusy = true;
-
-        try {
-            // V2 没有"单卡跳过"接口（只有会话态的 updateSessionCard），而且插件不走会话：
-            // 跳过就等于这一轮先不看——不发请求、不动排期，到期判定不变，下次仍会出现。
-            if (card._v2) {
-                this._pushAction(card, "-3");
-                this._emitFlashcardAction("-3", card);
-                this._idx++;
-                if (this._idx >= this._cards.length) {
-                    await this._fetchNextRound();
-                } else {
-                    await this._renderCard();
-                }
-                return;
-            }
-
-            var res = await fetchSyncPost("/api/riff/skipReviewRiffCard", {
-                deckID: card.deckID, cardID: card.cardID
-            });
-            if (!res || res.code !== 0) {
-                showMessage("跳过失败：" + ((res && res.msg) || "未知错误"), 3000);
-                return;
-            }
-            this._invalidateTagsCache();   // 跳过后到期分布已变，标签统计缓存失效
-            this._pushAction(card, "-3");
-            this._emitFlashcardAction("-3", card);
-            this._idx++;
-            if (this._idx >= this._cards.length) {
-                await this._fetchNextRound();
-            } else {
-                await this._renderCard();
-            }
-        } catch (e) {
-            showMessage("跳过失败", 3000);
         } finally {
             this._rateBusy = false;
         }
