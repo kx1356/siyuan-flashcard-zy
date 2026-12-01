@@ -330,6 +330,10 @@ module.exports = {
                         '<span class="fqa-review-progress"></span>' +
                     '</div>' +
                     '<div class="fqa-review-head-actions">' +
+                        '<button class="fqa-review-act fqa-m-act-suspend fn__none" title="暂停复习，直到手动恢复"><svg viewBox="0 0 24 24" width="14" height="14"><use xlink:href="#iconPause"></use></svg></button>' +
+                        '<button class="fqa-review-act fqa-m-act-reset" title="重置"><svg viewBox="0 0 24 24" width="14" height="14"><use xlink:href="#iconUndo"></use></svg></button>' +
+                        '<button class="fqa-review-act fqa-m-act-due" title="设置到期时间"><svg viewBox="0 0 24 24" width="14" height="14"><use xlink:href="#iconClock"></use></svg></button>' +
+                        '<button class="fqa-review-act fqa-review-act--danger fqa-m-act-del" title="删除闪卡"><svg viewBox="0 0 24 24" width="14" height="14"><use xlink:href="#iconTrashcan"></use></svg></button>' +
                         '<button class="fqa-review-nb" title="筛选"><svg viewBox="0 0 24 24" width="14" height="14"><use xlink:href="#iconFilter"></use></svg></button>' +
                         '<button class="fqa-review-collect fn__none" title="加入复习集"><svg viewBox="0 0 24 24" width="14" height="14"><use xlink:href="#iconInbox"></use></svg></button>' +
                         '<button class="fqa-review-refresh" title="刷新（重新拉取当前范围）"><svg viewBox="0 0 24 24" width="14" height="14"><use xlink:href="#iconRefresh"></use></svg></button>' +
@@ -459,8 +463,46 @@ module.exports = {
                 self._closeReview();
             });
         }
-        // 顶部第二行操作条（原 ⋯ 菜单摊开）：统一委托，当前卡为空时整行已由 _syncOpsRow 收起
         var curCard = function () { return (self._cards && self._idx < self._cards.length) ? self._cards[self._idx] : null; };
+
+        // 移动端头栏的卡片管理按钮（PC 隐藏，PC 走第二行操作条）：移动端行为保持 v26 原样
+        var mSuspend = reviewEl.querySelector(".fqa-m-act-suspend");
+        if (mSuspend) {
+            mSuspend.addEventListener("click", function (e) {
+                e.stopPropagation();
+                var c = curCard();
+                if (c && c._v2) { self._v2Suspend(c); }
+            });
+        }
+        var mReset = reviewEl.querySelector(".fqa-m-act-reset");
+        if (mReset) {
+            mReset.addEventListener("click", function (e) {
+                e.stopPropagation();
+                var c = curCard();
+                if (c) { self._resetCard(c); }
+            });
+        }
+        var mDue = reviewEl.querySelector(".fqa-m-act-due");
+        if (mDue) {
+            mDue.addEventListener("click", function (e) {
+                e.stopPropagation();
+                var c = curCard();
+                if (c) { self._setDueTime(c); }
+            });
+        }
+        var mDel = reviewEl.querySelector(".fqa-m-act-del");
+        if (mDel) {
+            mDel.addEventListener("click", function (e) {
+                e.stopPropagation();
+                var c = curCard();
+                if (!c) { return; }
+                self._confirm("删除闪卡", "删除后这张卡会从卡包里移除，且不可撤销。确定继续？", function () {
+                    self._removeCard(c);
+                });
+            });
+        }
+
+        // 顶部第二行操作条（PC）：统一委托，当前卡为空时整行已由 _syncOpsRow 收起
         var ops = reviewEl.querySelector(".fqa-review-ops");
         if (ops) {
             ops.addEventListener("click", function (e) {
@@ -814,6 +856,7 @@ module.exports = {
             p.textContent = this._progressText();
         }
         this._syncOpsRow(el);
+        this._syncMobileActs(el);
     },
 
     /**
@@ -861,6 +904,33 @@ module.exports = {
             flagBtn.title = f
                 ? "旗标：" + ["无", "红", "橙", "绿", "蓝", "紫", "青", "粉"][f]
                 : "旗标";
+        }
+    },
+
+    /**
+     * 移动端头栏的四枚管理按钮（暂停 / 重置 / 改期 / 删除）随当前卡同步：
+     * 暂停只对 V2 卡有意义；完成页没有卡，四个按钮一起收起（刷新 / ✕ 保留）。
+     * 移动端不改版，行为与 v26.1.1 一致。
+     */
+    _syncMobileActs: function (el, card) {
+        if (!el || !el.querySelector) return;
+        var sus = el.querySelector(".fqa-m-act-suspend");
+        if (!sus && !el.querySelector(".fqa-m-act-del")) return;
+        if (card === undefined) {
+            card = (this._cards && this._idx < this._cards.length) ? this._cards[this._idx] : null;
+        }
+        ["reset", "due", "del"].forEach(function (k) {
+            var b = el.querySelector(".fqa-m-act-" + k);
+            if (b) { b.classList.toggle("fn__none", !card); }
+        });
+        if (!sus) return;
+        var canSus = !!(card && card._v2);
+        sus.classList.toggle("fn__none", !canSus);
+        if (!canSus) return;
+        sus.title = card.suspended ? "恢复复习" : "暂停复习，直到手动恢复";
+        var use = sus.querySelector("use");
+        if (use) {
+            use.setAttributeNS("http://www.w3.org/1999/xlink", "xlink:href", card.suspended ? "#iconPlay" : "#iconPause");
         }
     },
 
@@ -963,8 +1033,9 @@ module.exports = {
             colEl.classList.toggle("fn__none", !(card && card._v2));
             if (card && card._v2) { colEl.title = "加入复习集"; }
         }
-        // 顶排的第二行操作条跟着当前卡走（完成页 card = null → 整行收起）
+        // 顶排的第二行操作条（PC）与手机端四枚管理按钮都跟着当前卡走（完成页 card = null → 收起）
         this._syncOpsRow(dlg, card || null);
+        this._syncMobileActs(dlg, card || null);
     },
 
     /**

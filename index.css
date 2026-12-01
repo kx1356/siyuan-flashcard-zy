@@ -1027,7 +1027,11 @@ html[data-theme-mode="dark"] .fqa-ws-palette-mask,
 }
 /* 头栏左侧的进度 / 标题 / 徽章在手机端全部让位 */
 .fqa-mobile-review .fqa-review-head-main { display: none !important; }
-/* 头栏只留导航（筛选 / 复习集 / 刷新 / ✕）；卡片操作已移到下面的第二行 */
+/* 移动端头栏保持 v26 原样：暂停 / 重置 / 改期 / 删除 + 刷新 / ✕ 六枚均分。
+   筛选、加入复习集不出现；第二行操作条只在 PC 出现 */
+.fqa-mobile-review .fqa-review-nb,
+.fqa-mobile-review .fqa-review-collect { display: none !important; }
+.fqa-mobile-review .fqa-review-ops { display: none !important; }
 .fqa-mobile-review .fqa-review-head-actions {
     display: flex;
     align-items: center;
@@ -1060,42 +1064,7 @@ html[data-theme-mode="dark"] .fqa-ws-palette-mask,
 }
 .fqa-mobile-review .fqa-review-head-actions svg { width: 18px; height: 18px; }
 .fqa-mobile-review .fqa-review-head-actions > button.fn__none { display: none !important; }
-/* 移动端第二行操作条：文字收起，图标横滑（8 个操作 + 结束） */
-.fqa-mobile-review .fqa-review-ops {
-    justify-content: safe center;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    gap: 8px;
-    padding: 6px 4px;
-    background: transparent;
-    border-bottom: none;
-    scrollbar-width: none;
-}
-.fqa-mobile-review .fqa-review-ops::-webkit-scrollbar { display: none; }
-.fqa-mobile-review .fqa-op {
-    flex: 0 0 auto;
-    width: 38px;
-    height: 38px;
-    padding: 0;
-    border: none;
-    border-radius: 12px;
-    background: var(--fqa-container);
-}
-.fqa-mobile-review .fqa-op span { display: none; }
-.fqa-mobile-review .fqa-op svg { width: 18px; height: 18px; }
-.fqa-mobile-review .fqa-op--danger { color: var(--fqa-error); }
-/* 「结束」保留文字：主色实心胶囊，一眼找到；横滑时贴右常驻 */
-.fqa-mobile-review .fqa-op--end {
-    width: auto;
-    padding: 0 14px;
-    background: var(--fqa-primary);
-    color: var(--fqa-on-primary);
-    position: sticky;
-    right: 0;
-    z-index: 1;
-    box-shadow: -8px 0 10px -6px color-mix(in srgb, var(--b3-theme-background, #fff) 80%, transparent);
-}
-.fqa-mobile-review .fqa-op--end span { display: inline; }
+.fqa-mobile-review .fqa-review-head-actions > .fqa-review-act--danger { color: var(--fqa-error); }
 /* 移动端头栏不显示范围图标+文字，把空间留给进度与操作 */
 .fqa-mobile-review .fqa-review-title {
     display: none !important;
@@ -1308,6 +1277,9 @@ html[data-theme-mode="dark"] .fqa-ws-palette-mask,
     transform: scale(0.88);
 }
 .fqa-review-nb svg, .fqa-review-collect svg, .fqa-review-refresh svg { fill: currentColor; pointer-events: none; }
+
+/* 移动端专属的头栏管理按钮：PC 走第二行操作条，这里整体不显示（移动端由 .fqa-mobile-review 规则展开） */
+.fqa-review-act { display: none; }
 
 /* 卡片容器（复用 .card__main 类名，兼容统计插件注入） */
 .fqa-card-main {

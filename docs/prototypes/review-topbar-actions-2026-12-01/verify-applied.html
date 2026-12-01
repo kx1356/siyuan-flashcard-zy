@@ -23,7 +23,7 @@
 </style>
 </head>
 <body>
-<h1>v27.1.1 校验：真实 index.css + 实际生成的复习界面标记（图标用本地 sprite 近似）</h1>
+<h1>v27.1.2 校验：真实 index.css + 实际生成的复习界面标记（图标用本地 sprite 近似）</h1>
 
 <svg style="display:none" aria-hidden="true">
     <symbol id="iconFilter" viewBox="0 0 24 24"><path d="M4.5 5.5h15l-5.8 7v5.6l-3.4-1.9v-3.7z" fill="currentColor"/></symbol>
@@ -66,7 +66,7 @@
 
     <!-- 移动端 -->
     <div class="frame mobile">
-        <div class="cap">移动端 380 · 文字收起 + 横滑</div>
+        <div class="cap">移动端 380 · 原六枚头栏图标（不跟随改版）</div>
         <div class="fqa-mobile-review">
             <div class="fqa-review" id="pmob"></div>
         </div>
@@ -97,6 +97,13 @@ function reviewHtml(opts) {
             '<svg viewBox="0 0 24 24" width="13" height="13"><use xlink:href="#' + ICO[k] + '"></use></svg><span>' + LABEL[k] + '</span></button>';
     }).join('');
 
+    var MBTNS = opts.mobileActs
+        ? '<button class="fqa-review-act fqa-m-act-suspend" title="暂停复习"><svg viewBox="0 0 24 24" width="18" height="18"><use xlink:href="#iconPause"></use></svg></button>' +
+          '<button class="fqa-review-act fqa-m-act-reset" title="重置"><svg viewBox="0 0 24 24" width="18" height="18"><use xlink:href="#iconUndo"></use></svg></button>' +
+          '<button class="fqa-review-act fqa-m-act-due" title="设置到期时间"><svg viewBox="0 0 24 24" width="18" height="18"><use xlink:href="#iconClock"></use></svg></button>' +
+          '<button class="fqa-review-act fqa-review-act--danger fqa-m-act-del" title="删除闪卡"><svg viewBox="0 0 24 24" width="18" height="18"><use xlink:href="#iconTrashcan"></use></svg></button>'
+        : '';
+
     return '' +
         '<div class="fqa-review-head">' +
             '<div class="fqa-review-head-main">' +
@@ -106,6 +113,7 @@ function reviewHtml(opts) {
                 '<span class="fqa-review-progress">已复习 2 · 剩余 1</span>' +
             '</div>' +
             '<div class="fqa-review-head-actions">' +
+                MBTNS +
                 '<button class="fqa-review-nb" title="筛选"><svg viewBox="0 0 24 24" width="14" height="14"><use xlink:href="#iconFilter"></use></svg></button>' +
                 '<button class="fqa-review-collect" title="加入复习集"><svg viewBox="0 0 24 24" width="14" height="14"><use xlink:href="#iconInbox"></use></svg></button>' +
                 '<button class="fqa-review-refresh" title="刷新"><svg viewBox="0 0 24 24" width="14" height="14"><use xlink:href="#iconRefresh"></use></svg></button>' +
@@ -130,7 +138,7 @@ function reviewHtml(opts) {
 document.getElementById('pwide').innerHTML = reviewHtml({});
 document.getElementById('p560').innerHTML = reviewHtml({});
 document.getElementById('p296').innerHTML = reviewHtml({});
-document.getElementById('pmob').innerHTML = reviewHtml({});
+document.getElementById('pmob').innerHTML = reviewHtml({ mobileActs: true });
 document.getElementById('pold').innerHTML = reviewHtml({ ops: ['reset', 'del', 'end'] });
 </script>
 </body>
