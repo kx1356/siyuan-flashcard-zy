@@ -340,11 +340,8 @@ module.exports = {
                 '<div class="fqa-review-ops fn__none">' +
                     '<button class="fqa-op" data-op="edit" title="稍后编辑"><svg viewBox="0 0 24 24" width="13" height="13"><use xlink:href="#iconEdit"></use></svg><span>稍后编辑</span></button>' +
                     '<button class="fqa-op" data-op="suspend" title="暂停复习，直到手动恢复"><svg viewBox="0 0 24 24" width="13" height="13"><use xlink:href="#iconPause"></use></svg><span>暂停</span></button>' +
-                    '<button class="fqa-op" data-op="suspendSource" title="暂停同源派生出的所有卡"><svg viewBox="0 0 24 24" width="13" height="13"><use xlink:href="#iconPause"></use></svg><span>暂停同源</span></button>' +
                     '<button class="fqa-op" data-op="reset" title="重置（不可撤销）"><svg viewBox="0 0 24 24" width="13" height="13"><use xlink:href="#iconUndo"></use></svg><span>重置</span></button>' +
-                    '<button class="fqa-op" data-op="due" title="设置到期时间"><svg viewBox="0 0 24 24" width="13" height="13"><use xlink:href="#iconClock"></use></svg><span>改期</span></button>' +
                     '<button class="fqa-op" data-op="flag" title="旗标"><svg viewBox="0 0 24 24" width="13" height="13"><use xlink:href="#iconBookmark"></use></svg><span>旗标</span></button>' +
-                    '<button class="fqa-op" data-op="tagSource" title="标签 - 卡源"><svg viewBox="0 0 24 24" width="13" height="13"><use xlink:href="#iconTag"></use></svg><span>卡源标签</span></button>' +
                     '<button class="fqa-op fqa-op--danger" data-op="del" title="删除闪卡"><svg viewBox="0 0 24 24" width="13" height="13"><use xlink:href="#iconTrashcan"></use></svg><span>删除</span></button>' +
                     '<button class="fqa-op fqa-op--end" data-op="end" title="结束本次复习（关闭复习面板 / 页签）"><span>结束</span></button>' +
                 '</div>' +
@@ -479,22 +476,14 @@ module.exports = {
                     });
                 } else if (op === "reset") {
                     self._resetCard(c);
-                } else if (op === "due") {
-                    self._setDueTime(c);
                 } else if (op === "end") {
                     self._closeReview();
                 } else if (op === "edit") {
                     self._v2EditLater(c);
                 } else if (op === "suspend") {
                     self._v2Suspend(c);
-                } else if (op === "suspendSource") {
-                    self._confirm("暂停同源卡片", "同一卡源派生出的所有卡会一起暂停，直到手动恢复。确定继续？", function () {
-                        self._v2SuspendSource(c);
-                    });
                 } else if (op === "flag") {
                     self._openFlagMenu(c);
-                } else if (op === "tagSource") {
-                    self._v2OpenTagPicker(c, "source");
                 }
             });
         }
@@ -829,8 +818,8 @@ module.exports = {
 
     /**
      * 顶部第二行操作条（原 ⋯ 菜单摊开）：随当前卡同步显隐与文案。
-     *   稍后编辑 / 暂停 / 暂停同源 / 旗标 / 卡源标签 只对 V2 卡出现；
-     *   新卡不显示重置（和原菜单一致）；完成页没有卡，整行收起。
+     *   稍后编辑 / 暂停 / 旗标 只对 V2 卡出现；新卡不显示重置；
+     *   完成页没有卡，整行收起。
      */
     _syncOpsRow: function (el, card) {
         if (!el || !el.querySelector) return;
@@ -846,10 +835,8 @@ module.exports = {
         var show = {
             edit: v2,
             suspend: v2,
-            suspendSource: v2,
             reset: card.state !== 0,
-            flag: v2,
-            tagSource: v2
+            flag: v2
         };
         Object.keys(show).forEach(function (k) {
             var b = ops.querySelector('[data-op="' + k + '"]');
