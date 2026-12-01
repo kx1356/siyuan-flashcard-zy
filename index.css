@@ -1060,8 +1060,9 @@ html[data-theme-mode="dark"] .fqa-ws-palette-mask,
 }
 .fqa-mobile-review .fqa-review-head-actions svg { width: 18px; height: 18px; }
 .fqa-mobile-review .fqa-review-head-actions > button.fn__none { display: none !important; }
-/* 移动端第二行操作条：文字收起，图标横滑（8 个操作 + ⓘ） */
+/* 移动端第二行操作条：文字收起，图标横滑（8 个操作 + 结束） */
 .fqa-mobile-review .fqa-review-ops {
+    justify-content: safe center;
     flex-wrap: nowrap;
     overflow-x: auto;
     gap: 8px;
@@ -1082,8 +1083,19 @@ html[data-theme-mode="dark"] .fqa-ws-palette-mask,
 }
 .fqa-mobile-review .fqa-op span { display: none; }
 .fqa-mobile-review .fqa-op svg { width: 18px; height: 18px; }
-.fqa-mobile-review .fqa-op--icon { margin-left: 0; }
 .fqa-mobile-review .fqa-op--danger { color: var(--fqa-error); }
+/* 「结束」保留文字：主色实心胶囊，一眼找到；横滑时贴右常驻 */
+.fqa-mobile-review .fqa-op--end {
+    width: auto;
+    padding: 0 14px;
+    background: var(--fqa-primary);
+    color: var(--fqa-on-primary);
+    position: sticky;
+    right: 0;
+    z-index: 1;
+    box-shadow: -8px 0 10px -6px color-mix(in srgb, var(--b3-theme-background, #fff) 80%, transparent);
+}
+.fqa-mobile-review .fqa-op--end span { display: inline; }
 /* 移动端头栏不显示范围图标+文字，把空间留给进度与操作 */
 .fqa-mobile-review .fqa-review-title {
     display: none !important;
@@ -1141,10 +1153,11 @@ html[data-theme-mode="dark"] .fqa-ws-palette-mask,
 }
 
 /* 顶部第二行：卡片操作条（原 ⋯ 菜单摊开，2026-12 v27.0.0）
-   宽度够时一排排开；窄面板自动折行，删除在操作组末尾、ⓘ 贴右。 */
+   整行居中；窄面板自动折行，行尾是主色实心的「结束」。 */
 .fqa-review-ops {
     display: flex;
     align-items: center;
+    justify-content: center;
     flex-wrap: wrap;
     gap: 6px;
     flex-shrink: 0;
@@ -1175,7 +1188,13 @@ html[data-theme-mode="dark"] .fqa-ws-palette-mask,
 .fqa-op svg { flex: 0 0 auto; }
 .fqa-op span { white-space: nowrap; }
 .fqa-op--danger { color: var(--fqa-error); border-color: color-mix(in srgb, var(--fqa-error) 34%, transparent); }
-.fqa-op--icon { width: 30px; padding: 0; margin-left: auto; }
+.fqa-op--end {
+    background: var(--fqa-primary);
+    border-color: var(--fqa-primary);
+    color: var(--fqa-on-primary);
+    font-weight: 700;
+}
+.fqa-op--end:hover { background: color-mix(in srgb, var(--fqa-primary) 86%, #000); }
 .fqa-op.fn__none { display: none !important; }
 
 /* 窄面板（≤420px，页签拖窄 / 悬浮面板）：头栏只保进度，

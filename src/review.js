@@ -346,7 +346,7 @@ module.exports = {
                     '<button class="fqa-op" data-op="flag" title="旗标"><svg viewBox="0 0 24 24" width="13" height="13"><use xlink:href="#iconBookmark"></use></svg><span>旗标</span></button>' +
                     '<button class="fqa-op" data-op="tagSource" title="标签 - 卡源"><svg viewBox="0 0 24 24" width="13" height="13"><use xlink:href="#iconTag"></use></svg><span>卡源标签</span></button>' +
                     '<button class="fqa-op fqa-op--danger" data-op="del" title="删除闪卡"><svg viewBox="0 0 24 24" width="13" height="13"><use xlink:href="#iconTrashcan"></use></svg><span>删除</span></button>' +
-                    '<button class="fqa-op fqa-op--icon" data-op="info" title="卡片信息"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M12 11v5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="12" cy="8" r=".9" fill="currentColor"/></svg></button>' +
+                    '<button class="fqa-op fqa-op--end" data-op="end" title="结束本次复习（关闭复习面板 / 页签）"><span>结束</span></button>' +
                 '</div>' +
                 '<div class="card__main fn__flex-1 fqa-card-main">' +
                     '<div class="fqa-stats" title="打卡统计（点击定位到该闪卡所在位置）">' +
@@ -481,8 +481,8 @@ module.exports = {
                     self._resetCard(c);
                 } else if (op === "due") {
                     self._setDueTime(c);
-                } else if (op === "info") {
-                    self._openCardInfo(c);
+                } else if (op === "end") {
+                    self._closeReview();
                 } else if (op === "edit") {
                     self._v2EditLater(c);
                 } else if (op === "suspend") {
@@ -1226,43 +1226,6 @@ module.exports = {
         }, function () {
             showMessage("操作失败", 3000);
         });
-    },
-
-    /**
-     * 卡片信息（原 ⋯ 菜单底部的只读块）：PC 贴第二行 ⓘ 弹出菜单，移动端用小弹窗。
-     */
-    _openCardInfo: function (card) {
-        if (!card) return;
-        var rows =
-            '<div class="fn__flex"><div class="fn__flex-1 ft__breakword">遗忘次数</div><div class="fn__space"></div><div>' + card.lapses + '</div></div>' +
-            '<div class="fn__flex"><div class="fn__flex-1 ft__breakword">复习次数</div><div class="fn__space"></div><div>' + card.reps + '</div></div>' +
-            '<div class="fn__flex"><div class="fn__flex-1 ft__breakword">卡片状态</div><div class="fn__space"></div><div class="ft__primary">' +
-                (card.stateName === "new" ? "新卡" : (card.stateName === "review" ? "复习" : "学习中")) + '</div></div>' +
-            (card.flag ? '<div class="fn__flex"><div class="fn__flex-1 ft__breakword">旗标</div><div class="fn__space"></div><div>' + card.flag + '</div></div>' : '') +
-            (card.lastReview > 0 ? '<div class="fn__flex"><div class="fn__flex-1 ft__breakword">最后复习时间</div><div class="fn__space"></div><div>' +
-                this._esc(this._fmtDate(card.lastReview)) + '</div></div>' : '');
-
-        if (isMobile()) {
-            var dlg = new Dialog({
-                title: "卡片信息",
-                width: "92vw",
-                content: '<div class="b3-dialog__content">' + rows + '</div>' +
-                         '<div class="b3-dialog__action"><button class="b3-button b3-button--cancel" id="fqa-info-close">关闭</button></div>'
-            });
-            dlg.element.classList.add("fqa-dialog");
-            if (this._reviewHostSelfMade()) {
-                dlg.element.style.zIndex = String(this._layerAbovePanel());
-            }
-            dlg.element.querySelector("#fqa-info-close").addEventListener("click", function () { dlg.destroy(); });
-            return;
-        }
-
-        var el = this._review.element ? this._review.element : this._review;
-        var btn = el ? el.querySelector('.fqa-op[data-op="info"]') : null;
-        var rect = btn ? btn.getBoundingClientRect() : { left: innerWidth - 60, bottom: 0 };
-        var menu = new Menu();
-        menu.addItem({ id: "cardInfo", iconHTML: "", type: "readonly", label: rows });
-        this._openMenuAbove(menu, rect);
     },
 
     /** 旗标菜单（贴第二行「旗标」按钮弹出） */

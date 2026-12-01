@@ -12,6 +12,7 @@
     .frame { border: 1px dashed #c9c2b6; border-radius: 12px; overflow: hidden; background: #fff; }
     .frame > .cap { font-size: 11px; color: #8a8177; padding: 4px 8px; background: #fbfaf7; border-bottom: 1px dashed #e2dccf; }
     .frame .fqa-tab-container { width: 560px; height: 640px; }
+    .frame.wide .fqa-tab-container { width: 900px; height: 560px; }
     .frame.narrow .fqa-tab-container { width: 296px; }
     .frame.mobile .fqa-mobile-review {
         position: relative !important;
@@ -22,7 +23,7 @@
 </style>
 </head>
 <body>
-<h1>v27.0.0 校验：真实 index.css + 实际生成的复习界面标记（图标用本地 sprite 近似）</h1>
+<h1>v27.1.0 校验：真实 index.css + 实际生成的复习界面标记（图标用本地 sprite 近似）</h1>
 
 <svg style="display:none" aria-hidden="true">
     <symbol id="iconFilter" viewBox="0 0 24 24"><path d="M4.5 5.5h15l-5.8 7v5.6l-3.4-1.9v-3.7z" fill="currentColor"/></symbol>
@@ -39,6 +40,14 @@
 </svg>
 
 <div class="host">
+
+    <!-- 900px 页签（对齐截图宽度） -->
+    <div class="frame wide">
+        <div class="cap">900px · PC 页签 · V2 卡（整行居中 + 结束）</div>
+        <div class="fqa-tab-container">
+            <div class="fqa-review" id="pwide"></div>
+        </div>
+    </div>
 
     <!-- 560px 页签 -->
     <div class="frame">
@@ -77,13 +86,13 @@
 <script>
 function reviewHtml(opts) {
     opts = opts || {};
-    var ops = opts.ops || ['edit', 'suspend', 'suspendSource', 'reset', 'due', 'flag', 'tagSource', 'del', 'info'];
+    var ops = opts.ops || ['edit', 'suspend', 'suspendSource', 'reset', 'due', 'flag', 'tagSource', 'del', 'end'];
     var LABEL = { edit: '稍后编辑', suspend: '暂停', suspendSource: '暂停同源', reset: '重置', due: '改期', flag: '旗标', tagSource: '卡源标签', del: '删除' };
     var ICO = { edit: 'iconEdit', suspend: 'iconPause', suspendSource: 'iconPause', reset: 'iconUndo', due: 'iconClock', flag: 'iconBookmark', tagSource: 'iconTag', del: 'iconTrashcan' };
 
     var opsHtml = ops.map(function (k) {
-        if (k === 'info') {
-            return '<button class="fqa-op fqa-op--icon" data-op="info" title="卡片信息"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M12 11v5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="12" cy="8" r=".9" fill="currentColor"/></svg></button>';
+        if (k === 'end') {
+            return '<button class="fqa-op fqa-op--end" data-op="end" title="结束本次复习（关闭复习面板 / 页签）"><span>结束</span></button>';
         }
         return '<button class="fqa-op' + (k === 'del' ? ' fqa-op--danger' : '') + '" data-op="' + k + '">' +
             '<svg viewBox="0 0 24 24" width="13" height="13"><use xlink:href="#' + ICO[k] + '"></use></svg><span>' + LABEL[k] + '</span></button>';
@@ -119,10 +128,11 @@ function reviewHtml(opts) {
         '</div>';
 }
 
+document.getElementById('pwide').innerHTML = reviewHtml({});
 document.getElementById('p560').innerHTML = reviewHtml({});
 document.getElementById('p296').innerHTML = reviewHtml({});
 document.getElementById('pmob').innerHTML = reviewHtml({});
-document.getElementById('pold').innerHTML = reviewHtml({ ops: ['reset', 'due', 'del', 'info'] });
+document.getElementById('pold').innerHTML = reviewHtml({ ops: ['reset', 'due', 'del', 'end'] });
 </script>
 </body>
 </html>
