@@ -141,7 +141,7 @@ module.exports = {
 
     openReviewPanel: function () {
         if (this._panel) { this._closePanel(); return; }
-        this._showFilterPanel(this._defaultTab || "tag");
+        this._showFilterPanel();
     },
 
 
@@ -422,16 +422,15 @@ module.exports = {
     },
 
     /**
-     * 选择复习范围面板：三页签 ——「复习集」/「来源」/「标签」。
-     * 默认页签由 defaultTab 决定（"deck" | "source" | "tag"，旧的 "doc" 自动映射到 source）。
-     * 来源页签支持下钻：笔记本 → 展开文档 → 复习单篇；标签页签点选即复习该标签下全部卡。
+     * 选择复习范围面板：只按标签选（闪卡标签 + 笔记标签）。
+     * 复习集 / 来源不再放在这个面板里；Dock「闪卡筛选」仍保留那两个页签。
+     * 点一个标签即复习该标签下全部卡。
      */
 
-    _showFilterPanel: async function (defaultTab) {
+    _showFilterPanel: async function () {
         var self = this;
         this._closePanel();
-        var start = this._filterTabOf(defaultTab);
-        var data = { sets: null, sources: null, tags: null, flashTags: null };
+        var data = { tags: null, flashTags: null };
         this._srcExpanded = {};   // 展开状态只在本面板生命周期内有效
 
         var panel = document.createElement("div");
@@ -439,18 +438,17 @@ module.exports = {
         panel.innerHTML =
             '<div class="fqa-panel-head">' +
                 this._wsHeaderHtml("选择复习范围", "fqa-panel-title") +
-                '<button class="fqa-panel-notes" title="我的点评">' +
-                    '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>' +
-                '</button>' +
-                '<button class="fqa-panel-manage" title="闪卡管理">' +
-                    '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h10v2H4z"/></svg>' +
-                '</button>' +
-                '<button class="fqa-panel-close">✕</button>' +
-            '</div>' +
-            '<div class="fqa-panel-tabs">' +
-                '<button class="fqa-panel-tab" data-tab="deck">🗃️ 复习集</button>' +
-                '<button class="fqa-panel-tab" data-tab="source">📄 来源</button>' +
-                '<button class="fqa-panel-tab" data-tab="tag">🏷️ 标签</button>' +
+                '<div class="fqa-panel-tools">' +
+                    '<button class="fqa-panel-notes" title="我的点评">' +
+                        '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>' +
+                    '</button>' +
+                    '<button class="fqa-panel-manage" title="闪卡管理">' +
+                        '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M3 3h18v3H3zm0 7.5h18v3H3zm0 7.5h12v3H3z"/></svg>' +
+                    '</button>' +
+                    '<button class="fqa-panel-close" title="关闭" aria-label="关闭">' +
+                        '<svg viewBox="2.7 2.7 18.6 18.6" width="24" height="24" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>' +
+                    '</button>' +
+                '</div>' +
             '</div>' +
             '<div class="fqa-tag-list"></div>' +
             '<div class="fqa-panel-foot">加载中…</div>';
@@ -495,44 +493,22 @@ module.exports = {
             });
         }
 
-        panel.querySelectorAll(".fqa-panel-tab").forEach(function(tab) {
-            tab.addEventListener("click", function(e) {
-                e.stopPropagation();
-                panel.querySelectorAll(".fqa-panel-tab").forEach(function(t) {
-                    t.classList.toggle("is-active", t === tab);
-                });
-                self._renderFilterTab(panel, tab.getAttribute("data-tab"), data, self._panelPinned || null);
-            });
-        });
-
-        panel.querySelectorAll(".fqa-panel-tab").forEach(function(t) {
-            t.classList.toggle("is-active", t.getAttribute("data-tab") === start);
-        });
-        this._renderFilterTab(panel, start, data, null);
+        this._renderFilterTab(panel, "tag", data, null);
         this._bindOutsideClick(panel);
         this._bindEsc(function() { self._closePanel(); });
 
-        var setsP = this._fetchReviewSets();
-        var srcP = this._fetchSources();
         var tagsP = this._fetchTags();
         var pinP = this._loadPinned();
         var mgP = this._v2ManagedCounts();
         var flashP = this._fetchFlashTags();
 
         // 谁先回来先画，避免一个慢接口卡住整个面板
-        function paint(tabName) {
+        function paint() {
             if (self._panel !== panel) return;
-            var active = panel.querySelector(".fqa-panel-tab.is-active");
-            var cur = (active && active.getAttribute("data-tab")) || start;
-            if (!tabName || tabName === cur) {
-                self._renderFilterTab(panel, cur, data, self._panelPinned || null);
-            }
+            self._renderFilterTab(panel, "tag", data, self._panelPinned || null);
             if (!isMobile()) {
-                var rows = Math.max(
-                    (data.sources && data.sources.length) || 0,
-                    (data.tags && data.tags.length) || 0,
-                    (data.sets && data.sets.length) || 0
-                );
+                var rows = ((data.tags && data.tags.length) || 0) +
+                    ((data.flashTags && data.flashTags.length) || 0);
                 if (rows > 0) {
                     panel.style.maxHeight = Math.min(520, Math.max(rows * 46 + 140, 360)) + "px";
                 }
@@ -541,19 +517,9 @@ module.exports = {
 
         pinP.then(function (p) { self._panelPinned = p; paint(); }).catch(function () { /* 用空置顶 */ });
         mgP.then(function (v) { data.managed = v; paint(); }).catch(function () { /* 入口不显示 */ });
-        flashP.then(function (v) { data.flashTags = v || []; paint("tag"); })
-            .catch(function () { data.flashTags = []; paint("tag"); });
-
-        if (start === "source") {
-            srcP.then(function (v) { data.sources = v || []; paint("source"); }).catch(function () { data.sources = []; paint("source"); });
-            Promise.all([setsP, tagsP]).then(function (arr) { data.sets = arr[0] || []; data.tags = arr[1] || []; paint(); }).catch(function () {});
-        } else if (start === "deck") {
-            setsP.then(function (v) { data.sets = v || []; paint("deck"); }).catch(function () { data.sets = []; paint("deck"); });
-            Promise.all([srcP, tagsP]).then(function (arr) { data.sources = arr[0] || []; data.tags = arr[1] || []; paint(); }).catch(function () {});
-        } else {
-            tagsP.then(function (v) { data.tags = v || []; paint("tag"); }).catch(function () { data.tags = []; paint("tag"); });
-            Promise.all([setsP, srcP]).then(function (arr) { data.sets = arr[0] || []; data.sources = arr[1] || []; paint(); }).catch(function () {});
-        }
+        flashP.then(function (v) { data.flashTags = v || []; paint(); })
+            .catch(function () { data.flashTags = []; paint(); });
+        tagsP.then(function (v) { data.tags = v || []; paint(); }).catch(function () { data.tags = []; paint(); });
     },
 
     /** 渲染指定页签的列表（data = {sets, sources, tags}） */
@@ -588,12 +554,24 @@ module.exports = {
 
         var pack = this._filterBodyHtml(tabName, data, pinned);
         var managedHtml = this._managedEntryHtml(data.managed);
-        list.innerHTML = managedHtml + pack.html;
+        var allHtml = "";
+        if (panel.classList && panel.classList.contains("fqa-panel")) {
+            allHtml = '<div class="fqa-card is-plain fqa-all-review" data-kind="all" data-name="全部闪卡复习">' +
+                '<div class="fqa-card-head"><span class="fqa-card-name">全部闪卡复习</span></div></div>';
+        }
+        list.innerHTML = allHtml + managedHtml + pack.html;
         foot.textContent = pack.foot;
         if (!pack.bind) return;
 
         // 统一事件委托：列表元素是复用的，逐个 addEventListener 会在每次重渲染后累积
         list.onclick = function (e) {
+            // 长按拖动结束后浏览器还会补一次 click，吃掉以免松手就打开复习
+            if (list._fqaEatClick) {
+                list._fqaEatClick = false;
+                e.preventDefault();
+                e.stopPropagation();
+                return;
+            }
             var t = e.target;
             if (!t || !t.closest) return;
 
@@ -835,22 +813,25 @@ module.exports = {
     },
 
     /**
-     * 分组标题（标签页签用：闪卡标签 / 笔记标签 两个体系分开）
-     * @param {string} [action] 右侧操作按钮的 HTML（有它就把 hint 挤掉，见「管理」入口）
+     * 标签页签的一组：整组一张色框卡片，顶栏铺满该组的颜色，数字在右侧。
+     * tone = "flash"（主色）| "note"（琥珀）。行仍是 .fqa-card，样式由 .fqa-gcard 收成扁平行。
      */
-    _groupHead: function (icon, label, count, hint, action) {
-        return '<div class="fqa-group">' +
-            '<span class="fqa-group-ico">' + icon + '</span>' +
-            '<span class="fqa-group-name">' + label + '</span>' +
-            '<span class="fqa-group-count">' + count + '</span>' +
-            (action || "") +
-            (hint ? '<span class="fqa-group-hint">' + hint + '</span>' : '') +
-        '</div>';
+    _tagGroup: function (tone, label, count, body, hint, action) {
+        return '<section class="fqa-gcard fqa-gcard--' + tone + '">' +
+            '<div class="fqa-gcard-head">' +
+                '<i class="fqa-gcard-dot" aria-hidden="true"></i>' +
+                '<span class="fqa-gcard-name">' + label + '</span>' +
+                (action || "") +
+                (hint ? '<span class="fqa-gcard-hint">' + hint + '</span>' : "") +
+                '<span class="fqa-gcard-count">' + count + '</span>' +
+            '</div>' +
+            '<div class="fqa-gcard-body">' + (body || "") + '</div>' +
+        '</section>';
     },
 
-    /** 「标签」页签分组标题右侧的入口：打开闪卡标签管理（改名 / 删除 / 新建） */
+    /** 「闪卡标签」顶栏上的入口：打开闪卡标签管理（改名 / 删除 / 新建） */
     _tagMgrBtn: function () {
-        return '<button class="fqa-group-mgr" data-ftag-mgr="1" title="管理闪卡标签（改名 / 删除 / 新建）">⚙ 管理</button>';
+        return '<button class="fqa-group-mgr" data-ftag-mgr="1" title="管理闪卡标签（改名 / 删除 / 新建）">管理</button>';
     },
 
     /** 闪卡标签配色盘：按名字取色，同一个标签每次打开都是同一个颜色。
@@ -872,21 +853,10 @@ module.exports = {
     },
 
     /**
-     * 「闪卡标签」分组标题的图标：两张错位的卡片。
-     * 不能用 iconRiffCard——那个造型本身就是一道闪电，正是这次要换掉的东西。
-     */
-    _cardsGlyph: function () {
-        return '<svg class="fqa-cards-glyph" viewBox="0 0 24 24" width="14" height="14" fill="none" ' +
-            'stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-            '<rect x="3.4" y="6.8" width="11.6" height="13.6" rx="2.2"/>' +
-            '<path d="M8.2 3.6h8.4a2 2 0 0 1 2 2v11.4"/></svg>';
-    },
-
-    /**
-     * 标签页签 = 两个分组的单列表（方案 C）：
-     *   ① 闪卡标签（挂在卡/卡源上，只在闪卡体系内）
-     *   ② 笔记标签（文档上的 #标签#，思源全局可见）
-     * 两者语义不同，用分组标题 + 不同图标 + 一句说明区分，避免被当成同一套。
+     * 标签页签 = 两个色框分组：
+     *   ① 闪卡标签（挂在卡/卡源上，只在闪卡体系内，主色）
+     *   ② 笔记标签（文档上的 #标签#，思源全局可见，琥珀）
+     * 行首图标仍按标签名取色；分组色固定，不跟单个标签走。
      */
     _tagBody: function (data, pinned) {
         var self = this;
@@ -895,35 +865,34 @@ module.exports = {
         if (note == null && flash == null) {
             // 加载中也要先给「管理」入口：标签为 0 时唯一的出路就是从这儿新建
             return {
-                html: this._groupHead(this._cardsGlyph(), "闪卡标签", 0, "", this._tagMgrBtn()) +
-                    '<div class="fqa-group-empty">加载中…</div>',
+                html: this._tagGroup("flash", "闪卡标签", 0,
+                    '<div class="fqa-group-empty">加载中…</div>', "", this._tagMgrBtn()),
                 foot: "加载标签统计中…",
                 bind: true
             };
         }
         if ((!note || !note.length) && (!flash || !flash.length)) {
             return {
-                html: this._groupHead(this._cardsGlyph(), "闪卡标签", 0, "", this._tagMgrBtn()) +
-                    '<div class="fqa-group-empty">还没有闪卡标签 · 点右上「管理」新建</div>',
+                html: this._tagGroup("flash", "闪卡标签", 0,
+                    '<div class="fqa-group-empty">还没有闪卡标签 · 点标题上的「管理」新建</div>',
+                    "", this._tagMgrBtn()),
                 foot: "没有可用的标签",
                 bind: true
             };
         }
 
-        var html = "";
-
-        html += this._groupHead(this._cardsGlyph(), "闪卡标签", flash ? flash.length : 0, "", this._tagMgrBtn());
+        var flashBody = "";
         if (flash == null) {
-            html += '<div class="fqa-group-empty">加载中…</div>';
+            flashBody = '<div class="fqa-group-empty">加载中…</div>';
         } else if (!flash.length) {
-            html += '<div class="fqa-group-empty">还没有闪卡标签 · 复习页「更多 → 标签」里新建</div>';
+            flashBody = '<div class="fqa-group-empty">还没有闪卡标签 · 复习页「更多 → 标签」里新建</div>';
         } else {
             var ordFAll = this._orderByPin(flash, "key", pinned.tags);
             var ordF = ordFAll.filter(function (t) { return !self._hideZeroDue || (t.due || 0) > 0; });
             if (!ordF.length) {
-                html += '<div class="fqa-group-empty">' + ordFAll.length + ' 个闪卡标签都没有到期卡（已按设置隐藏）</div>';
+                flashBody = '<div class="fqa-group-empty">' + ordFAll.length + ' 个闪卡标签都没有到期卡（已按设置隐藏）</div>';
             } else {
-                html += ordF.map(function (t) {
+                flashBody = ordF.map(function (t) {
                     return self._cardHtml({
                         kind: "ftag", id: t.id, name: t.name, icon: self._tagGlyph(t.name),
                         cards: t.cards || 0, due: t.due || 0, plain: true,
@@ -933,18 +902,18 @@ module.exports = {
             }
         }
 
-        html += this._groupHead("🏷️", "笔记标签", note ? note.length : 0, "文档里的 #标签#");
+        var noteBody = "";
         if (note == null) {
-            html += '<div class="fqa-group-empty">加载中…</div>';
+            noteBody = '<div class="fqa-group-empty">加载中…</div>';
         } else if (!note.length) {
-            html += '<div class="fqa-group-empty">文档里还没有 #标签#</div>';
+            noteBody = '<div class="fqa-group-empty">文档里还没有 #标签#</div>';
         } else {
             var ordNAll = this._orderByPin(note, "name", pinned.tags);
             var ordN = ordNAll.filter(function (t) { return !self._hideZeroDue || (t.due || 0) > 0; });
             if (!ordN.length) {
-                html += '<div class="fqa-group-empty">' + ordNAll.length + ' 个笔记标签都没有到期卡（已按设置隐藏）</div>';
+                noteBody = '<div class="fqa-group-empty">' + ordNAll.length + ' 个笔记标签都没有到期卡（已按设置隐藏）</div>';
             } else {
-                html += ordN.map(function (t) {
+                noteBody = ordN.map(function (t) {
                     return self._cardHtml({
                         kind: "tag", id: t.name, name: t.name, icon: "🏷️",
                         cards: t.count || 0, due: t.due || 0, plain: true,
@@ -954,9 +923,13 @@ module.exports = {
             }
         }
 
+        var html = this._tagGroup("flash", "闪卡标签", flash ? flash.length : 0, flashBody, "", this._tagMgrBtn()) +
+            this._tagGroup("note", "笔记标签", note ? note.length : 0, noteBody, "文档里的 #标签#");
+
         return {
             html: html,
-            foot: "闪卡 " + (flash ? flash.length : 0) + " 个 · 笔记 " + (note ? note.length : 0) + " 个（📌 可置顶，置顶项可拖动排序）",
+            foot: "闪卡 " + (flash ? flash.length : 0) + " 个 · 笔记 " + (note ? note.length : 0) +
+                " 个（📌 可置顶，" + (isMobile() ? "长按置顶项拖动排序" : "置顶项可拖动排序") + "）",
             bind: true
         };
     },
@@ -1010,7 +983,7 @@ module.exports = {
             html: html,
             foot: "共 " + (sets || []).length + " 个复习集" +
                 (canManage ? " · 点 ⋯ 可改名 / 加卡" : "") +
-                (this._hideZeroDue ? "，仅显示有到期的" : " · 📌 置顶可拖动排序"),
+                (this._hideZeroDue ? "，仅显示有到期的" : " · 📌 " + (isMobile() ? "长按置顶项拖动排序" : "置顶可拖动排序")),
             bind: true
         };
     },
@@ -1437,27 +1410,231 @@ module.exports = {
 
     /**
      * 置顶项拖动排序。
-     * keyList 为已置顶 key 数组（pinned.docs / pinned.tags，保持置顶顺序）。
+     * keyList 为已置顶 key 数组（pinned.docs / pinned.tags / pinned.decks，保持置顶顺序）。
      * 仅置顶项可拖；拖到另一置顶项上/下方时，重排该 keyList 并回调 onOrdered(新顺序)。
+     * 桌面：按住即可拖。手机：不设 draggable（划动会被系统当成拖拽），须长按 500ms 后再拖。
      */
 
     _bindDragSort: function (list, keyList, onOrdered) {
         var self = this;
         var draggingKey = null;
         var dragEl = null;
+        var armed = false;
+        var pressEl = null;
+        var pressX = 0;
+        var pressY = 0;
+        var grabDY = 0;
+        var lastY = 0;
+        var laneBefore = null;
+        var HOLD_MS = 500;
+        var SLOP = 8;
+        var mobile = isMobile();
 
-        list.querySelectorAll("[data-key].is-pinned").forEach(function(el) {
-            el.setAttribute("draggable", "true");
-            el.classList.add("is-draggable");
+        if (list._fqaDragTimer) {
+            clearTimeout(list._fqaDragTimer);
+            list._fqaDragTimer = null;
+        }
+        if (list._fqaDragRaf) {
+            cancelAnimationFrame(list._fqaDragRaf);
+            list._fqaDragRaf = 0;
+        }
+        if (list._fqaDragGhost && list._fqaDragGhost.parentNode) {
+            list._fqaDragGhost.parentNode.removeChild(list._fqaDragGhost);
+        }
+        list._fqaDragGhost = null;
+        list._fqaDragGen = (list._fqaDragGen || 0) + 1;
+        var gen = list._fqaDragGen;
+        self._unbindTouchSort(list);
+
+        function pinnedOf(node) {
+            if (!node || !node.closest) return null;
+            var el = node.closest("[data-key].is-pinned");
+            if (!el || !list.contains(el)) return null;
+            if (keyList.indexOf(el.dataset.key) < 0) return null;
+            return el;
+        }
+
+        function markDrop(el) {
+            list.querySelectorAll("[data-key].is-drop-target").forEach(function (x) {
+                x.classList.remove("is-drop-target");
+            });
+            if (el) el.classList.add("is-drop-target");
+        }
+
+        function laneKeys(kind) {
+            var out = [];
+            list.querySelectorAll("[data-key].is-pinned").forEach(function (el) {
+                if (el.dataset.kind !== kind) return;
+                if (keyList.indexOf(el.dataset.key) < 0) return;
+                out.push(el.dataset.key);
+            });
+            return out;
+        }
+
+        function mergeLane(all, before, after) {
+            var set = {};
+            before.forEach(function (k) { set[k] = 1; });
+            var q = after.slice();
+            return all.map(function (k) {
+                if (!set[k]) return k;
+                var n = q.shift();
+                return n == null ? k : n;
+            });
+        }
+
+        function removeGhost() {
+            if (list._fqaDragRaf) {
+                cancelAnimationFrame(list._fqaDragRaf);
+                list._fqaDragRaf = 0;
+            }
+            if (list._fqaDragGhost && list._fqaDragGhost.parentNode) {
+                list._fqaDragGhost.parentNode.removeChild(list._fqaDragGhost);
+            }
+            list._fqaDragGhost = null;
+        }
+
+        function placeGhost(clientY) {
+            var ghost = list._fqaDragGhost;
+            if (!ghost || !dragEl) return;
+            var rect = dragEl.getBoundingClientRect();
+            var top = clientY - grabDY;
+            var min = 8;
+            var max = innerHeight - Math.min(rect.height, 72) - 8;
+            if (top < min) top = min;
+            if (top > max) top = max;
+            ghost.style.top = top + "px";
+            ghost.style.left = rect.left + "px";
+            ghost.style.width = rect.width + "px";
+        }
+
+        // 只在同一分组的置顶行之间挪位，闪卡标签不会被拖进笔记标签
+        function shiftRow(clientY) {
+            if (!dragEl || !dragEl.parentNode) return;
+            var kind = dragEl.dataset.kind;
+            var nodes = [];
+            list.querySelectorAll("[data-key].is-pinned").forEach(function (el) {
+                if (el.dataset.kind === kind && el.parentNode === dragEl.parentNode) nodes.push(el);
+            });
+            var best = null;
+            var bestDist = 1e9;
+            for (var i = 0; i < nodes.length; i++) {
+                if (nodes[i] === dragEl) continue;
+                var r = nodes[i].getBoundingClientRect();
+                var d = Math.abs(clientY - (r.top + r.height / 2));
+                if (d < bestDist) { bestDist = d; best = nodes[i]; }
+            }
+            if (!best) return;
+            var br = best.getBoundingClientRect();
+            var after = clientY > br.top + br.height / 2;
+            if (after) {
+                if (dragEl !== best.nextElementSibling) best.parentNode.insertBefore(dragEl, best.nextSibling);
+            } else if (dragEl !== best) {
+                best.parentNode.insertBefore(dragEl, best);
+            }
+        }
+
+        function scrollLoop() {
+            if (!armed || list._fqaDragGen !== gen) return;
+            var lr = list.getBoundingClientRect();
+            var edge = 52;
+            var dy = 0;
+            if (lastY && lastY < lr.top + edge) dy = -Math.max(4, Math.round((lr.top + edge - lastY) / 6));
+            else if (lastY > lr.bottom - edge) dy = Math.max(4, Math.round((lastY - (lr.bottom - edge)) / 6));
+            if (dy) {
+                var prev = list.scrollTop;
+                list.scrollTop += dy;
+                if (list.scrollTop !== prev) shiftRow(lastY);
+            }
+            list._fqaDragRaf = requestAnimationFrame(scrollLoop);
+        }
+
+        function armTouch(el, clientY) {
+            var rect = el.getBoundingClientRect();
+            armed = true;
+            draggingKey = el.dataset.key;
+            dragEl = el;
+            laneBefore = laneKeys(el.dataset.kind);
+            grabDY = clientY - rect.top;
+            lastY = clientY;
+            list.classList.add("is-hold-drag");
+            el.classList.add("is-drag-placeholder");
+            var ghost = el.cloneNode(true);
+            ghost.classList.remove("is-drag-placeholder");
+            ghost.classList.add("fqa-drag-ghost");
+            var host = list.closest(".fqa-panel, .fqa-dock");
+            var surface = host ? getComputedStyle(host).getPropertyValue("--fqa-surface") : "";
+            ghost.style.width = rect.width + "px";
+            ghost.style.left = rect.left + "px";
+            ghost.style.top = rect.top + "px";
+            if (surface && surface.trim()) ghost.style.background = surface.trim();
+            document.body.appendChild(ghost);
+            list._fqaDragGhost = ghost;
+            try { if (navigator.vibrate) navigator.vibrate(12); } catch (err) {}
+            list._fqaDragRaf = requestAnimationFrame(scrollLoop);
+        }
+
+        function finish(eatClick) {
+            if (list._fqaDragTimer) {
+                clearTimeout(list._fqaDragTimer);
+                list._fqaDragTimer = null;
+            }
+            armed = false;
+            removeGhost();
+            self._clearDragHints(list);
+            draggingKey = null;
+            dragEl = null;
+            pressEl = null;
+            laneBefore = null;
+            if (eatClick) {
+                list._fqaEatClick = true;
+                setTimeout(function () { list._fqaEatClick = false; }, 700);
+            }
+        }
+
+        function commit(targetEl, clientY) {
+            if (!draggingKey || !targetEl) {
+                finish(armed);
+                return;
+            }
+            var fromIdx = keyList.indexOf(draggingKey);
+            var toIdx = keyList.indexOf(targetEl.dataset.key);
+            if (fromIdx < 0 || toIdx < 0 || fromIdx === toIdx) {
+                finish(armed);
+                return;
+            }
+            var ordered = keyList.slice();
+            ordered.splice(fromIdx, 1);
+            var t = ordered.indexOf(targetEl.dataset.key);
+            if (t < 0) t = ordered.length;
+            var rect = targetEl.getBoundingClientRect();
+            var below = clientY > rect.top + rect.height / 2;
+            var insertIdx = below ? t + 1 : t;
+            if (insertIdx < 0) insertIdx = 0;
+            if (insertIdx > ordered.length) insertIdx = ordered.length;
+            ordered.splice(insertIdx, 0, draggingKey);
+            var eat = armed;
+            finish(eat);
+            onOrdered(ordered);
+        }
+
+        list.classList.toggle("fqa-sort-hold", mobile);
+        list.querySelectorAll("[data-key].is-pinned").forEach(function (el) {
+            if (mobile) {
+                el.removeAttribute("draggable");
+                el.classList.remove("is-draggable");
+            } else {
+                el.setAttribute("draggable", "true");
+                el.classList.add("is-draggable");
+            }
         });
 
         // 用 on* 属性而不是 addEventListener：list 元素在重渲染时复用，addEventListener
         // 会不断累积旧闭包（每次都捕获当时的 keyList），展开/收起笔记本后尤其明显。
-        // on* 赋值天然覆盖，只保留最新一份。
-        list.ondragstart = function(e) {
-            var el = e.target.closest ? e.target.closest("[data-key]") : null;
-            if (!el || !el.dataset.key) return;
-            if (keyList.indexOf(el.dataset.key) < 0) return;   // 仅置顶项可拖
+        // on* 赋值天然覆盖，只保留最新一份。触屏监听要 non-passive 才能拦住滚动，单独挂上再卸。
+        list.ondragstart = function (e) {
+            if (mobile) { e.preventDefault(); return; }
+            var el = pinnedOf(e.target);
+            if (!el) return;
             draggingKey = el.dataset.key;
             dragEl = el;
             try { e.dataTransfer.setData("text/plain", draggingKey); } catch (err) {}
@@ -1465,64 +1642,143 @@ module.exports = {
             el.classList.add("is-dragging");
         };
 
-        list.ondragover = function(e) {
-            if (!draggingKey) return;
-            var el = e.target.closest ? e.target.closest("[data-key]") : null;
-            if (!el || !el.dataset.key) return;
-            if (keyList.indexOf(el.dataset.key) < 0) return;   // 只能落在置顶项上
+        list.ondragover = function (e) {
+            if (!draggingKey || mobile) return;
+            var el = pinnedOf(e.target);
+            if (!el) return;
             e.preventDefault();
             e.stopPropagation();
             if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
-            list.querySelectorAll("[data-key].is-drop-target").forEach(function(x) {
-                x.classList.remove("is-drop-target");
-            });
-            el.classList.add("is-drop-target");
+            markDrop(el);
         };
 
-        list.ondrop = function(e) {
-            if (!draggingKey || !dragEl) return;
-            var el = e.target.closest ? e.target.closest("[data-key]") : null;
-            if (!el || !el.dataset.key) return;
-            if (keyList.indexOf(el.dataset.key) < 0) return;
+        list.ondrop = function (e) {
+            if (!draggingKey || !dragEl || mobile) return;
+            var el = pinnedOf(e.target);
+            if (!el) return;
             e.preventDefault();
             e.stopPropagation();
-            var fromIdx = keyList.indexOf(draggingKey);
-            var toIdx = keyList.indexOf(el.dataset.key);
-            if (fromIdx < 0 || toIdx < 0 || fromIdx === toIdx) {
-                self._clearDragHints(list);
-                draggingKey = null; dragEl = null;
-                return;
-            }
-            var ordered = keyList.slice();
-            ordered.splice(fromIdx, 1);
-            var t = ordered.indexOf(el.dataset.key);
-            if (t < 0) t = ordered.length;
-            var rect = el.getBoundingClientRect();
-            var below = e.clientY > rect.top + rect.height / 2;
-            var insertIdx = below ? t + 1 : t;
-            if (insertIdx < 0) insertIdx = 0;
-            if (insertIdx > ordered.length) insertIdx = ordered.length;
-            ordered.splice(insertIdx, 0, draggingKey);
-            self._clearDragHints(list);
-            draggingKey = null; dragEl = null;
-            onOrdered(ordered);
+            commit(el, e.clientY);
         };
 
-        list.ondragend = function() {
+        list.ondragend = function () {
+            if (mobile) return;
             self._clearDragHints(list);
-            draggingKey = null; dragEl = null;
+            draggingKey = null;
+            dragEl = null;
         };
 
-        list.ondragleave = function(e) {
+        list.ondragleave = function (e) {
             if (!e.target || !e.target.classList) return;
             e.target.classList.remove("is-drop-target");
         };
+
+        if (!mobile) {
+            list.oncontextmenu = null;
+            return;
+        }
+
+        list.oncontextmenu = function (e) {
+            if (pinnedOf(e.target)) e.preventDefault();
+        };
+
+        list._fqaTouchStart = function (e) {
+            if (list._fqaDragGen !== gen) return;
+            if (!e.touches || e.touches.length !== 1) {
+                finish(armed);
+                return;
+            }
+            if (armed) return;
+            if (list._fqaDragTimer) {
+                clearTimeout(list._fqaDragTimer);
+                list._fqaDragTimer = null;
+            }
+            pressEl = null;
+            var raw = e.target;
+            if (raw && raw.closest && raw.closest(".fqa-pin-btn, .fqa-card-more, .fqa-card-rv, .fqa-card-item, .fqa-group-mgr, button, a")) {
+                return;
+            }
+            var el = pinnedOf(raw);
+            if (!el) return;
+            var t = e.touches[0];
+            pressEl = el;
+            pressX = t.clientX;
+            pressY = t.clientY;
+            list._fqaDragTimer = setTimeout(function () {
+                list._fqaDragTimer = null;
+                if (list._fqaDragGen !== gen || !pressEl) return;
+                armTouch(pressEl, pressY);
+            }, HOLD_MS);
+        };
+
+        list._fqaTouchMove = function (e) {
+            if (list._fqaDragGen !== gen) return;
+            var t = e.touches && e.touches[0];
+            if (!t) return;
+            if (!armed) {
+                if (!pressEl) return;
+                if (Math.abs(t.clientX - pressX) > SLOP || Math.abs(t.clientY - pressY) > SLOP) {
+                    if (list._fqaDragTimer) {
+                        clearTimeout(list._fqaDragTimer);
+                        list._fqaDragTimer = null;
+                    }
+                    pressEl = null;
+                }
+                return;
+            }
+            if (e.cancelable) e.preventDefault();
+            lastY = t.clientY;
+            placeGhost(t.clientY);
+            shiftRow(t.clientY);
+        };
+
+        list._fqaTouchEnd = function (e) {
+            if (list._fqaDragTimer) {
+                clearTimeout(list._fqaDragTimer);
+                list._fqaDragTimer = null;
+            }
+            if (!armed || !dragEl) {
+                pressEl = null;
+                return;
+            }
+            if (e.cancelable) e.preventDefault();
+            var after = laneKeys(dragEl.dataset.kind);
+            var ordered = null;
+            if (laneBefore && after.join("\n") !== laneBefore.join("\n")) {
+                ordered = mergeLane(keyList, laneBefore, after);
+            }
+            finish(true);
+            if (ordered) onOrdered(ordered);
+        };
+
+        list._fqaTouchCancel = function () {
+            finish(armed);
+        };
+
+        list.addEventListener("touchstart", list._fqaTouchStart, { passive: true });
+        list.addEventListener("touchmove", list._fqaTouchMove, { passive: false });
+        list.addEventListener("touchend", list._fqaTouchEnd, { passive: false });
+        list.addEventListener("touchcancel", list._fqaTouchCancel, { passive: true });
+    },
+
+    _unbindTouchSort: function (list) {
+        if (!list) return;
+        if (list._fqaTouchStart) list.removeEventListener("touchstart", list._fqaTouchStart);
+        if (list._fqaTouchMove) list.removeEventListener("touchmove", list._fqaTouchMove);
+        if (list._fqaTouchEnd) list.removeEventListener("touchend", list._fqaTouchEnd);
+        if (list._fqaTouchCancel) list.removeEventListener("touchcancel", list._fqaTouchCancel);
+        list._fqaTouchStart = null;
+        list._fqaTouchMove = null;
+        list._fqaTouchEnd = null;
+        list._fqaTouchCancel = null;
     },
 
 
     _clearDragHints: function (list) {
-        list.querySelectorAll("[data-key].is-dragging, [data-key].is-drop-target").forEach(function(x) {
-            x.classList.remove("is-dragging", "is-drop-target");
+        if (!list) return;
+        list.classList.remove("is-hold-drag");
+        list.querySelectorAll("[data-key].is-dragging, [data-key].is-drop-target, [data-key].is-touch-drag, [data-key].is-drag-placeholder").forEach(function (x) {
+            x.classList.remove("is-dragging", "is-drop-target", "is-touch-drag", "is-drag-placeholder");
         });
     },
 

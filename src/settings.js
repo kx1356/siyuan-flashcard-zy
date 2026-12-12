@@ -126,6 +126,21 @@ module.exports = {
             confirmCallback: function() { self._saveSettings(); }
         });
 
+        // 制卡快捷键：只读提示，键位本身在思源「设置 → 快捷键 → 插件」里改（命令是 addCommand 注册的）
+        setting.addItem({
+            title: "制卡快捷键",
+            direction: "row",
+            description:
+                "在编辑器里按 Alt+K：把光标所在块 / 选中的多个块一键做成「块闪卡」（块图标菜单里也有同名入口），" +
+                "对已制卡的块再按一次即取消。键位可在 思源设置 → 快捷键 → 插件 → 制卡（块闪卡） 里修改或清空。",
+            createActionElement: function() {
+                var el = document.createElement("span");
+                el.className = "fqa-kbd-hint";
+                el.textContent = "Alt + K";
+                return el;
+            }
+        });
+
         setting.addItem({
             title: "隐藏悬浮球",
             direction: "row",
@@ -143,7 +158,7 @@ module.exports = {
         setting.addItem({
             title: "筛选面板默认页签",
             direction: "row",
-            description: "打开「选择复习范围」面板时默认展开的页签",
+            description: "Dock 栏「闪卡筛选」打开时默认展开的页签。悬浮球的「选择复习范围」只按标签选，不受这项影响",
             createActionElement: function() {
                 var el = document.createElement("select");
                 el.className = "b3-select fqa-setting";

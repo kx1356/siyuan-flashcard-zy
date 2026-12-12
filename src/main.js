@@ -33,6 +33,11 @@ class FlashcardPc extends Plugin {
         this._altFFn = null;     // Alt+F 拦截监听（PC）
         this._tid = 0;
         this._pathCache = {};    // blockID → { names, text, title, mobileText }
+        this._tagRowCache = {};  // blockID → [{ kind, name }]（统计条第三行的所属标签，60 秒过期）
+        this._tagRowAt = 0;      // _tagRowCache 的建立时刻（过期时整体丢弃）
+        this._flashTagNames = null;  // 闪卡标签 id → name（与 _tagRowCache 同寿命）
+        this._tagMap = null;         // blockID → [标签名]（整轮预取的笔记标签）
+        this._tagPrefetch = null;    // 进行中的预取 Promise（首卡渲染时懒触发）
         this._curPathEntry = null;  // 当前卡的路径 entry（resize 重算显示几级用）
         this._pathResizeFn = null;  // 路径行 resize 监听（PC）
         this._pathResizeRaf = 0;
@@ -63,6 +68,7 @@ class FlashcardPc extends Plugin {
         // 与 IrReader 端「只改这一次的计算」不同。用户 2026-11-24 确认按 3 个周期开。
         this._overdueResetCycles = 3;
         this._collectDeckID = "";      // 复习时「加入复习集」上次用过的集合（记在 settings.json，做一键入口）
+        this._adoptGuard = false;      // 「未归属卡一键加入」防递归（补完归属会重走一遍拉卡）
         this._bfPosReady = false;    // 面包屑位置修正是否已挂观察器 / 事件
         this._bfObservers = [];      // 各 .protyle-breadcrumb 的 childList 观察器
         this._bfObservedEls = [];
@@ -90,6 +96,7 @@ class FlashcardPc extends Plugin {
                 var custom = this;
                 custom.element.classList.add("fqa-tab-container");
                 custom.element.innerHTML = self._reviewHtml();
+                self._markReviewHost(custom.element, (custom.data && custom.data.hostKind) || "tab");
                 self._review = custom;
                 var t = (custom.data && custom.data.title) || "闪卡复习";
                 var titleEl = custom.element.querySelector(".fqa-review-title");
@@ -131,6 +138,9 @@ class FlashcardPc extends Plugin {
 
         // PC 端：Alt+W 唤出「工作空间切换」命令面板（桌面端才绑）
         this._bindAltW();
+
+        // 制卡入口：命令「制卡（块闪卡）」默认 Alt+K + 块图标菜单一级入口
+        this._bindMakeCard();
 
         // 内核实体冲突（同步/迁移遗留）兜底：冲突会让所有闪卡 API 报错，这里统一弹窗解决
         this._initConflictWatch();
@@ -179,6 +189,7 @@ class FlashcardPc extends Plugin {
         this._unbindKeys();
         this._unbindAltF();
         this._unbindAltW();
+        this._unbindMakeCard();
         if (this._wsTopbarEl) {
             try { if (typeof this.removeTopBar === "function") { this.removeTopBar("fqa-ws"); } } catch (e) { /* ignore */ }
             if (this._wsTopbarEl.parentNode) { this._wsTopbarEl.parentNode.removeChild(this._wsTopbarEl); }
@@ -260,6 +271,7 @@ Object.assign(FlashcardPc.prototype,
     require("./overdue"),
     require("./conflicts"),
     require("./workspace"),
+    require("./make"),
     require("./ui")
 );
 

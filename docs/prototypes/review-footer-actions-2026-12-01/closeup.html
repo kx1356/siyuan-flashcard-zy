@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>复习页底部按钮改版 · 效果图</title>
+<link rel="stylesheet" href="mock.css" />
+</head>
+<body>
+<div class="board">
+
+  <section class="variant" data-v="now">
+    <header class="vhead">
+      <h2>现状</h2>
+      <p>上一步 / 稍后学 独占一行（52px），工具胶囊（埋藏 / 标签 / 点评）单独一行居中，宽度不齐</p>
+    </header>
+    <div class="panels">
+      <div class="panel pc">
+        <div class="snippet">
+          <div class="stats">复习 <b>3</b> 次 · 遗忘 <b>0</b> 次 · 上次 <b>--</b></div>
+          <div class="path">优先/真正的高手都是不动脑子的</div>
+          <div class="qa"><b>Q：什么是"内耗"？作者如何定义它？</b><div class="a">A：内耗 = 大脑喧宾夺主——大脑本该是身体的观察者/下属，却反过来干预当下行动，限制身体，制造自我对抗。</div></div>
+        </div>
+        <div class="footer">
+          <div class="row tools-now">
+            <button class="pill"><svg viewBox="0 0 24 24" width="13" height="13"><path fill="currentColor" d="M20.7 14.3A8.6 8.6 0 0 1 9.7 3.3 8.6 8.6 0 1 0 20.7 14.3z"/></svg><span>埋藏</span></button>
+            <button class="pill"><svg viewBox="0 0 24 24" width="13" height="13"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M4 5.5A1.5 1.5 0 0 1 5.5 4h5.1c.4 0 .78.16 1.06.44l8.1 8.1c.6.6.6 1.55 0 2.15l-5.07 5.07a1.52 1.52 0 0 1-2.15 0l-8.1-8.1A1.5 1.5 0 0 1 4 10.6V5.5z"/><circle cx="8.1" cy="8.1" r="1.35" fill="currentColor"/></svg><span>标签</span></button>
+            <button class="pill"><svg viewBox="0 0 24 24" width="13" height="13"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M4.5 19.5h4L19 9a2.12 2.12 0 0 0-3-3L5.5 16.5v3z"/><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" d="M14.6 6.4l3 3"/></svg><span>点评</span></button>
+          </div>
+          <div class="row nav-now">
+            <button class="btn prev">← 上一步</button>
+            <button class="btn later">稍后学</button>
+          </div>
+          <div class="row rate">
+            <button class="r r1"><b>遗忘</b><span>5 分钟</span></button>
+            <button class="r r2"><b>困难</b><span>10 分钟</span></button>
+            <button class="r r3"><b>良好</b><span>1 天</span></button>
+            <button class="r r4"><b>简单</b><span>2 天</span></button>
+          </div>
+        </div>
+      </div>
+      <div class="panel mobile">
+        <div class="snippet">
+          <div class="stats">复习 <b>3</b> 次 · 遗忘 <b>0</b> 次 · 上次 <b>--</b></div>
+          <div class="path">优先/真正的高手都是不动脑子的</div>
+          <div class="qa"><b>Q：什么是"内耗"？</b><div class="a">A：内耗 = 大脑喧宾夺主——限制身体，制造自我对抗。</div></div>
+        </div>
+        <div class="footer">
+          <div class="row tools-now">
+            <button class="pill"><span>埋藏</span></button>
+            <button class="pill"><span>标签</span></button>
+            <button class="pill"><span>点评</span></button>
+          </div>
+          <div class="row nav-now">
+            <button class="btn prev">← 上一步</button>
+            <button class="btn later">稍后学</button>
+          </div>
+          <div class="row rate">
+            <button class="r r1"><b>遗忘</b><span>5 分钟</span></button>
+            <button class="r r2"><b>困难</b><span>10 分钟</span></button>
+            <button class="r r3"><b>良好</b><span>1 天</span></button>
+            <button class="r r4"><b>简单</b><span>2 天</span></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="variant" data-v="A">
+    <header class="vhead">
+      <h2>方案 A · 五键等分（推荐）</h2>
+      <p>上一步 / 稍后学 移到工具行，五键等分一行；统一改成底部同款「块状」样式、高度 38px，左右与评分行严格对齐</p>
+    </header>
+    <div class="panels">
+      <div class="panel pc">
+        <div class="snippet">
+          <div class="stats">复习 <b>3</b> 次 · 遗忘 <b>0</b> 次 · 上次 <b>--</b></div>
+          <div class="path">优先/真正的高手都是不动脑子的</div>
+          <div class="qa"><b>Q：什么是"内耗"？作者如何定义它？</b><div class="a">A：内耗 = 大脑喧宾夺主——大脑本该是身体的观察者/下属，却反过来干预当下行动，限制身体，制造自我对抗。</div></div>
+        </div>
+        <div class="footer">
+          <div class="row merged">
+            <button class="m nav">← 上一步</button>
+            <button class="m nav">稍后学</button>
+            <button class="m tool"><svg viewBox="0 0 24 24" width="13" height="13"><path fill="currentColor" d="M20.7 14.3A8.6 8.6 0 0 1 9.7 3.3 8.6 8.6 0 1 0 20.7 14.3z"/></svg><span>埋藏</span></button>
+            <button class="m tool"><svg viewBox="0 0 24 24" width="13" height="13"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M4 5.5A1.5 1.5 0 0 1 5.5 4h5.1c.4 0 .78.16 1.06.44l8.1 8.1c.6.6.6 1.55 0 2.15l-5.07 5.07a1.52 1.52 0 0 1-2.15 0l-8.1-8.1A1.5 1.5 0 0 1 4 10.6V5.5z"/><circle cx="8.1" cy="8.1" r="1.35" fill="currentColor"/></svg><span>标签</span></button>
+            <button class="m tool"><svg viewBox="0 0 24 24" width="13" height="13"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M4.5 19.5h4L19 9a2.12 2.12 0 0 0-3-3L5.5 16.5v3z"/><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" d="M14.6 6.4l3 3"/></svg><span>点评</span></button>
+          </div>
+          <div class="row rate">
+            <button class="r r1"><b>遗忘</b><span>5 分钟</span></button>
+            <button class="r r2"><b>困难</b><span>10 分钟</span></button>
+            <button class="r r3"><b>良好</b><span>1 天</span></button>
+            <button class="r r4"><b>简单</b><span>2 天</span></button>
+          </div>
+        </div>
+      </div>
+      <div class="panel mobile">
+        <div class="snippet">
+          <div class="stats">复习 <b>3</b> 次 · 遗忘 <b>0</b> 次 · 上次 <b>--</b></div>
+          <div class="path">优先/真正的高手都是不动脑子的</div>
+          <div class="qa"><b>Q：什么是"内耗"？</b><div class="a">A：内耗 = 大脑喧宾夺主——限制身体，制造自我对抗。</div></div>
+        </div>
+        <div class="footer">
+          <div class="row merged">
+            <button class="m nav">← 上一步</button>
+            <button class="m nav">稍后学</button>
+            <button class="m tool"><svg viewBox="0 0 24 24" width="13" height="13"><path fill="currentColor" d="M20.7 14.3A8.6 8.6 0 0 1 9.7 3.3 8.6 8.6 0 1 0 20.7 14.3z"/></svg><span>埋藏</span></button>
+            <button class="m tool"><svg viewBox="0 0 24 24" width="13" height="13"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M4 5.5A1.5 1.5 0 0 1 5.5 4h5.1c.4 0 .78.16 1.06.44l8.1 8.1c.6.6.6 1.55 0 2.15l-5.07 5.07a1.52 1.52 0 0 1-2.15 0l-8.1-8.1A1.5 1.5 0 0 1 4 10.6V5.5z"/><circle cx="8.1" cy="8.1" r="1.35" fill="currentColor"/></svg><span>标签</span></button>
+            <button class="m tool"><svg viewBox="0 0 24 24" width="13" height="13"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M4.5 19.5h4L19 9a2.12 2.12 0 0 0-3-3L5.5 16.5v3z"/><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" d="M14.6 6.4l3 3"/></svg><span>点评</span></button>
+          </div>
+          <div class="row rate">
+            <button class="r r1"><b>遗忘</b><span>5 分钟</span></button>
+            <button class="r r2"><b>困难</b><span>10 分钟</span></button>
+            <button class="r r3"><b>良好</b><span>1 天</span></button>
+            <button class="r r4"><b>简单</b><span>2 天</span></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="variant" data-v="B">
+    <header class="vhead">
+      <h2>方案 B · 导航加宽</h2>
+      <p>同 A 的五键一行；上一步 / 稍后学 稍宽（约 1.25 份），三枚工具略窄，点击命中更大</p>
+    </header>
+    <div class="panels">
+      <div class="panel pc">
+        <div class="snippet">
+          <div class="stats">复习 <b>3</b> 次 · 遗忘 <b>0</b> 次 · 上次 <b>--</b></div>
+          <div class="path">优先/真正的高手都是不动脑子的</div>
+          <div class="qa"><b>Q：什么是"内耗"？作者如何定义它？</b><div class="a">A：内耗 = 大脑喧宾夺主——大脑本该是身体的观察者/下属，却反过来干预当下行动，限制身体，制造自我对抗。</div></div>
+        </div>
+        <div class="footer">
+          <div class="row merged wide-nav">
+            <button class="m nav">← 上一步</button>
+            <button class="m nav">稍后学</button>
+            <button class="m tool"><svg viewBox="0 0 24 24" width="13" height="13"><path fill="currentColor" d="M20.7 14.3A8.6 8.6 0 0 1 9.7 3.3 8.6 8.6 0 1 0 20.7 14.3z"/></svg><span>埋藏</span></button>
+            <button class="m tool"><svg viewBox="0 0 24 24" width="13" height="13"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M4 5.5A1.5 1.5 0 0 1 5.5 4h5.1c.4 0 .78.16 1.06.44l8.1 8.1c.6.6.6 1.55 0 2.15l-5.07 5.07a1.52 1.52 0 0 1-2.15 0l-8.1-8.1A1.5 1.5 0 0 1 4 10.6V5.5z"/><circle cx="8.1" cy="8.1" r="1.35" fill="currentColor"/></svg><span>标签</span></button>
+            <button class="m tool"><svg viewBox="0 0 24 24" width="13" height="13"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M4.5 19.5h4L19 9a2.12 2.12 0 0 0-3-3L5.5 16.5v3z"/><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" d="M14.6 6.4l3 3"/></svg><span>点评</span></button>
+          </div>
+          <div class="row rate">
+            <button class="r r1"><b>遗忘</b><span>5 分钟</span></button>
+            <button class="r r2"><b>困难</b><span>10 分钟</span></button>
+            <button class="r r3"><b>良好</b><span>1 天</span></button>
+            <button class="r r4"><b>简单</b><span>2 天</span></button>
+          </div>
+        </div>
+      </div>
+      <div class="panel mobile">
+        <div class="snippet">
+          <div class="stats">复习 <b>3</b> 次 · 遗忘 <b>0</b> 次 · 上次 <b>--</b></div>
+          <div class="path">优先/真正的高手都是不动脑子的</div>
+          <div class="qa"><b>Q：什么是"内耗"？</b><div class="a">A：内耗 = 大脑喧宾夺主——限制身体，制造自我对抗。</div></div>
+        </div>
+        <div class="footer">
+          <div class="row merged wide-nav">
+            <button class="m nav">← 上一步</button>
+            <button class="m nav">稍后学</button>
+            <button class="m tool"><svg viewBox="0 0 24 24" width="13" height="13"><path fill="currentColor" d="M20.7 14.3A8.6 8.6 0 0 1 9.7 3.3 8.6 8.6 0 1 0 20.7 14.3z"/></svg><span>埋藏</span></button>
+            <button class="m tool"><svg viewBox="0 0 24 24" width="13" height="13"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M4 5.5A1.5 1.5 0 0 1 5.5 4h5.1c.4 0 .78.16 1.06.44l8.1 8.1c.6.6.6 1.55 0 2.15l-5.07 5.07a1.52 1.52 0 0 1-2.15 0l-8.1-8.1A1.5 1.5 0 0 1 4 10.6V5.5z"/><circle cx="8.1" cy="8.1" r="1.35" fill="currentColor"/></svg><span>标签</span></button>
+            <button class="m tool"><svg viewBox="0 0 24 24" width="13" height="13"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M4.5 19.5h4L19 9a2.12 2.12 0 0 0-3-3L5.5 16.5v3z"/><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" d="M14.6 6.4l3 3"/></svg><span>点评</span></button>
+          </div>
+          <div class="row rate">
+            <button class="r r1"><b>遗忘</b><span>5 分钟</span></button>
+            <button class="r r2"><b>困难</b><span>10 分钟</span></button>
+            <button class="r r3"><b>良好</b><span>1 天</span></button>
+            <button class="r r4"><b>简单</b><span>2 天</span></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="variant" data-v="C">
+    <header class="vhead">
+      <h2>方案 C · 导航主色</h2>
+      <p>同 A 的五键等分；上一步 / 稍后学 用浅主色底 + 主色文字，和三枚中性工具区分层级</p>
+    </header>
+    <div class="panels">
+      <div class="panel pc">
+        <div class="snippet">
+          <div class="stats">复习 <b>3</b> 次 · 遗忘 <b>0</b> 次 · 上次 <b>--</b></div>
+          <div class="path">优先/真正的高手都是不动脑子的</div>
+          <div class="qa"><b>Q：什么是"内耗"？作者如何定义它？</b><div class="a">A：内耗 = 大脑喧宾夺主——大脑本该是身体的观察者/下属，却反过来干预当下行动，限制身体，制造自我对抗。</div></div>
+        </div>
+        <div class="footer">
+          <div class="row merged toned-nav">
+            <button class="m nav">← 上一步</button>
+            <button class="m nav">稍后学</button>
+            <button class="m tool"><svg viewBox="0 0 24 24" width="13" height="13"><path fill="currentColor" d="M20.7 14.3A8.6 8.6 0 0 1 9.7 3.3 8.6 8.6 0 1 0 20.7 14.3z"/></svg><span>埋藏</span></button>
+            <button class="m tool"><svg viewBox="0 0 24 24" width="13" height="13"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M4 5.5A1.5 1.5 0 0 1 5.5 4h5.1c.4 0 .78.16 1.06.44l8.1 8.1c.6.6.6 1.55 0 2.15l-5.07 5.07a1.52 1.52 0 0 1-2.15 0l-8.1-8.1A1.5 1.5 0 0 1 4 10.6V5.5z"/><circle cx="8.1" cy="8.1" r="1.35" fill="currentColor"/></svg><span>标签</span></button>
+            <button class="m tool"><svg viewBox="0 0 24 24" width="13" height="13"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M4.5 19.5h4L19 9a2.12 2.12 0 0 0-3-3L5.5 16.5v3z"/><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" d="M14.6 6.4l3 3"/></svg><span>点评</span></button>
+          </div>
+          <div class="row rate">
+            <button class="r r1"><b>遗忘</b><span>5 分钟</span></button>
+            <button class="r r2"><b>困难</b><span>10 分钟</span></button>
+            <button class="r r3"><b>良好</b><span>1 天</span></button>
+            <button class="r r4"><b>简单</b><span>2 天</span></button>
+          </div>
+        </div>
+      </div>
+      <div class="panel mobile">
+        <div class="snippet">
+          <div class="stats">复习 <b>3</b> 次 · 遗忘 <b>0</b> 次 · 上次 <b>--</b></div>
+          <div class="path">优先/真正的高手都是不动脑子的</div>
+          <div class="qa"><b>Q：什么是"内耗"？</b><div class="a">A：内耗 = 大脑喧宾夺主——限制身体，制造自我对抗。</div></div>
+        </div>
+        <div class="footer">
+          <div class="row merged toned-nav">
+            <button class="m nav">← 上一步</button>
+            <button class="m nav">稍后学</button>
+            <button class="m tool"><svg viewBox="0 0 24 24" width="13" height="13"><path fill="currentColor" d="M20.7 14.3A8.6 8.6 0 0 1 9.7 3.3 8.6 8.6 0 1 0 20.7 14.3z"/></svg><span>埋藏</span></button>
+            <button class="m tool"><svg viewBox="0 0 24 24" width="13" height="13"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M4 5.5A1.5 1.5 0 0 1 5.5 4h5.1c.4 0 .78.16 1.06.44l8.1 8.1c.6.6.6 1.55 0 2.15l-5.07 5.07a1.52 1.52 0 0 1-2.15 0l-8.1-8.1A1.5 1.5 0 0 1 4 10.6V5.5z"/><circle cx="8.1" cy="8.1" r="1.35" fill="currentColor"/></svg><span>标签</span></button>
+            <button class="m tool"><svg viewBox="0 0 24 24" width="13" height="13"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M4.5 19.5h4L19 9a2.12 2.12 0 0 0-3-3L5.5 16.5v3z"/><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" d="M14.6 6.4l3 3"/></svg><span>点评</span></button>
+          </div>
+          <div class="row rate">
+            <button class="r r1"><b>遗忘</b><span>5 分钟</span></button>
+            <button class="r r2"><b>困难</b><span>10 分钟</span></button>
+            <button class="r r3"><b>良好</b><span>1 天</span></button>
+            <button class="r r4"><b>简单</b><span>2 天</span></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="variant" data-v="pre">
+    <header class="vhead">
+      <h2>配套 · 答案未显示时（以方案 A 为例）</h2>
+      <p>上一步 / 稍后学 同样收进工具行（此时无「点评」）；「显示答案」独占下一行主按钮；左右仍与评分行同宽</p>
+    </header>
+    <div class="panels">
+      <div class="panel pc">
+        <div class="snippet">
+          <div class="stats">复习 <b>3</b> 次 · 遗忘 <b>0</b> 次 · 上次 <b>--</b></div>
+          <div class="path">优先/真正的高手都是不动脑子的</div>
+          <div class="qa"><b>Q：什么是"内耗"？作者如何定义它？</b><div class="a hidden-blur">A：内耗 = 大脑喧宾夺主——大脑本该是身体的观察者/下属，却反过来干预当下行动，限制身体，制造自我对抗。</div></div>
+        </div>
+        <div class="footer">
+          <div class="row merged">
+            <button class="m nav">← 上一步</button>
+            <button class="m nav">稍后学</button>
+            <button class="m tool"><svg viewBox="0 0 24 24" width="13" height="13"><path fill="currentColor" d="M20.7 14.3A8.6 8.6 0 0 1 9.7 3.3 8.6 8.6 0 1 0 20.7 14.3z"/></svg><span>埋藏</span></button>
+            <button class="m tool"><svg viewBox="0 0 24 24" width="13" height="13"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M4 5.5A1.5 1.5 0 0 1 5.5 4h5.1c.4 0 .78.16 1.06.44l8.1 8.1c.6.6.6 1.55 0 2.15l-5.07 5.07a1.52 1.52 0 0 1-2.15 0l-8.1-8.1A1.5 1.5 0 0 1 4 10.6V5.5z"/><circle cx="8.1" cy="8.1" r="1.35" fill="currentColor"/></svg><span>标签</span></button>
+          </div>
+          <div class="row"><button class="reveal">显示答案</button></div>
+        </div>
+      </div>
+      <div class="panel mobile">
+        <div class="snippet">
+          <div class="stats">复习 <b>3</b> 次 · 遗忘 <b>0</b> 次 · 上次 <b>--</b></div>
+          <div class="path">优先/真正的高手都是不动脑子的</div>
+          <div class="qa"><b>Q：什么是"内耗"？</b><div class="a hidden-blur">A：内耗 = 大脑喧宾夺主——限制身体，制造自我对抗。</div></div>
+        </div>
+        <div class="footer">
+          <div class="row merged">
+            <button class="m nav">← 上一步</button>
+            <button class="m nav">稍后学</button>
+            <button class="m tool"><svg viewBox="0 0 24 24" width="13" height="13"><path fill="currentColor" d="M20.7 14.3A8.6 8.6 0 0 1 9.7 3.3 8.6 8.6 0 1 0 20.7 14.3z"/></svg><span>埋藏</span></button>
+            <button class="m tool"><svg viewBox="0 0 24 24" width="13" height="13"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M4 5.5A1.5 1.5 0 0 1 5.5 4h5.1c.4 0 .78.16 1.06.44l8.1 8.1c.6.6.6 1.55 0 2.15l-5.07 5.07a1.52 1.52 0 0 1-2.15 0l-8.1-8.1A1.5 1.5 0 0 1 4 10.6V5.5z"/><circle cx="8.1" cy="8.1" r="1.35" fill="currentColor"/></svg><span>标签</span></button>
+          </div>
+          <div class="row"><button class="reveal">显示答案</button></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</div>
+<script>
+  (function () {
+    var v = new URLSearchParams(location.search).get("v");
+    if (!v) return;
+    document.querySelectorAll(".variant").forEach(function (sec) {
+      if (sec.getAttribute("data-v") !== v) sec.remove();
+    });
+  })();
+</script>
+</body>
+</html>

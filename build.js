@@ -19,13 +19,14 @@ var ENTRY = "./main";
 
 var BANNER = [
     "/**",
-    " * 闪卡小助手（ZY）v24.0.0 —— 本文件由 build.js 从 src/ 模块打包生成，请勿直接修改！",
+    " * 闪卡小助手（ZY）v28.0.4 —— 本文件由 build.js 从 src/ 模块打包生成，请勿直接修改！",
     " * 源码结构：src/main.js（入口/生命周期）、src/common.js（公共常量）、",
     " *           src/core/mode.js（模式探测）、src/core/api.js（Flashcard V2 接口层）、",
     " *           src/core/render.js（V2 渲染模型 → DOM）、",
     " *           src/data.js（拉卡统计）、src/review.js（复习面板）、src/manage.js（闪卡管理面板）、",
     " *           src/settings.js（设置/面包屑）、src/ui.js（悬浮球/筛选/Dock）、src/overdue.js（逾期重学）、",
-    " *           src/conflicts.js（内核实体冲突兜底）、src/workspace.js（工作空间切换：胶囊/Alt+W）",
+    " *           src/conflicts.js（内核实体冲突兜底）、src/workspace.js（工作空间切换：胶囊/Alt+W）、",
+    " *           src/make.js（制卡入口：Alt+K 命令 + 块图标菜单）",
     " * 改代码：改 src/ 下对应模块 → 在插件目录执行 node build.js → node --check index.js 验证",
     " *",
     " * 内核适配：思源 3.9 起闪卡底层换成 Flashcard V2，旧 /api/riff/* 退化为兼容投影层。",
@@ -37,9 +38,10 @@ var BANNER = [
     " *   旧内核（<3.9）自动走原 /api/riff 路径，行为不变。",
     " *",
     " * 悬浮球交互：",
-    " *   单击 → 「选择复习范围」面板（按文档 / 按标签双页签，支持置顶与拖动排序），已打开则收起",
+    " *   单击 → 「选择复习范围」面板（只按标签选，支持置顶与拖动排序），已打开则收起",
     " *   选择 → 数据驱动复习（PC: 右侧页签；移动端: 自研全屏面板）",
     " *   Alt+F（PC）→ 复习当前打开的文档",
+    " *   Alt+K（PC）→ 制卡：光标所在块 / 选中块一键做成「块闪卡」（块图标菜单也有一级入口）",
     " *   编辑器面包屑「复习当前文档」图标按钮（新版思源 3.8.2+ 的 addBreadcrumbButton 插件 API；旧版静默跳过）",
     " *   Dock 栏（左下，闪卡图标）→ 常驻「闪卡筛选」面板（与悬浮球同款筛选 UI，点选条目直接复习，Dock 保持开启）",
     " *   其他插件可调用 openReviewPanel() 切换复习面板（如「胶囊启动器」）",
@@ -85,7 +87,8 @@ function collect(id, mods, order) {
     var src = readModule(key);
     mods[key] = src;
     order.push(key);
-    var re = /require\("(\.\/[A-Za-z0-9_\/-]+)"\)/g;
+    // 同时认 "./x" 与 "../x"：子目录模块（core/）引用根目录的公共模块要用 ".."
+    var re = /require\("(\.\.?\/[A-Za-z0-9_\/.-]+)"\)/g;
     var m;
     while ((m = re.exec(src))) {
         collect(resolveDep(key, m[1]), mods, order);
@@ -108,12 +111,13 @@ for (var i = 0; i < order.length; i++) {
     parts.push("    };");
 }
 parts.push("    var __cache = {};");
-parts.push("    // 相对依赖按调用方所在目录解析：\"./core/api\" 里的 require(\"./render\") → \"./core/render\"");
+parts.push("    // 相对依赖按调用方所在目录解析：\"./core/api\" 里的 require(\"./render\") → \"./core/render\"，");
+parts.push("    // \"./core/api\" 里的 require(\"../common\") → \"./common\"（与 Node 侧 resolveDep 同一套规则）");
 parts.push("    function __norm(fromId, dep) {");
-parts.push("        if (dep.slice(0, 2) !== \"./\") { return dep; }");
+parts.push("        if (dep.slice(0, 1) !== \".\") { return dep; }");
 parts.push("        var slash = fromId.lastIndexOf(\"/\");");
 parts.push("        var dir = slash > 0 ? fromId.slice(0, slash) : \"\";");
-parts.push("        var parts = ((dir ? dir + \"/\" : \"\") + dep.slice(2)).split(\"/\");");
+parts.push("        var parts = ((dir ? dir + \"/\" : \"\") + dep).split(\"/\");");
 parts.push("        var out = [];");
 parts.push("        for (var i = 0; i < parts.length; i++) {");
 parts.push("            var p = parts[i];");

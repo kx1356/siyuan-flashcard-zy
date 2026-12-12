@@ -32,15 +32,31 @@ function uniqByCard(list) {
     return out;
 }
 
+/**
+ * 内核条目是否「能复习的活卡」。
+ * 源块被删掉的卡会变成 generationStatus / sourceStatus = "orphaned"（这时 sourceAvailable
+ * 为 false、sourceRootID 缺失），被清理的卡是 "deleted" —— 两者都没内容可复习，
+ * 在「漏卡」判断里必须排除，否则每次打开复习都会劝用户去收一堆收不回来的卡。
+ */
+function isLiveEntry(entry) {
+    var c = (entry && entry.card) || {};
+    var gs = c.generationStatus;
+    if (gs && gs !== "active") return false;
+    if (entry && entry.sourceStatus && entry.sourceStatus !== "active") return false;
+    if (entry && entry.sourceAvailable === false) return false;
+    return true;
+}
+
 /** V2 reviewState → 插件内部卡片结构（字段与旧 /api/riff 返回保持同形） */
 function toCard(entry, set) {
     var c = (entry && entry.card) || {};
     var st = (entry && entry.reviewState) || {};
     var due = Number(st.due) || 0;
     var sched = Number(st.scheduledDays) || 0;
-    // V2 的 reviewState 没有 lastReview：FSRS 语义下 due = lastReview + scheduledDays，反推近似值。
-    // 新卡（无排期）按 0 处理，统计条显示 "--" 与旧行为一致。
-    var lastReview = (sched > 0 && due > 0) ? Math.max(0, due - sched * 86400000) : 0;
+    // 直接用内核给的 lastReview（ReviewStateSnapshot 里就有，omitempty）。
+    // 旧实现按 due - scheduledDays×86400000 反推：学习阶段的卡 scheduledDays = 0
+    // → 反推出 0 → 统计条「上次」永远显示 "--"，且跨夏令时会偏一小时。
+    var lastReview = Number(st.lastReview) || 0;
     return {
         cardID: c.id,
         blockID: entry.sourceRootID || "",   // 精确块 ID 在渲染时由 renderModel.references 回填
@@ -59,6 +75,9 @@ function toCard(entry, set) {
         nextDues: {},                        // 渲染时由 getRenderModel.ratingIntervals 填
         suspended: !!st.suspended,
         buriedUntil: Number(st.buriedUntil) || 0,
+        // 与内核 isStudyEligible 同一口径所需的两项（见 common.isDueCard）
+        effectivePriority: entry.effectivePriority || "unset",
+        generationStatus: c.generationStatus || "active",
         flag: Number(c.flag) || 0,
         editLater: c.editLater || null,      // {note, updatedAt}；null 表示未标记待编辑
         sourceID: c.sourceID || "",
@@ -88,9 +107,10 @@ module.exports = {
                 if (!c || !c.sourceNotebookID) return;
                 var a = agg[c.sourceNotebookID] || (agg[c.sourceNotebookID] = { cards: 0, due: 0, nw: 0 });
                 a.cards++;
-                if (c.suspended) return;
-                if (c.stateName === "new") { a.due++; a.nw++; }
-                else if (c.due && c.due <= now) { a.due++; }
+                // 到期口径统一走 C.isDueCard（暂停 / 埋藏中 / paused 优先级 / 待编辑都不算）
+                if (!C.isDueCard(c, now)) return;
+                a.due++;
+                if (c.stateName === "new") { a.nw++; }
             });
             var ids = Object.keys(agg);
             if (!ids.length) return [];
@@ -273,12 +293,182 @@ module.exports = {
                     list.push(toCard(raw[j], sets[i]));
                 }
             }
+            // 兜底：把「没挂到任何复习集」的卡补进全量列表（见 _v2UnassignedRaw 说明）。
+            // 差集按 cardID 做：同属多个集合的卡在 list 里会出现多次，补进来的只留一条，
+            // 且 reviewSetID 为空、noSet=true，调用方可据此区分「未归属」。
+            var seen = {};
+            for (var k = 0; k < list.length; k++) {
+                if (list[k] && list[k].cardID) { seen[list[k].cardID] = 1; }
+            }
+            var stray = await self._v2UnassignedRaw(now, seen);
+            for (var m = 0; m < stray.length; m++) {
+                if (seen[stray[m].cardID]) { continue; }
+                seen[stray[m].cardID] = 1;
+                list.push(stray[m]);
+            }
             v2Cache = { at: Date.now(), list: list, inflight: null };
             return list;
         })();
 
         v2Cache.inflight = p;
         return p;
+    },
+
+    /**
+     * 「不挂在任何复习集上」的卡（queryCards 全量，插件结构 + noSet 标记）。
+     *
+     * 为什么必须单独拉：内核的 previewReviewSet 只会返回**属于该集合**的卡。
+     * 而思源 3.9-beta 的「块闪卡 / 快速制卡」只写 cardSourceRef / cardSource /
+     * card / reviewState 四条实体，**不写 reviewSetMembership**——这类卡在任何
+     * previewReviewSet 里都不可见，只按复习集拼接会让它们整批消失，用户看到的就是
+     * 「明明制了卡却提示没有待复习的闪卡」（2026-12-04 实测：4 张新卡全部如此）。
+     *
+     * 两步走，正常情况零额外开销：
+     *   ① 差集：全量卡 minus 各集合 preview 能看到的卡（调用方传入 seen 集合）。差集为空直接返回，
+     *      不需要查归属表。
+     *   ② 只有候选非空时才拉 reviewSetMembership 索引，剔掉「用户主动 exclude」的卡——
+     *      它们同样不在 preview 里，但那是用户有意排除，不是漏卡，不能重新塞回队列。
+     *
+     * 查询语法说明：ver 1 没有 match-all 操作符（空 root 会回 unsupported operator），
+     * `suspended = true 或 false` 是实测可行的恒真写法，与闪卡管理面板 _mgFetch 同源。
+     * 任何异常都静默返回空数组：宁可退回旧行为，也不能让整条拉卡链失败。
+     *
+     * @param {number} now 时间基准
+     * @param {Object} seen 已由 previewReviewSet 覆盖的 cardID 集合（可省略）
+     */
+    _v2UnassignedRaw: async function (now, seen) {
+        if ((await MODE.get()) !== MODE.V2) return [];
+        var out = [];
+        try {
+            var res = await api.queryCards({
+                version: 1,
+                root: {
+                    operator: "or",
+                    children: [
+                        { operator: "predicate", field: "suspended", comparator: "equal", value: false },
+                        { operator: "predicate", field: "suspended", comparator: "equal", value: true }
+                    ]
+                }
+            }, {
+                now: now || Date.now(),
+                limit: 20000,              // 与闪卡管理面板同一量级；内核硬保护值
+                includeInactive: false,
+                includeSuspended: true,
+                includeBuried: true,
+                includePaused: true
+            });
+            if (!res || res.code !== 0 || !res.data || !res.data.cards) return [];
+            var covered = seen || {};
+            var cand = [];
+            var candSeen = {};
+            res.data.cards.forEach(function (entry) {
+                if (!entry || !entry.card || !entry.card.id) return;
+                // 只看「能复习的活卡」：源块已被删的 orphaned 卡（generationStatus /
+                // sourceStatus = orphaned）与已删卡（deleted）本身就没内容可复习，
+                // 它们没归属是应该的，不能混进「漏卡」候选里反复打扰用户。
+                if (!isLiveEntry(entry)) return;
+                if (covered[entry.card.id] || candSeen[entry.card.id]) return;
+                candSeen[entry.card.id] = 1;
+                cand.push(entry);
+            });
+            if (!cand.length) return [];   // 没有差集：不查归属表
+
+            // ② 剔掉「明确 exclude」的卡：它们不在 preview 是用户主动排除的结果
+            var memIdx = {};
+            try { memIdx = api.membershipIndex(await api.memberships()); } catch (e) { memIdx = {}; }
+            cand.forEach(function (entry) {
+                var id = entry.card.id;
+                var mem = memIdx[id];
+                if (!mem) {
+                    // 完全没有归属记录 = 真正的孤儿卡
+                } else if (Object.keys(mem.include || {}).length) {
+                    // 有 include 却不在 preview：属于「该集合已失效/被移出其它集合」等边界，
+                    // 不当作漏卡插入，避免把不该出现的卡塞进队列
+                    return;
+                } else {
+                    // 只有 exclude：用户主动排除，保留排除语义
+                    return;
+                }
+                var c = toCard(entry, null);
+                c.noSet = true;
+                out.push(c);
+            });
+            return out;
+        } catch (e) {
+            return [];
+        }
+    },
+
+    /**
+     * 本范围内「存在但未加入任何复习集」的到期卡。
+     * 只对 all / notebook / doc / tag 四类范围有意义：deck 是按集合取的，
+     * 未归属的卡属性上就不属于任何集合，不该混进来。
+     * @return {Promise<Array>} 卡片数组（可直接喂 _adoptUnassigned）
+     */
+    _v2UnassignedCards: async function (cardType, id) {
+        if ((await MODE.get()) !== MODE.V2) return [];
+        var all = await this._v2AllCards();
+        var now = Date.now();
+        var scope = null;
+        if (cardType === "tag" && id) { scope = await this._v2TagRoots(id); }
+        if (cardType === "deck" || cardType === "ftag") { return []; }
+
+        var out = [];
+        var seen = {};
+        for (var i = 0; i < all.length; i++) {
+            var c = all[i];
+            if (!c || !c.cardID || !c.noSet || seen[c.cardID]) continue;
+            if (cardType === "doc" && c.sourceRootID !== id) continue;
+            if (cardType === "notebook" && c.sourceNotebookID !== id) continue;
+            if (cardType === "tag" && !(scope && scope[c.sourceRootID])) continue;
+            if (!C.isDueCard(c, now)) continue;
+            seen[c.cardID] = 1;
+            out.push(c);
+        }
+        return out;
+    },
+
+    /** 未归属卡要加入的默认复习集：上次用过的 → 内置集 → 第一个 */
+    _defaultReviewSetForAdopt: async function () {
+        var sets = await this._v2ReviewSets();
+        if (!sets || !sets.length) return null;
+        var i;
+        for (i = 0; i < sets.length; i++) {
+            if (this._collectDeckID && sets[i].id === this._collectDeckID) return sets[i];
+        }
+        for (i = 0; i < sets.length; i++) {
+            if (sets[i].legacyDeckID) return sets[i];
+        }
+        return sets[0];
+    },
+
+    /**
+     * 把一批未归属卡挂到某个复习集（批量 include，200 张一片）。
+     * 成功后清缓存，并把该集合记为「上次用过」，下次一键入口直接命中。
+     * @return {Promise<number>} 实际提交成功的张数
+     */
+    _adoptUnassigned: async function (cards, set) {
+        var ids = [];
+        var seen = {};
+        (cards || []).forEach(function (c) {
+            if (c && c.cardID && !seen[c.cardID]) { seen[c.cardID] = 1; ids.push(c.cardID); }
+        });
+        if (!ids.length || !set || !set.id) return 0;
+        var done = 0;
+        for (var i = 0; i < ids.length; i += 200) {
+            var chunk = ids.slice(i, i + 200);
+            try {
+                var res = await api.setMemberships({ reviewSetID: set.id, cardIDs: chunk, mode: "include" });
+                if (res && res.code === 0) { done += chunk.length; }
+            } catch (e) { /* 单批失败不影响其它批 */ }
+        }
+        if (done) {
+            this._collectDeckID = set.id;
+            this._saveSettings();
+            this._invalidateV2Cards();
+            this._invalidateTagsCache();
+        }
+        return done;
     },
 
     /** 标签 → 文档 ID 集合（复用 _getTagDocs 的 SQL，不依赖卡片数据） */
@@ -314,6 +504,7 @@ module.exports = {
         var cards = [];
         var newCnt = 0;
         var suspended = 0;
+        var buried = 0;
         var seen = {};
         for (var i = 0; i < all.length; i++) {
             var c = all[i];
@@ -329,9 +520,13 @@ module.exports = {
                 var onSource = (c.sourceTagIDs || []).indexOf(id) >= 0;
                 if (!onCard && !onSource) continue;
             }
-            if (c.suspended) { suspended++; continue; }      // 暂停卡不进正常复习
-            // 到期判定：新卡无排期；有排期看 due
-            if (c.stateName !== "new" && (!c.due || c.due > now)) continue;
+            // 到期口径统一走 C.isDueCard：暂停 / 埋藏中 / paused 优先级 / 待编辑都不可复习
+            if (!C.isDueCard(c, now)) {
+                // 仅用于空队列提示，帮用户搞清楚「卡去哪了」
+                if (c.suspended) suspended++;
+                else if ((c.buriedUntil || 0) > now) buried++;
+                continue;
+            }
             seen[c.cardID] = 1;
             cards.push(c);
             if (c.state === 0) newCnt++;
@@ -342,7 +537,8 @@ module.exports = {
             unreviewedCount: cards.length,
             unreviewedNewCardCount: newCnt,
             unreviewedOldCardCount: cards.length - newCnt,
-            suspendedCount: suspended
+            suspendedCount: suspended,
+            buriedCount: buried
         };
     },
 
@@ -414,7 +610,7 @@ module.exports = {
             var nb = nbMap[c.sourceNotebookID] || (nbMap[c.sourceNotebookID] = {
                 id: c.sourceNotebookID, cards: 0, due: 0, docs: {}
             });
-            var isDue = !c.suspended && (c.stateName === "new" || (c.due && c.due <= now));
+            var isDue = C.isDueCard(c, now);
             nb.cards++;
             if (isDue) nb.due++;
             if (!c.sourceRootID) return;
@@ -511,7 +707,7 @@ module.exports = {
             (c.cardTagIDs || []).forEach(function (id) { hit[id] = 1; });
             (c.sourceTagIDs || []).forEach(function (id) { hit[id] = 1; });
             if (!Object.keys(hit).length) return;
-            var isDue = !c.suspended && (c.stateName === "new" || (c.due && c.due <= now));
+            var isDue = C.isDueCard(c, now);
             Object.keys(hit).forEach(function (id) {
                 if (!agg[id]) return;
                 agg[id].cards++;
@@ -532,9 +728,117 @@ module.exports = {
         });
     },
 
+    /**
+     * 单张卡的「所属标签」（复习界面统计条第三行用）。
+     * ① 闪卡标签：cardTagIDs ∪ sourceTagIDs，名字走 api.tags()（结果缓存在 _flashTagNames）。
+     * ② 笔记标签：卡块与来源文档的 blocks.tag（#xx#），一次 SQL 拿两个块。
+     * 同名去重且闪卡优先——两套标签撞名时只留一个，避免「优先」出现两枚同色系却不同色的 chip。
+     * @return {Promise<Array<{kind:"flash"|"note", name:string}>>}
+     */
+    _cardTags: async function (card) {
+        var out = [];
+        if (!card) return out;
+        var seen = {};
+        var self = this;
+
+        var ids = [];
+        (card.cardTagIDs || []).forEach(function (id) { if (id) ids.push(id); });
+        (card.sourceTagIDs || []).forEach(function (id) { if (id) ids.push(id); });
+        if (ids.length) {
+            try {
+                if (!this._flashTagNames) {
+                    var map = {};
+                    var list = await api.tags();
+                    (list || []).forEach(function (t) { map[t.id] = t.name; });
+                    this._flashTagNames = map;
+                }
+                ids.forEach(function (id) {
+                    var nm = self._flashTagNames[id];
+                    if (nm && !seen[nm]) { seen[nm] = 1; out.push({ kind: "flash", name: nm }); }
+                });
+            } catch (e) { /* 取名失败就只显示笔记标签，不影响复习 */ }
+        }
+
+        var blockIDs = [];
+        if (card.blockID) blockIDs.push(card.blockID);
+        if (card.sourceRootID && card.sourceRootID !== card.blockID) blockIDs.push(card.sourceRootID);
+        if (blockIDs.length) {
+            try {
+                // 整轮预取已完成就直接读表，避免每切一张卡打一次 SQL（一轮 255 张 = 255 次）
+                if (!this._tagMap) {
+                    this._tagPrefetch = this._tagPrefetch || this._prefetchCardTags(this._cards);
+                    try { await this._tagPrefetch; } catch (e) { /* 预取失败走单查 */ }
+                }
+                if (this._tagMap) {
+                    blockIDs.forEach(function (id) {
+                        (self._tagMap[id] || []).forEach(function (nm) {
+                            if (nm && !seen[nm]) { seen[nm] = 1; out.push({ kind: "note", name: nm }); }
+                        });
+                    });
+                } else {
+                    var inClause = blockIDs.map(function (x) { return "'" + self._sqlEsc(x) + "'"; }).join(",");
+                    var res = await fetchSyncPost("/api/query/sql", {
+                        stmt: "SELECT tag FROM blocks WHERE id IN (" + inClause + ") LIMIT " + blockIDs.length
+                    });
+                    var rows = (res && res.code === 0 && res.data) ? res.data : [];
+                    rows.forEach(function (b) {
+                        String((b && b.tag) || "").replace(/#([^#]+)#/g, function (_, nm) {
+                            nm = String(nm || "").trim();
+                            if (nm && !seen[nm]) { seen[nm] = 1; out.push({ kind: "note", name: nm }); }
+                            return "";
+                        });
+                    });
+                }
+            } catch (e) { /* 查不到就空着 */ }
+        }
+        return out;
+    },
+
+    /**
+     * 整轮预取笔记标签：把本轮所有卡片的 blockID + sourceRootID 分块查掉，存 _tagMap。
+     * 一轮 255 张卡各自查一次 SQL 太浪费，这里按 SQL_IN_CHUNK 分片、并发 2，通常 1~2 个请求搞定。
+     * 只缓存"有查到的块"，没标签的块不入表（_tagMap 里查不到就是没标签）。
+     */
+    _prefetchCardTags: function (cards) {
+        var self = this;
+        var list = cards || this._cards || [];
+        var seen = {}, ids = [];
+        list.forEach(function (c) {
+            if (!c) return;
+            [c.blockID, c.sourceRootID].forEach(function (id) {
+                if (id && !seen[id]) { seen[id] = 1; ids.push(id); }
+            });
+        });
+        // 没有可预取的 id（还没拿到本轮卡片）：保持 _tagMap 为 null，让调用方走单查，
+        // 绝不能在这里置成 {}——那会让后续所有卡都读到空表、显示成"没有标签"
+        if (!ids.length) { return Promise.resolve(0); }
+        var map = {};
+        var chunks = [];
+        for (var i = 0; i < ids.length; i += SQL_IN_CHUNK) { chunks.push(ids.slice(i, i + SQL_IN_CHUNK)); }
+        return this._mapLimit(chunks, 2, function (slice) {
+            var inClause = slice.map(function (x) { return "'" + self._sqlEsc(x) + "'"; }).join(",");
+            return fetchSyncPost("/api/query/sql", {
+                stmt: "SELECT id, tag FROM blocks WHERE id IN (" + inClause + ") LIMIT " + slice.length
+            }).then(function (r) {
+                ((r && r.data) || []).forEach(function (b) {
+                    if (!b || !b.id || !b.tag) return;
+                    var names = [];
+                    String(b.tag).replace(/#([^#]+)#/g, function (_, nm) {
+                        nm = String(nm || "").trim();
+                        if (nm) { names.push(nm); }
+                        return "";
+                    });
+                    if (names.length) { map[b.id] = names; }
+                });
+            }).catch(function () { /* 单片失败：这些块走单查兜底 */ });
+        }).then(function () {
+            self._tagMap = map;
+            return ids.length;
+        });
+    },
+
     /** V2 下让缓存失效（评分/删除/改期后调用） */
-    _invalidateV2Cards: function () {
-        v2Cache = { at: 0, list: null, inflight: null };
+    _invalidateV2Cards: function () {        v2Cache = { at: 0, list: null, inflight: null };
     },
 
     /**

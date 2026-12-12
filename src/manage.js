@@ -15,8 +15,8 @@
  *   而全库卡片正文都来自同一个块（variantKey = legacy-quick，正反面是同一块），
  *   所以一次 queryCards 足够，切筛选项/翻页零请求。
  *
- * 动作全部走内核：manageCards(suspend/resume/bury/unbury/reset/setDue)、
- * riff/removeRiffCards（删卡）、setReviewSetMemberships（加入复习集）。
+ * 动作全部走内核：manageCards(suspend/resume/bury/unbury/reset/setDue/remove)、
+ * setReviewSetMemberships（加入复习集）。删除按卡片 ID，不连带同源的其它变体。
  */
 var api = require("./core/api");
 var C = require("./common");
@@ -37,7 +37,8 @@ var STATUS_DEF = [
     { id: "new", name: "新卡" },
     { id: "learning", name: "学习中" },
     { id: "suspended", name: "已暂停" },
-    { id: "flag", name: "疑难" }
+    { id: "flag", name: "疑难" },
+    { id: "noset", name: "未归属" }
 ];
 
 var SORTS = [
@@ -121,7 +122,7 @@ module.exports = {
             q: "",
             sort: "due",
             dir: 1,
-            group: false,
+            group: true,
             page: 1,
             docNames: {},
             built: false,
@@ -160,7 +161,8 @@ module.exports = {
             { id: "due", name: "今日到期" },
             { id: "new", name: "新卡积压" },
             { id: "learning", name: "学习中" },
-            { id: "suspended", name: "已暂停" }
+            { id: "suspended", name: "已暂停" },
+            { id: "noset", name: "未归属" }
         ].map(function (k) {
             return '<button class="fqa-mg-kpi" data-st="' + k.id + '">' +
                 '<span>' + k.name + '</span>' +
@@ -187,7 +189,7 @@ module.exports = {
                     '</label>' +
                     '<div class="fqa-mg-chips">' + chips + '</div>' +
                     '<span class="fqa-mg-sp"></span>' +
-                    '<button class="fqa-mg-sort" data-act="group">按来源分组</button>' +
+                    '<button class="fqa-mg-sort" data-act="group">按卡源分组</button>' +
                     '<button class="fqa-mg-sort" data-act="sort">排序：到期 ↑</button>' +
                 '</div>' +
                 '<div class="fqa-mg-kpis">' + kpis + '</div>' +
@@ -231,15 +233,36 @@ module.exports = {
         if (!res || res.code !== 0 || !res.data) {
             return { error: (res && res.msg) || "拉取卡片失败" };
         }
-        return { list: res.data.cards || [] };
+        // 归属索引：判断哪些卡没进任何复习集（思源 3.9-beta 的块闪卡不写归属，
+        // 这批卡在复习队列里永远不可见，管理面板必须给它们一个入口）。
+        // memOk=false 表示归属表没拿到（接口报错）：此时一律视为「已归属」，
+        // 宁可漏报也不能把整个卡库都标成「未归属」。
+        var memIdx = {};
+        var memOk = false;
+        try {
+            memIdx = api.membershipIndex(await api.memberships());
+            memOk = true;
+        } catch (e) { memIdx = {}; memOk = false; }
+        return { list: res.data.cards || [], memIdx: memIdx, memOk: memOk };
     },
 
     /** 内核条目 → 面板行（同时保持 review 面板能直接吃的卡片结构） */
-    _mgToRow: function (it) {
+    _mgToRow: function (it, memIdx, memOk) {
         var c = (it && it.card) || {};
         var st = (it && it.reviewState) || {};
         var sched = Number(st.scheduledDays) || 0;
         var due = Number(st.due) || 0;
+        var mem = (memIdx && c.id && memIdx[c.id]) || null;
+        // 未归属 = 归属表里连一条记录都没有（真正的漏卡，思源 3.9-beta 的制卡缺陷）。
+        // 有记录的一律不算：include 是在队列里；只有 exclude 是用户主动排除了该集合，
+        // 属于「用户的意思」，不能当漏卡再塞回去（与 data.js _v2UnassignedRaw 同口径）。
+        // 另两类一律不算：源块已删（generationStatus / sourceStatus = orphaned）与已删卡
+        // （deleted）——它们本来就没内容可复习，标出来只会诱导用户去「赎回」收不回的卡。
+        // memOk === false（归属表没拉到）时按「已归属」处理，避免整库误报未归属。
+        var gen = c.generationStatus || "";
+        var deadSource = gen === "orphaned" || gen === "deleted" ||
+            (it && it.sourceStatus && it.sourceStatus !== "active") || it.sourceAvailable === false;
+        var noSet = memOk === false ? false : (!mem && !deadSource);
         return {
             cardID: c.id,
             blockID: it.sourceBlockID || "",     // 精确块：queryCards 直接给，不用再问渲染模型
@@ -249,7 +272,7 @@ module.exports = {
             stateName: st.state || "new",
             reps: Number(st.reps) || 0,
             lapses: Number(st.lapses) || 0,
-            lastReview: (sched > 0 && due > 0) ? Math.max(0, due - sched * 86400000) : 0,
+            lastReview: Number(st.lastReview) || 0,   // 内核直接给 lastReview，不再按 due-间隔 反推
             due: due,
             scheduledDays: sched,
             stability: Number(st.stability) || 0,
@@ -257,6 +280,9 @@ module.exports = {
             nextDues: {},
             suspended: !!st.suspended,
             buriedUntil: Number(st.buriedUntil) || 0,
+            // isDueCard 要用：paused 优先级的卡不可复习
+            effectivePriority: it.effectivePriority || "unset",
+            generationStatus: c.generationStatus || "active",
             flag: Number(c.flag) || 0,
             editLater: c.editLater || null,
             createdAt: Number(c.createdAt) || 0,
@@ -271,7 +297,8 @@ module.exports = {
             variantKey: c.variantKey || "",
             _v2: true,
             _title: cleanText(it.sourceTitle),
-            _gone: it.sourceAvailable === false
+            _gone: it.sourceAvailable === false,
+            _noSet: noSet
         };
     },
 
@@ -301,13 +328,19 @@ module.exports = {
         var seen = {};
         var rows = [];
         got.list.forEach(function (it) {
-            var row = self._mgToRow(it);
+            var row = self._mgToRow(it, got.memIdx, got.memOk);
             if (!row.cardID || seen[row.cardID]) { return; }
             seen[row.cardID] = 1;
             rows.push(row);
         });
         st.rows = rows;
         st.built = true;
+
+        // 发现未归属卡就提一句，别让用户以为卡丢了
+        var noSet = rows.filter(function (r) { return r._noSet; }).length;
+        if (noSet > 0) {
+            showMessage("有 " + noSet + " 张卡没加入任何复习集（不会出现在复习队列），可在「未归属」里批量加入", 3600);
+        }
 
         // 文档名（来源行要显示人话，而不是 /xxx/yyy.sy）
         var ids = {};
@@ -323,6 +356,16 @@ module.exports = {
         this._mgRender();
     },
 
+    /** 正向 / 反向 / 挖空。旧的块闪卡 variantKey 是 legacy-quick，不额外标。 */
+    _mgVariant: function (row) {
+        var k = String((row && row.variantKey) || "").toLowerCase();
+        if (!k || k === "legacy-quick") return "";
+        if (k.indexOf("reverse") >= 0) return "反向";
+        if (k.indexOf("forward") >= 0) return "正向";
+        if (k.indexOf("cloze") >= 0 || k.indexOf("occlusion") >= 0 || k.indexOf("group") >= 0) return "挖空";
+        return "";
+    },
+
     _mgDocName: function (row) {
         var st = this._mg;
         var name = (st && st.docNames && st.docNames[row.sourceRootID]) || "";
@@ -336,18 +379,19 @@ module.exports = {
 
     _mgMatchStatus: function (row, now) {
         switch (this._mg.status) {
-        case "due": return !row.suspended && !row._gone && (row.stateName === "new" || (row.due > 0 && row.due <= now));
+        case "due": return !row._gone && C.isDueCard(row, now);
         case "new": return row.stateName === "new";
         case "learning": return row.stateName === "learning" || row.stateName === "relearning";
         case "suspended": return row.suspended;
         case "flag": return row.flag > 0;
+        case "noset": return !!row._noSet;
         default: return true;
         }
     },
 
     _mgCounts: function () {
         var now = Date.now();
-        var out = { all: 0, due: 0, new: 0, learning: 0, suspended: 0, flag: 0 };
+        var out = { all: 0, due: 0, new: 0, learning: 0, suspended: 0, flag: 0, noset: 0 };
         var st = this._mg;
         (st.rows || []).forEach(function (row) {
             out.all++;
@@ -355,7 +399,8 @@ module.exports = {
             if (row.stateName === "new") { out.new++; }
             if (row.stateName === "learning" || row.stateName === "relearning") { out.learning++; }
             if (row.flag > 0) { out.flag++; }
-            if (!row.suspended && !row._gone && (row.stateName === "new" || (row.due > 0 && row.due <= now))) { out.due++; }
+            if (row._noSet) { out.noset++; }
+            if (!row._gone && C.isDueCard(row, now)) { out.due++; }
         });
         return out;
     },
@@ -424,7 +469,7 @@ module.exports = {
         dlg.querySelectorAll(".fqa-mg-kpi").forEach(function (el) {
             el.classList.toggle("is-on", el.getAttribute("data-st") === st.status);
         });
-        ["due", "new", "learning", "suspended"].forEach(function (k) {
+        ["due", "new", "learning", "suspended", "noset"].forEach(function (k) {
             var el = dlg.querySelector('[data-kpi="' + k + '"]');
             if (el) { el.textContent = counts[k]; }
         });
@@ -457,14 +502,19 @@ module.exports = {
             var groups = {};
             var order = [];
             view.forEach(function (row) {
-                var key = row.sourceRootID || "?";
-                if (!groups[key]) { groups[key] = { name: this._mgDocName(row), rows: [] }; order.push(key); }
+                var key = row.sourceID || row.cardID || "?";
+                if (!groups[key]) {
+                    var title = row._title || this._mgDocName(row);
+                    groups[key] = { name: title, doc: this._mgDocName(row), rows: [] };
+                    order.push(key);
+                }
                 groups[key].rows.push(row);
             }, this);
             order.sort(function (a, b) { return groups[a].name > groups[b].name ? 1 : -1; });
             order.forEach(function (key) {
-                flat.push({ group: groups[key].name, count: groups[key].rows.length });
-                groups[key].rows.forEach(function (r) { flat.push({ row: r }); });
+                var g = groups[key];
+                flat.push({ group: g.name, doc: g.doc, count: g.rows.length });
+                g.rows.forEach(function (r) { flat.push({ row: r }); });
             });
         } else {
             view.forEach(function (r) { flat.push({ row: r }); });
@@ -475,7 +525,11 @@ module.exports = {
         for (var i = 0; i < flat.length && i < limit; i++) {
             var item = flat[i];
             if (item.row) { html.push(this._mgRowHtml(item.row, now, i)); }
-            else { html.push('<div class="fqa-mg-group"><span>' + this._esc(item.group) + '</span><b>' + item.count + ' 张</b></div>'); }
+            else {
+                html.push('<div class="fqa-mg-group"><span class="fqa-mg-gname">' + this._esc(item.group) + '</span>' +
+                    (item.doc && item.doc !== item.group ? '<em>' + this._esc(item.doc) + '</em>' : '') +
+                    '<b>' + item.count + ' 张</b></div>');
+            }
         }
         var rest = flat.length - Math.min(flat.length, limit);
         if (rest > 0) {
@@ -512,8 +566,10 @@ module.exports = {
                 '<span class="fqa-mg-bar ' + barClass(row) + '"></span>' +
                 '<div class="fqa-mg-main">' +
                     '<div class="fqa-mg-src">' +
+                        (this._mgVariant(row) ? '<span class="fqa-mg-variant">' + esc(this._mgVariant(row)) + '</span>' : '') +
                         '<span class="fqa-mg-doc">📄 ' + esc(doc) + '</span>' +
                         (row._gone ? '<span class="fqa-mg-gone">卡源已失效</span>' : '') +
+                        (row._noSet ? '<span class="fqa-mg-gone">未归属</span>' : '') +
                     '</div>' +
                     '<div class="fqa-mg-text">' + esc(title) + '</div>' +
                 '</div>' +
@@ -740,7 +796,7 @@ module.exports = {
             click: function () { self._mgManage([row.cardID], "reset", null, "已重置为新卡"); }
         });
         menu.addItem({
-            id: "setDue", icon: "iconClock", label: "设置到期天数…",
+            id: "setDue", icon: "iconClock", label: "设置到期时间…",
             click: function () { self._mgSetDue(row); }
         });
         menu.addSeparator();
@@ -792,28 +848,44 @@ module.exports = {
         try { if (menu.element) { menu.element.style.zIndex = "2200"; } } catch (e) { /* 忽略 */ }
     },
 
-    /** 设置到期天数（内核 setDue 用毫秒时间戳） */
+    /** 设置到期时间（内核 setDue 用毫秒时间戳）。明天 / 三天后 / 七天后保留现在的时分。 */
     _mgSetDue: function (row) {
         var self = this;
-        var html = '<div class="b3-dialog__content"><div class="b3-label__text">距离今天多少天后到期？</div>' +
-            '<div class="fn__hr"></div>' +
-            '<input class="b3-text-field fn__block" id="fqa-mg-due" type="number" min="1" step="1" value="1"></div>' +
+        function pad(n) { return n < 10 ? "0" + n : "" + n; }
+        function stamp(days) {
+            var d = new Date(C.dueAfterDays(Date.now(), days));
+            return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) +
+                "T" + pad(d.getHours()) + ":" + pad(d.getMinutes());
+        }
+        var html = '<div class="b3-dialog__content"><div class="b3-label__text">按本地日历改期，保留现在的时分。</div>' +
+            '<div class="fn__hr"></div><div class="fqa-due-picks" id="fqa-mg-due-picks">' +
+            '<button type="button" class="b3-button" data-days="1">明天</button>' +
+            '<button type="button" class="b3-button b3-button--outline" data-days="3">三天后</button>' +
+            '<button type="button" class="b3-button b3-button--outline" data-days="7">七天后</button></div>' +
+            '<div class="fn__hr"></div><div class="b3-label__text">自选日期时间</div>' +
+            '<input class="b3-text-field fn__block" id="fqa-mg-due" type="datetime-local"></div>' +
             '<div class="b3-dialog__action">' +
             '<button class="b3-button b3-button--cancel" id="fqa-mg-due-cancel">取消</button><div class="fn__space"></div>' +
             '<button class="b3-button b3-button--text" id="fqa-mg-due-ok">确定</button></div>';
-        var dlg = new Dialog({ title: "设置到期时间", content: html, width: isMobile() ? "92vw" : "440px" });
+        var dlg = new Dialog({ title: "设置到期时间", content: html, width: isMobile() ? "92vw" : "520px" });
         dlg.element.classList.add("fqa-dialog");
         dlg.element.style.zIndex = "2300";
         var input = dlg.element.querySelector("#fqa-mg-due");
+        var picks = dlg.element.querySelectorAll("#fqa-mg-due-picks button");
+        if (input) input.value = stamp(1);
+        picks.forEach(function (btn) {
+            btn.addEventListener("click", function () {
+                picks.forEach(function (b) { b.classList.toggle("b3-button--outline", b !== btn); });
+                if (input) input.value = stamp(parseInt(btn.getAttribute("data-days"), 10) || 1);
+            });
+        });
         dlg.element.querySelector("#fqa-mg-due-cancel").addEventListener("click", function () { dlg.destroy(); });
         dlg.element.querySelector("#fqa-mg-due-ok").addEventListener("click", function () {
-            var n = parseInt(input.value, 10);
-            if (!n || n < 1) { showMessage("请输入大于 0 的天数", 2000); return; }
-            var due = dayStart(Date.now()) + n * 86400000;
+            var when = input && input.value ? new Date(input.value).getTime() : 0;
+            if (!when || isNaN(when)) { showMessage("请选择到期时间", 2000); return; }
             dlg.destroy();
-            self._mgManage([row.cardID], "setDue", { due: due }, "已改到 " + n + " 天后");
+            self._mgManage([row.cardID], "setDue", { due: when }, "已设置到期时间");
         });
-        setTimeout(function () { try { input.focus(); input.select(); } catch (e) { /* 忽略 */ } }, 60);
     },
 
     /** 暂停同一卡源派生出的所有卡（本地按 sourceID 归并，不再多打一次接口） */
@@ -840,9 +912,7 @@ module.exports = {
             return;
         }
         if (kind === "bury") {
-            var next = new Date();
-            next.setHours(24, 0, 0, 0);
-            this._mgManage(ids, "bury", { buriedUntil: next.getTime(), reason: "user" },
+            this._mgManage(ids, "bury", { buriedUntil: C.nextLocalDay(), reason: "user" },
                 "已埋藏 " + ids.length + " 张，明天再出现");
             return;
         }
@@ -893,13 +963,13 @@ module.exports = {
         this._mgRender();
     },
 
-    /** 删除确认 → riff/removeRiffCards（V2 删卡必须走这个兼容端点） */
+    /** 删除确认。按卡片 ID 移除，同一卡源上的其它变体留着。 */
     _mgDelete: function (rows) {
         var self = this;
-        var cards = rows.filter(function (r) { return r && r.blockID; });
-        if (!cards.length) { showMessage("这些卡拿不到块 ID，无法删除", 2400); return; }
+        var cards = rows.filter(function (r) { return r && r.cardID; });
+        if (!cards.length) { showMessage("这些卡没有卡片 ID，无法删除", 2400); return; }
         var html = '<div class="b3-dialog__content"><div class="b3-label__text">' +
-            "确定删除选中的 " + cards.length + " 张闪卡？<br><span class='ft__on-surface'>只删卡片，原文不会被改。</span></div></div>" +
+            "确定删除选中的 " + cards.length + " 张闪卡？<br><span class='ft__on-surface'>只删这几张卡，原文和同一卡源上的其它卡都还在。</span></div></div>" +
             '<div class="b3-dialog__action">' +
             '<button class="b3-button b3-button--cancel" id="fqa-mg-del-cancel">取消</button><div class="fn__space"></div>' +
             '<button class="b3-button b3-button--text" id="fqa-mg-del-ok">删除</button></div>';
@@ -909,8 +979,8 @@ module.exports = {
         dlg.element.querySelector("#fqa-mg-del-cancel").addEventListener("click", function () { dlg.destroy(); });
         dlg.element.querySelector("#fqa-mg-del-ok").addEventListener("click", async function () {
             dlg.destroy();
-            var blockIDs = cards.map(function (r) { return r.blockID; });
-            var res = await fetchSyncPost("/api/riff/removeRiffCards", { deckID: "", blockIDs: blockIDs });
+            var cardIDs = cards.map(function (r) { return r.cardID; });
+            var res = await api.manage({ action: "remove", cardIDs: cardIDs });
             if (!res || res.code !== 0) {
                 showMessage("删除失败：" + ((res && res.msg) || "未知错误"), 3000);
                 return;
@@ -977,7 +1047,7 @@ module.exports = {
         var now = Date.now();
         var st = this._mg;
         var due = (st.view.length ? st.view : st.rows).filter(function (r) {
-            return !r.suspended && !r._gone && (r.stateName === "new" || (r.due > 0 && r.due <= now));
+            return !r._gone && C.isDueCard(r, now);
         });
         if (!due.length) { showMessage("当前范围没有到期卡片", 2000); return; }
         this._mgReview(due, "复习到期 " + due.length + " 张");

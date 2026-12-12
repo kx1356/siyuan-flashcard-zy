@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>方案 C · 底部按钮合并（可点击原型）</title>
+<link rel="stylesheet" href="mock.css">
+<style>
+  body { background: #eef0f6; }
+  .proto-head { max-width: 1120px; margin: 26px auto 12px; padding: 0 24px; }
+  .proto-head h1 { margin: 0 0 6px; font-size: 20px; }
+  .proto-head p { margin: 0; font-size: 13px; color: #5f6368; line-height: 1.6; }
+  .proto-bar { max-width: 1120px; margin: 14px auto 0; padding: 0 24px; display: flex; align-items: center; gap: 22px; }
+  .proto-bar .grp { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #5f6368; }
+  .seg { display: inline-flex; background: #e3e6ef; border-radius: 10px; padding: 3px; gap: 2px; }
+  .seg button { border: none; background: transparent; padding: 5px 14px; border-radius: 8px; font-size: 13px; color: #3c4043; cursor: pointer; font-family: inherit; }
+  .seg button.on { background: #fff; box-shadow: 0 1px 3px rgba(28,27,31,.18); color: #1c1b1f; font-weight: 600; }
+  .reset { border: 1px solid #d4d8e4; background: #fff; border-radius: 9px; padding: 6px 14px; font-size: 13px; color: #3c4043; cursor: pointer; font-family: inherit; }
+
+  .stage { max-width: 1120px; margin: 18px auto 60px; padding: 0 24px; display: flex; gap: 28px; align-items: flex-start; }
+  .panel-col { flex: 0 0 auto; }
+  .panel { position: relative; }
+  .panel::before { display: none; }
+  .log { flex: 1 1 auto; min-width: 220px; background: #fff; border-radius: 12px; padding: 14px 16px; box-shadow: 0 2px 10px rgba(28,27,31,.08); }
+  .log h4 { margin: 0 0 8px; font-size: 13px; color: #5f6368; font-weight: 600; }
+  .log ol { margin: 0; padding-left: 20px; font-size: 12.5px; color: #3c4043; line-height: 1.9; }
+  .log li.empty { list-style: none; margin-left: -20px; color: #9aa0ab; }
+
+  /* 复习面板头栏（示意） */
+  .rhead { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; white-space: nowrap; background: linear-gradient(90deg, #4c6ef5, #5a7bf7); color: #fff; padding: 9px 12px; }
+  .rhead .ic { width: 22px; height: 22px; border-radius: 6px; background: #ff9800; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; }
+  .rhead .name { font-size: 14px; font-weight: 700; }
+  .rhead .badge { font-size: 11px; font-weight: 600; color: #f6b73c; background: #fff8; border-radius: 999px; padding: 2px 8px; }
+  .rhead .prog { font-size: 11.5px; background: #fff3; border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
+  .rhead .sp { flex: 1; }
+  .rhead .hact { width: 26px; height: 26px; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; background: #fff2; font-size: 13px; }
+  .panel.mobile .rhead { gap: 5px; padding: 8px 10px; }
+  .panel.mobile .rhead .name { font-size: 13px; }
+  .panel.mobile .rhead .badge { font-size: 10px; padding: 1px 6px; }
+  .panel.mobile .rhead .prog { font-size: 10.5px; padding: 2px 7px; }
+  .panel.mobile .rhead .hact:not(:last-child) { display: none; }
+
+  .snippet { min-height: 118px; }
+  .panel.mobile .snippet { min-height: 96px; }
+  .qa .a { display: none; }
+  .qa .a.show { display: block; }
+
+  .m[disabled] { opacity: .38; }
+
+  .pill-pop { position: absolute; left: 50%; transform: translateX(-50%); bottom: 118px; background: #fff; border-radius: 12px; box-shadow: 0 10px 30px rgba(28,27,31,.18); padding: 12px; z-index: 5; width: 260px; }
+  .pill-pop h5 { margin: 0 0 8px; font-size: 13px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { font-size: 12px; padding: 4px 10px; border-radius: 999px; background: #eef1fb; color: #3c4043; cursor: pointer; border: 1px solid transparent; }
+  .chip.on { background: #dfe6fd; border-color: #aebcf7; color: #2c44c8; }
+  .pill-pop textarea { width: 100%; box-sizing: border-box; height: 74px; border: 1px solid #d8dbe6; border-radius: 8px; padding: 8px; font-family: inherit; font-size: 13px; resize: vertical; }
+  .pop-acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+  .pop-acts button { border: none; border-radius: 8px; padding: 6px 12px; font-size: 12.5px; cursor: pointer; font-family: inherit; }
+  .pop-acts .save { background: #4c6ef5; color: #fff; }
+  .pop-acts .cancel { background: #eef0f6; color: #3c4043; }
+
+  .done { padding: 30px 16px; text-align: center; }
+  .done .big { font-size: 34px; display: block; margin-bottom: 10px; }
+  .done .t { font-size: 16px; font-weight: 700; margin-bottom: 6px; }
+  .done .s { font-size: 13px; color: #5f6368; }
+  .done button { margin-top: 16px; border: none; background: #4c6ef5; color: #fff; border-radius: 10px; padding: 9px 18px; font-size: 13px; cursor: pointer; font-family: inherit; }
+
+  .toast { position: fixed; left: 50%; bottom: 34px; transform: translate(-50%, 20px); background: rgba(32,33,36,.92); color: #fff; font-size: 13px; padding: 8px 16px; border-radius: 999px; opacity: 0; pointer-events: none; transition: all .22s ease; }
+  .toast.on { opacity: 1; transform: translate(-50%, 0); }
+</style>
+</head>
+<body>
+
+<div class="proto-head">
+  <h1>方案 C · 上一步 / 稍后学 并入工具行（可点击原型）</h1>
+  <p>点「显示答案」进入评分态；试 稍后学（当前卡排到本轮最后）、上一步（撤销最近一次评分）、埋藏（移出本轮）、标签 / 点评（弹层）。
+     键盘：空格 = 显示答案 / 良好，0 或 x = 稍后学，p 或 q = 上一步。</p>
+</div>
+
+<div class="proto-bar">
+  <div class="grp"><label>平台</label>
+    <div class="seg" id="segP">
+      <button data-p="pc" class="on">桌面 · 560</button>
+      <button data-p="mobile">手机 · 390</button>
+    </div>
+  </div>
+  <button class="reset" id="resetDemo">重置演示</button>
+</div>
+
+<div class="stage">
+  <div class="panel-col"><div id="panelWrap"></div></div>
+  <div class="log">
+    <h4>操作记录</h4>
+    <ol id="logList"><li class="empty">还没有操作</li></ol>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  var wrap = document.getElementById("panelWrap");
+  var logList = document.getElementById("logList");
+  var toastEl = document.getElementById("toast");
+  var plat = "pc";
+
+  var CARDS = [
+    { q: '什么是"内耗"？作者如何定义它？',
+      a: "内耗 = 大脑喧宾夺主——大脑本该是身体的观察者/下属，却反过来干预当下行动，限制身体，制造自我对抗。",
+      reps: 3, lapses: 0, last: "--" },
+    { q: "为什么闪卡要「一问一卡」？",
+      a: "一张卡只考一个最小知识点，评分才准；多个考点塞进一张卡，「遗忘」时无法定位到底忘的是哪一条。",
+      reps: 5, lapses: 1, last: "3 天前" },
+    { q: "间隔重复的核心思想是什么？",
+      a: "把复习分散到逐渐拉长的时间点，在「快要忘记」时再复习，用更少次数换更久的长期记忆。",
+      reps: 2, lapses: 0, last: "昨天" },
+    { q: "「稍后学」和「遗忘」评分有什么区别？",
+      a: "稍后学不评分、不改排期，只把卡放到本轮最后；遗忘会正式降低排期。",
+      reps: 1, lapses: 0, last: "—" }
+  ];
+
+  var st;
+  function reset() {
+    st = { queue: CARDS.map(function (c) { return c; }), idx: 0, revealed: false, rated: 0, forgot: 0, history: [], done: false, pop: null };
+    logList.innerHTML = '<li class="empty">还没有操作</li>';
+    render();
+  }
+
+  function cur() { return st.queue[st.idx]; }
+
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add("on");
+    clearTimeout(toastEl._t);
+    toastEl._t = setTimeout(function () { toastEl.classList.remove("on"); }, 1400);
+  }
+  function log(msg) {
+    var li = document.createElement("li");
+    li.textContent = msg;
+    if (logList.firstChild && logList.firstChild.classList.contains("empty")) logList.removeChild(logList.firstChild);
+    logList.insertBefore(li, logList.firstChild);
+  }
+
+  var ICO = {
+    moon: '<svg viewBox="0 0 24 24" width="13" height="13"><path fill="currentColor" d="M20.7 14.3A8.6 8.6 0 0 1 9.7 3.3 8.6 8.6 0 1 0 20.7 14.3z"/></svg>',
+    tag: '<svg viewBox="0 0 24 24" width="13" height="13"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M4 5.5A1.5 1.5 0 0 1 5.5 4h5.1c.4 0 .78.16 1.06.44l8.1 8.1c.6.6.6 1.55 0 2.15l-5.07 5.07a1.52 1.52 0 0 1-2.15 0l-8.1-8.1A1.5 1.5 0 0 1 4 10.6V5.5z"/><circle cx="8.1" cy="8.1" r="1.35" fill="currentColor"/></svg>',
+    pen: '<svg viewBox="0 0 24 24" width="13" height="13"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M4.5 19.5h4L19 9a2.12 2.12 0 0 0-3-3L5.5 16.5v3z"/><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" d="M14.6 6.4l3 3"/></svg>'
+  };
+
+  function mBtn(act, html, cls, dis, title) {
+    return '<button class="m ' + (cls || "") + '" data-act="' + act + '"' +
+      (dis ? " disabled" : "") + (title ? ' title="' + title + '"' : "") + ">" + html + "</button>";
+  }
+
+  function render() {
+    var c = cur();
+    var total = st.queue.length;
+    var remain = st.done ? 0 : total - st.idx;
+
+    var head =
+      '<div class="rhead">' +
+        '<span class="ic">🏷️</span><span class="name">优先</span>' +
+        '<span class="badge">学习中</span>' +
+        '<span class="prog" id="prog">已复习 ' + st.rated + ' · 剩余 ' + remain + '</span>' +
+        '<span class="sp"></span>' +
+        '<span class="hact">⛃</span><span class="hact">▤</span><span class="hact">⟳</span><span class="hact">✕</span>' +
+      '</div>';
+
+    var body;
+    if (st.done) {
+      body = '<div class="done"><span class="big">🎉</span><div class="t">本次复习完成</div>' +
+        '<div class="s">复习 ' + st.rated + ' 张 · 遗忘 ' + st.forgot + ' 张</div>' +
+        '<button data-act="restart">重新开始演示</button></div>';
+    } else {
+      var rows = "";
+      if (st.revealed) {
+        rows += '<div class="row merged toned-nav">' +
+          mBtn("prev", "← 上一步", "nav", st.history.length === 0, "撤销最近一次评分") +
+          mBtn("later", "稍后学", "nav", false, "稍后学（把这张卡放到本轮最后）") +
+          mBtn("bury", ICO.moon + "<span>埋藏</span>", "tool", false, "埋藏卡片（到明天）") +
+          mBtn("tag", ICO.tag + "<span>标签</span>", "tool", false, "标签 - 闪卡") +
+          mBtn("note", ICO.pen + "<span>点评</span>", "tool", false, "记下你对这张卡的想法") +
+        '</div>' +
+        '<div class="row rate">' +
+          '<button class="r r1" data-rate="1"><b>遗忘</b><span>5 分钟</span></button>' +
+          '<button class="r r2" data-rate="2"><b>困难</b><span>10 分钟</span></button>' +
+          '<button class="r r3" data-rate="3"><b>良好</b><span>1 天</span></button>' +
+          '<button class="r r4" data-rate="4"><b>简单</b><span>2 天</span></button>' +
+        '</div>';
+      } else {
+        rows += '<div class="row merged toned-nav">' +
+          mBtn("prev", "← 上一步", "nav", st.history.length === 0, "撤销最近一次评分") +
+          mBtn("later", "稍后学", "nav", false, "稍后学（把这张卡放到本轮最后）") +
+          mBtn("bury", ICO.moon + "<span>埋藏</span>", "tool", false, "埋藏卡片（到明天）") +
+          mBtn("tag", ICO.tag + "<span>标签</span>", "tool", false, "标签 - 闪卡") +
+        '</div>' +
+        '<div class="row"><button class="reveal" data-act="reveal">显示答案</button></div>';
+      }
+      body =
+        '<div class="snippet">' +
+          '<div class="stats">复习 <b>' + c.reps + '</b> 次 · 遗忘 <b>' + c.lapses + '</b> 次 · 上次 <b>' + c.last + '</b></div>' +
+          '<div class="path">优先/真正的高手都是不动脑子的</div>' +
+          '<div class="qa"><b>Q：' + c.q + '</b><div class="a show">A：' + c.a + '</div></div>' +
+        '</div>' +
+        '<div class="footer">' + rows + '</div>';
+    }
+
+    wrap.innerHTML = '<div class="panel ' + plat + '" id="panel">' + head + body + (st.pop ? popHTML(st.pop) : "") + "</div>";
+    if (st.pop) bindPop();
+  }
+
+  function popHTML(kind) {
+    if (kind === "tag") {
+      var tags = ["#方法", "#概念", "#易错", "#待整理"];
+      return '<div class="pill-pop"><h5>选择标签（示意）</h5><div class="chips">' +
+        tags.map(function (t) { return '<span class="chip" data-tag="' + t + '">' + t + '</span>'; }).join("") +
+        '</div><div class="pop-acts"><button class="cancel" data-act="popclose">关闭</button></div></div>';
+    }
+    return '<div class="pill-pop"><h5>点评这张卡</h5><textarea placeholder="记下理解 / 易错点 / 记忆钩子…"></textarea>' +
+      '<div class="pop-acts"><button class="cancel" data-act="popclose">取消</button><button class="save" data-act="popsave">保存</button></div></div>';
+  }
+  function bindPop() {
+    var h5 = document.querySelector(".pill-pop h5");
+    document.querySelectorAll(".pill-pop .chip").forEach(function (el) {
+      el.addEventListener("click", function () {
+        el.classList.toggle("on");
+        log("标签：" + (el.classList.contains("on") ? "选中 " : "取消 ") + el.getAttribute("data-tag"));
+      });
+    });
+    if (h5 && h5.textContent.indexOf("点评") >= 0) {
+      document.querySelector(".pill-pop textarea").addEventListener("input", function () {
+        st.popText = this.value;
+      });
+    }
+  }
+
+  function next() {
+    st.revealed = false;
+    st.pop = null;
+    if (st.idx >= st.queue.length) { st.done = true; }
+    render();
+  }
+
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest("[data-act],[data-rate]");
+    if (!t) return;
+    var act = t.getAttribute("data-act");
+    var rate = t.getAttribute("data-rate");
+
+    if (rate) {
+      if (!cur()) return;
+      st.history.push({ queue: st.queue.slice(), idx: st.idx, rated: st.rated, forgot: st.forgot });
+      st.rated++;
+      if (rate === "1") st.forgot++;
+      log("评分：" + cur().q.slice(0, 8) + "… → " + (rate === "1" ? "遗忘" : rate === "2" ? "困难" : rate === "3" ? "良好" : "简单"));
+      st.idx++;
+      next();
+      return;
+    }
+
+    if (act === "reveal") { st.revealed = true; log("显示答案"); render(); return; }
+    if (act === "later") {
+      if (st.queue.length <= 1) { toast("本轮只有这一张卡，无法推后"); return; }
+      var card = st.queue.splice(st.idx, 1)[0];
+      st.queue.push(card);
+      if (st.idx > st.queue.length - 1) st.idx = st.queue.length - 1;
+      st.revealed = false; st.pop = null;
+      log("稍后学：" + card.q.slice(0, 8) + "… → 放到本轮最后");
+      toast("已放到本轮最后");
+      render();
+      return;
+    }
+    if (act === "prev") {
+      if (!st.history.length) return;
+      var h = st.history.pop();
+      st.queue = h.queue; st.idx = h.idx;
+      st.rated = h.rated; st.forgot = h.forgot;
+      st.done = false; st.revealed = true; st.pop = null;
+      log("上一步：撤销最近一次评分，回到 " + (cur() ? cur().q.slice(0, 8) + "…" : "上一张"));
+      render();
+      return;
+    }
+    if (act === "bury") {
+      if (!cur()) return;
+      var b = st.queue.splice(st.idx, 1)[0];
+      if (st.idx > st.queue.length - 1) st.idx = Math.max(0, st.queue.length - 1);
+      st.revealed = false; st.pop = null;
+      log("埋藏：" + b.q.slice(0, 8) + "… → 明天再复习");
+      toast("已埋藏（到明天）");
+      if (!st.queue.length) st.done = true;
+      render();
+      return;
+    }
+    if (act === "tag") { st.pop = "tag"; render(); return; }
+    if (act === "note") { st.pop = "note"; render(); if (st.popText) document.querySelector(".pill-pop textarea").value = st.popText; return; }
+    if (act === "popclose") { st.pop = null; render(); return; }
+    if (act === "popsave") {
+      log("点评已保存（示意）");
+      toast("点评已保存");
+      st.pop = null; render();
+      return;
+    }
+    if (act === "restart") { reset(); return; }
+  });
+
+  document.addEventListener("keydown", function (e) {
+    if (e.target.tagName === "TEXTAREA") return;
+    var k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (st.done) return;
+    if (k === " ") { e.preventDefault(); if (!st.revealed) { st.revealed = true; log("显示答案"); render(); } else rateBy("3"); }
+    else if (k === "0" || k === "x") { e.preventDefault(); document.querySelector('[data-act="later"]').click(); }
+    else if (k === "p" || k === "q") { e.preventDefault(); document.querySelector('[data-act="prev"]').click(); }
+  });
+  function rateBy(r) { var b = document.querySelector('[data-rate="' + r + '"]'); if (b) b.click(); }
+
+  document.getElementById("segP").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-p]");
+    if (!b) return;
+    plat = b.getAttribute("data-p");
+    [].forEach.call(this.querySelectorAll("button"), function (x) { x.classList.toggle("on", x === b); });
+    render();
+  });
+  document.getElementById("resetDemo").addEventListener("click", reset);
+
+  var q = new URLSearchParams(location.search);
+  if (q.get("plat") === "mobile") {
+    plat = "mobile";
+    [].forEach.call(document.querySelectorAll("#segP button"), function (x) {
+      x.classList.toggle("on", x.getAttribute("data-p") === "mobile");
+    });
+  }
+  reset();
+  if (q.get("state") === "post") { st.revealed = true; render(); }
+})();
+</script>
+</body>
+</html>

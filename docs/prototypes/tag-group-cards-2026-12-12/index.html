@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>闪卡小助手 · 标签分组效果图 A/B/C</title>
+<style>
+:root{
+  --font:"Roboto","Google Sans","Noto Sans SC","Microsoft YaHei UI","PingFang SC",sans-serif;
+  --ink:#1c1b1f;
+  --ink-2:#5c5a63;
+  --ink-3:#8d8a94;
+  --primary:#4c6ef5;
+  --note:#e07a12;
+  --line:rgba(28,27,31,.08);
+  --outline:rgba(28,27,31,.12);
+  --dim:#f3f5fb;
+  --tonal:#eef1fb;
+  --ease:cubic-bezier(.05,.7,.1,1);
+}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  padding:28px 24px 64px;
+  background:
+    radial-gradient(900px 420px at 8% -10%, rgba(76,110,245,.16), transparent 60%),
+    radial-gradient(700px 380px at 96% 0%, rgba(224,122,18,.12), transparent 55%),
+    linear-gradient(180deg,#eef1f7,#e6ebf4);
+  font-family:var(--font);
+  color:var(--ink);
+  -webkit-font-smoothing:antialiased;
+}
+h1{font-size:20px;margin:0 0 8px;letter-spacing:-.2px}
+.sub{max-width:920px;margin:0 0 18px;font-size:13.5px;line-height:1.7;color:var(--ink-2)}
+.sub b{color:var(--ink);font-weight:700}
+.key{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 22px}
+.key span{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:4px 10px;border-radius:999px;background:#fff;
+  border:1px solid var(--outline);font-size:12px;color:var(--ink-2);
+}
+.key i{width:10px;height:10px;border-radius:50%;display:block}
+.grid{display:flex;gap:22px;align-items:flex-start;flex-wrap:wrap}
+.plan{width:360px}
+.plan>h2{font-size:15px;margin:0 0 4px;display:flex;align-items:center;gap:8px;letter-spacing:-.1px}
+.badge{font-size:11px;font-weight:700;color:#fff;background:var(--primary);border-radius:999px;padding:2px 8px;white-space:nowrap}
+.badge.warm{background:var(--note)}
+.badge.quiet{background:#5c6b8a}
+.plan>.lead{font-size:12.5px;color:var(--ink-3);margin:0 0 10px;line-height:1.55;min-height:38px}
+.note{
+  margin:12px 0 0;padding:11px 13px;background:#fff;
+  border:1px solid var(--outline);border-radius:12px;
+  font-size:12px;line-height:1.7;color:var(--ink-2);
+}
+.note b{color:var(--ink)}
+.note .pro{color:#2e7d32}
+.note .con{color:#c62828}
+
+.panel{
+  width:360px;
+  background:#fff;
+  border-radius:28px;
+  box-shadow:0 16px 40px rgba(28,27,31,.12),0 2px 6px rgba(28,27,31,.06);
+  border:1px solid rgba(28,27,31,.05);
+  overflow:hidden;
+  display:flex;
+  flex-direction:column;
+}
+.head{display:flex;align-items:center;gap:6px;padding:16px 12px 8px}
+.head .t{font-size:20px;font-weight:650;letter-spacing:-.3px;margin-right:auto}
+.ib{
+  width:36px;height:36px;border:none;border-radius:12px;
+  background:var(--tonal);color:var(--ink-2);
+  display:flex;align-items:center;justify-content:center;
+  padding:0;flex-shrink:0;
+}
+.ib svg{display:block}
+.tabs{
+  display:flex;gap:2px;margin:2px 12px 8px;padding:3px;
+  background:var(--dim);border-radius:12px;
+}
+.tabs button{
+  flex:1;padding:7px 0;border:none;background:transparent;border-radius:9px;
+  font-family:inherit;font-size:13px;font-weight:600;color:var(--ink);
+}
+.tabs button.on{background:var(--primary);color:#fff;font-weight:700}
+.list{padding:2px 0 6px}
+.foot{
+  padding:8px 14px 14px;font-size:11px;line-height:1.45;
+  color:var(--ink-3);text-align:center;
+}
+
+.paused{
+  display:flex;align-items:center;gap:8px;
+  margin:2px 12px 10px;padding:9px 10px;
+  border-radius:14px;background:var(--dim);
+}
+.paused .ico{width:22px;text-align:center;font-size:14px}
+.paused .nm{flex:1;font-size:14.5px;font-weight:650}
+.paused .num{font-size:12px;color:var(--ink-2)}
+.paused .num b{color:var(--primary);font-size:13px}
+
+.gcard{
+  margin:0 12px 12px;
+  border:2px solid var(--c);
+  border-radius:16px;
+  overflow:hidden;
+  background:#fff;
+}
+.ghead{
+  display:flex;align-items:center;gap:8px;
+  min-height:44px;padding:8px 12px 8px 14px;
+  background:var(--c);color:#fff;
+}
+.dot{width:8px;height:8px;border-radius:50%;background:#fff;flex-shrink:0}
+.gn{font-size:16px;font-weight:700;letter-spacing:-.2px}
+.ghint{
+  margin-left:auto;font-size:11px;font-weight:500;
+  color:rgba(255,255,255,.82);white-space:nowrap;
+}
+.gcnt{
+  margin-left:10px;font-size:16px;font-weight:650;
+  font-variant-numeric:tabular-nums;flex-shrink:0;
+}
+.ghint + .gcnt{margin-left:10px}
+.gn + .gcnt{margin-left:auto}
+.mgr{
+  margin-left:auto;
+  border:none;border-radius:999px;
+  background:rgba(255,255,255,.22);color:#fff;
+  font-family:inherit;font-size:12px;font-weight:700;
+  padding:3px 10px;line-height:18px;
+}
+.mgr + .gcnt{margin-left:10px}
+
+.row{
+  display:flex;align-items:center;gap:8px;
+  padding:11px 10px 11px 12px;
+  background:#fff;
+}
+.scheme-a .row + .row,
+.scheme-c .row + .row{box-shadow:inset 0 1px 0 var(--line)}
+.ico{
+  width:22px;height:22px;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;
+}
+.ico svg{display:block}
+.nm{
+  flex:1;min-width:0;font-size:15px;font-weight:650;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.meta{
+  flex-shrink:0;font-size:12px;font-variant-numeric:tabular-nums;
+  color:rgba(28,27,31,.45);font-weight:600;
+}
+.meta b{color:var(--primary);font-size:13px;font-weight:800}
+.meta i{font-style:normal;margin:0 1px;font-weight:500}
+.pin{
+  flex-shrink:0;width:22px;text-align:center;
+  font-size:13px;line-height:1;
+  transform:rotate(-18deg);
+}
+
+/* B：顶栏仍实色，行退回现在的浅底圆角 */
+.scheme-b .gbody{padding:8px 6px 6px;background:#fff}
+.scheme-b .row{
+  margin:0 0 6px;padding:8px 8px 8px 10px;
+  border-radius:12px;background:var(--dim);
+}
+.scheme-b .row:last-child{margin-bottom:2px}
+
+/* C：同骨架，顶栏改浅色 */
+.scheme-c .ghead{
+  background:color-mix(in srgb,var(--c) 14%,#fff);
+  color:var(--ink);
+}
+.scheme-c .dot{background:var(--c)}
+.scheme-c .gcnt{color:var(--c)}
+.scheme-c .ghint{color:var(--ink-3)}
+.scheme-c .mgr{
+  background:color-mix(in srgb,var(--c) 14%,#fff);
+  color:var(--c);
+}
+</style>
+</head>
+<body>
+
+<h1>标签页分组 · 三套效果图</h1>
+<p class="sub">
+  图二的分组是<b>整组一张色框卡片，顶栏铺满该组的颜色</b>，数字在顶栏右侧。
+  下面三套都用你截图里的标签（笔记组只画到「股市反思」，下面还有 6 个）：上面「已暂停」不动，只改「闪卡标签 / 笔记标签」这一层。
+  行里仍是到期 / 总量和置顶，点一行仍是去复习。两组用固定色，不跟单个标签走色——标签自己的颜色留在行首图标上。
+</p>
+<div class="key">
+  <span><i style="background:#4c6ef5"></i>闪卡标签 · 主色蓝</span>
+  <span><i style="background:#e07a12"></i>笔记标签 · 琥珀</span>
+  <span>宽度 360px，和桌面筛选面板一致</span>
+</div>
+
+<div class="grid">
+
+  <section class="plan" id="plan-a">
+    <h2>方案 A · 实色顶栏，行收进组里<span class="badge">最像图二</span></h2>
+    <p class="lead">一组一个色框。顶栏铺满，标签不再各自成卡，直接排在白底里。</p>
+    <div class="panel scheme-a" data-scheme="flat"></div>
+    <div class="note">
+      <b>取舍</b><br>
+      <span class="pro">✓ 和参考图同一结构：色框 + 实色顶栏 + 右侧数字</span><br>
+      <span class="pro">✓ 两组边界最清楚，闪卡和笔记不会看成同一套</span><br>
+      <span class="con">✗ 蓝顶栏和上面的蓝色「标签」页签是同一种颜色，没有「已暂停」隔开时会挨在一起</span><br>
+      <span class="con">✗ 笔记标签一多，整组色框会拉得很高</span>
+    </div>
+  </section>
+
+  <section class="plan" id="plan-b">
+    <h2>方案 B · 实色顶栏，行仍是浅底<span class="badge warm">行改动最小</span></h2>
+    <p class="lead">分组外壳和图二一样，点按的那一行保持现在的浅灰圆角。</p>
+    <div class="panel scheme-b" data-scheme="pills"></div>
+    <div class="note">
+      <b>取舍</b><br>
+      <span class="pro">✓ 置顶、数字、热区都还是现在的行，只换外面的分组</span><br>
+      <span class="pro">✓ 顶栏力度和图二一致</span><br>
+      <span class="con">✗ 色框里再垫一层灰底，卡片套卡片，12 个笔记标签会更挤</span><br>
+      <span class="con">✗ 行和组都在抢边界，分组反而没 A 干净</span>
+    </div>
+  </section>
+
+  <section class="plan" id="plan-c">
+    <h2>方案 C · 浅色顶栏，行收进组里<span class="badge quiet">长列表更安静</span></h2>
+    <p class="lead">骨架和 A 相同，顶栏改成浅色，字和数字用组色。边框仍是实色。</p>
+    <div class="panel scheme-c" data-scheme="flat"></div>
+    <div class="note">
+      <b>取舍</b><br>
+      <span class="pro">✓ 分组还是一张色框卡片，但不会压过要去点的标签名</span><br>
+      <span class="pro">✓ 和面板里其它浅底控件更齐，笔记标签长列表不吵</span><br>
+      <span class="con">✗ 没有图二那种铺满的色块标题，第一眼没那么像</span><br>
+      <span class="con">✗ 浅顶栏在白底上对比弱一档，要靠色框和圆点认组</span>
+    </div>
+  </section>
+
+</div>
+
+<script>
+var FLASH = [
+  { name: "优先", due: 3, all: 3, color: "#4c6ef5" },
+  { name: "重点", due: 1, all: 2, color: "#9b6bdf" },
+  { name: "房中术", due: 1, all: 1, color: "#9b6bdf" },
+  { name: "习惯", due: 1, all: 1, color: "#c86aa8" }
+];
+var NOTE = [
+  { name: "优先", due: 82, all: 91 },
+  { name: "习惯", due: 26, all: 35 },
+  { name: "牢记", due: 15, all: 15 },
+  { name: "权重点", due: 13, all: 14 },
+  { name: "成功之道", due: 22, all: 23 },
+  { name: "股市反思", due: 4, all: 4 }
+];
+var NOTE_COLOR = "#e07a12";
+
+function tagSvg(color) {
+  return '<svg viewBox="0 0 24 24" width="16" height="16" fill="' + color + '" aria-hidden="true">' +
+    '<path d="M21.41 11.58l-9-9A2 2 0 0 0 11 2H4a2 2 0 0 0-2 2v7c0 .53.21 1.04.59 1.41l9 9c.36.36.86.59 1.41.59s1.05-.22 1.41-.59l7-7a2 2 0 0 0 0-2.83zM5.5 7A1.5 1.5 0 1 1 7 5.5 1.5 1.5 0 0 1 5.5 7z"/></svg>';
+}
+
+function rowHtml(it, color) {
+  return '<div class="row">' +
+    '<span class="ico">' + tagSvg(color) + '</span>' +
+    '<span class="nm">' + it.name + '</span>' +
+    '<span class="meta"><b>' + it.due + '</b><i>/</i>' + it.all + '</span>' +
+    '<span class="pin" title="已置顶">📌</span>' +
+  '</div>';
+}
+
+function groupHtml(opts) {
+  var rows = opts.items.map(function (it) {
+    return rowHtml(it, opts.colorOf ? opts.colorOf(it) : opts.color);
+  }).join("");
+  var side = "";
+  if (opts.mgr) side += '<button class="mgr" type="button">管理</button>';
+  if (opts.hint) side += '<span class="ghint">' + opts.hint + '</span>';
+  return '<section class="gcard" style="--c:' + opts.color + '">' +
+    '<div class="ghead"><i class="dot"></i><span class="gn">' + opts.name + '</span>' +
+      side + '<span class="gcnt">' + opts.count + '</span></div>' +
+    '<div class="gbody">' + rows + '</div>' +
+  '</section>';
+}
+
+function chrome() {
+  return '<div class="head"><span class="t">选择复习范围</span>' +
+      '<button class="ib" type="button" title="我的点评" aria-label="我的点评">' +
+        '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>' +
+      '</button>' +
+      '<button class="ib" type="button" title="闪卡管理" aria-label="闪卡管理">' +
+        '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h10v2H4z"/></svg>' +
+      '</button>' +
+      '<button class="ib" type="button" aria-label="关闭">✕</button>' +
+    '</div>' +
+    '<div class="tabs"><button type="button">🗃️ 复习集</button><button type="button">📄 来源</button><button type="button" class="on">🏷️ 标签</button></div>' +
+    '<div class="list">' +
+      '<div class="paused"><span class="ico">⏸</span><span class="nm">已暂停的卡片</span><span class="num"><b>1</b> 张</span></div>' +
+      groupHtml({
+        name: "闪卡标签", color: "#4c6ef5", count: 4, mgr: true, items: FLASH,
+        colorOf: function (it) { return it.color; }
+      }) +
+      groupHtml({
+        name: "笔记标签", color: NOTE_COLOR, count: 12, hint: "文档里的 #标签#",
+        items: NOTE, colorOf: function () { return NOTE_COLOR; }
+      }) +
+    '</div>' +
+    '<div class="foot">闪卡 4 个 · 笔记 12 个（📌 可置顶，置顶项可拖动排序）</div>';
+}
+
+document.querySelectorAll(".panel").forEach(function (el) { el.innerHTML = chrome(); });
+</script>
+</body>
+</html>

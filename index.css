@@ -268,7 +268,9 @@ html[data-theme-mode="dark"] .fqa-ws-palette-mask,
 }
 
 .fqa-panel--fullscreen .fqa-panel-foot {
-    padding-bottom: calc(12px + env(safe-area-inset-bottom));
+    /* 手势条经常盖住页脚，而 env(safe-area) 在思源里常常是 0，所以保底留一截 */
+    padding: 8px 20px max(28px, calc(12px + env(safe-area-inset-bottom, 0px)));
+    line-height: 1.4;
 }
 
 .fqa-panel--fullscreen .fqa-tag-item {
@@ -333,17 +335,73 @@ html[data-theme-mode="dark"] .fqa-ws-palette-mask,
     box-shadow: none;
 }
 
-.fqa-panel-close {
-    display: flex; align-items: center; justify-content: center;
-    width: 40px; height: 40px;
-    background: var(--fqa-tonal);
-    border: none; border-radius: var(--fqa-radius-sm);
-    color: var(--b3-theme-on-surface, #1c1b1f);
-    cursor: default; font-size: 16px; line-height: 1; padding: 0;
-    transition: background 0.28s var(--fqa-ease), transform 0.4s var(--fqa-spring), border-radius 0.4s var(--fqa-spring);
+/* 选择复习范围头栏：点评 / 管理 / 关闭。同尺寸纯图标，无底、无框 */
+.fqa-panel-tools {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    margin-right: -8px;
 }
-.fqa-panel-close:hover { background: var(--fqa-container); border-radius: 20px; }
-.fqa-panel-close:active { transform: scale(0.9); }
+.fqa-panel-notes,
+.fqa-panel-manage,
+.fqa-panel-close {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    padding: 0;
+    margin: 0;
+    border: none;
+    outline: none;
+    box-shadow: none;
+    border-radius: 0;
+    background: transparent;
+    color: var(--b3-theme-on-surface, #1c1b1f);
+    cursor: default;
+    -webkit-tap-highlight-color: transparent;
+    transition: opacity 0.15s var(--fqa-ease), transform 0.2s var(--fqa-spring);
+}
+.fqa-panel-notes,
+.fqa-panel-manage { color: var(--fqa-primary); }
+.fqa-panel-notes svg,
+.fqa-panel-manage svg,
+.fqa-panel-close svg {
+    width: 24px;
+    height: 24px;
+    fill: currentColor;
+    pointer-events: none;
+    display: block;
+}
+.fqa-panel-notes:hover,
+.fqa-panel-manage:hover,
+.fqa-panel-close:hover,
+.fqa-panel-notes:focus,
+.fqa-panel-manage:focus,
+.fqa-panel-close:focus,
+.fqa-panel-notes:focus-visible,
+.fqa-panel-manage:focus-visible,
+.fqa-panel-close:focus-visible {
+    background: transparent;
+    border: none;
+    outline: none;
+    box-shadow: none;
+}
+@media (hover: hover) {
+    .fqa-panel-notes:hover,
+    .fqa-panel-manage:hover,
+    .fqa-panel-close:hover { opacity: 0.62; }
+}
+.fqa-panel-notes:active,
+.fqa-panel-manage:active,
+.fqa-panel-close:active {
+    background: transparent;
+    outline: none;
+    box-shadow: none;
+    transform: scale(0.88);
+    opacity: 0.5;
+}
 
 .fqa-tag-list { flex: 1; overflow-y: auto; padding: 0 6px 6px; }
 
@@ -452,6 +510,37 @@ html[data-theme-mode="dark"] .fqa-ws-palette-mask,
 .fqa-card.is-draggable { cursor: grab; }
 .fqa-card.is-dragging { opacity: .55; }
 .fqa-card.is-drop-target { border-color: var(--fqa-primary); }
+/* 手机：长按后才进入排序，平时划动只滚动 */
+.fqa-tag-list.fqa-sort-hold {
+    touch-action: pan-y;
+}
+.fqa-tag-list.fqa-sort-hold .fqa-card.is-pinned {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+}
+.fqa-tag-list.is-hold-drag {
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+}
+.fqa-card.is-drag-placeholder {
+    opacity: 0.32;
+}
+.fqa-gcard .fqa-card.is-plain.is-drag-placeholder {
+    background: color-mix(in srgb, var(--c) 14%, var(--fqa-surface));
+}
+.fqa-drag-ghost {
+    position: fixed;
+    z-index: 4000;
+    margin: 0 !important;
+    pointer-events: none;
+    border-radius: 12px !important;
+    border: 1px solid color-mix(in srgb, var(--b3-theme-on-surface, #1c1b1f) 14%, transparent) !important;
+    box-shadow: 0 12px 28px rgba(28, 27, 31, 0.22) !important;
+    transform: scale(1.02);
+    opacity: 0.98;
+}
 
 .fqa-card-head { position: relative; display: flex; align-items: center; gap: 8px; }
 .fqa-card-ico {
@@ -610,38 +699,193 @@ html[data-theme-mode="dark"] .fqa-ws-palette-mask,
 }
 .fqa-density-compact .fqa-card-policy { display: none; }
 
-/* 标签页签的分组标题：闪卡标签 / 笔记标签 两个体系分开，避免被当成同一套 */
-.fqa-group {
-    display: flex; align-items: center; gap: 7px;
-    padding: 11px 10px 6px;
-    font-size: 11px;
+/* 标签页签的分组：整组一张色框卡片。闪卡走主色，笔记走琥珀，两组不会看成同一套。
+   行仍是 .fqa-card.is-plain，这里把它们收成顶栏下面的扁平行。 */
+.fqa-gcard {
+    --c: var(--fqa-primary);
+    --c-ink: var(--fqa-on-primary);
+    margin: 2px 4px 12px;
+    border: 2px solid var(--c);
+    border-radius: 16px;
+    overflow: hidden;
+    background: var(--fqa-surface);
+}
+.fqa-gcard--note {
+    --c: #e07a12;
+    --c-ink: #fff;
+}
+/* 暗色主题的主色是浅色，直接铺上去会变成一块淡蓝、字还得改深。
+   把闪卡顶栏压深，两组都保持「实色条 + 白字」，和亮色是同一种卡片。 */
+html[data-theme-mode="dark"] .fqa-gcard--flash,
+.b3-theme-dark .fqa-gcard--flash {
+    --c: color-mix(in srgb, var(--fqa-primary) 40%, #1e40af);
+    --c-ink: #fff;
+}
+.fqa-gcard-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 8px 12px 8px 14px;
+    background: var(--c);
+    color: var(--c-ink);
+    container-type: inline-size;
+}
+.fqa-gcard-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: currentColor;
+    flex-shrink: 0;
+}
+.fqa-gcard-name {
+    font-size: 16px;
     font-weight: 700;
-    letter-spacing: .4px;
-    color: color-mix(in srgb, var(--b3-theme-on-surface, #1c1b1f) 52%, transparent);
+    letter-spacing: -0.2px;
+    white-space: nowrap;
 }
-.fqa-group:first-child { padding-top: 4px; }
-.fqa-group-ico { font-size: 12px; line-height: 1; }
-/* 分组图标：两张错位卡片（闪卡）。inline svg 的基线比汉字高，压 2px 才和文字对齐 */
-.fqa-group-ico .fqa-cards-glyph {
-    display: inline-block;
-    vertical-align: -2px;
-    color: var(--fqa-primary);
+.fqa-gcard-hint {
+    margin-left: auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 11px;
+    font-weight: 500;
+    color: color-mix(in srgb, var(--c-ink) 82%, transparent);
 }
+.fqa-gcard-count {
+    margin-left: 10px;
+    flex-shrink: 0;
+    font-size: 16px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+.fqa-gcard-name + .fqa-gcard-count { margin-left: auto; }
+.fqa-gcard-head .fqa-group-mgr { margin-left: auto; }
+.fqa-gcard-head .fqa-group-mgr + .fqa-gcard-count { margin-left: 10px; }
+/* 窄栏（Dock）放不下「文档里的 #标签#」时，说明让位，个数仍贴右 */
+@container (max-width: 280px) {
+    .fqa-gcard-hint { display: none; }
+    .fqa-gcard-count { margin-left: auto; }
+}
+
+.fqa-gcard .fqa-card.is-plain {
+    margin: 0;
+    padding: 11px 10px 11px 12px;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+}
+.fqa-gcard .fqa-card.is-plain + .fqa-card.is-plain {
+    border-top: 1px solid var(--fqa-outline);
+}
+.fqa-gcard .fqa-card.is-plain.is-pinned {
+    background: color-mix(in srgb, var(--c) 8%, var(--fqa-surface));
+    box-shadow: inset 3px 0 0 var(--c);
+}
+@media (hover: hover) {
+    .fqa-gcard .fqa-card.is-plain:hover {
+        border-color: transparent;
+        background: color-mix(in srgb, var(--c) 8%, var(--fqa-surface));
+        box-shadow: none;
+    }
+    .fqa-gcard .fqa-card.is-plain.is-pinned:hover {
+        background: color-mix(in srgb, var(--c) 14%, var(--fqa-surface));
+        box-shadow: inset 3px 0 0 var(--c);
+    }
+    .fqa-gcard .fqa-card.is-plain + .fqa-card.is-plain:hover {
+        border-top-color: var(--fqa-outline);
+    }
+}
+.fqa-gcard .fqa-card.is-plain:active {
+    background: color-mix(in srgb, var(--c) 14%, var(--fqa-surface));
+}
+.fqa-gcard .fqa-card.is-plain.is-drop-target {
+    border-color: transparent;
+    background: color-mix(in srgb, var(--fqa-primary) 14%, var(--fqa-surface));
+    box-shadow: inset 0 0 0 2px var(--fqa-primary);
+}
+.fqa-gcard .fqa-card.is-plain + .fqa-card.is-plain.is-drop-target {
+    border-top-color: transparent;
+}
+.fqa-gcard .fqa-group-empty {
+    margin: 0;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+}
+.fqa-gcard .fqa-card.is-plain.is-touch-drag {
+    box-shadow: 0 8px 18px color-mix(in srgb, var(--b3-theme-on-surface, #1c1b1f) 16%, transparent);
+}
+.fqa-density-compact .fqa-gcard-head {
+    min-height: 36px;
+    padding: 6px 10px 6px 12px;
+}
+.fqa-density-compact .fqa-gcard-name,
+.fqa-density-compact .fqa-gcard-count { font-size: 14px; }
+.fqa-density-compact .fqa-gcard .fqa-card.is-plain { padding: 6px 10px; }
+.fqa-dock .fqa-gcard { margin: 0 2px 10px; }
+.fqa-panel,
+.fqa-panel * { box-sizing: border-box; }
+.fqa-panel--fullscreen .fqa-tag-list { padding: 2px 12px 8px; }
+.fqa-panel--fullscreen .fqa-gcard,
+.fqa-panel--fullscreen .fqa-managed-entry { margin-left: 0; margin-right: 0; }
+.fqa-panel--fullscreen .fqa-managed-entry {
+    display: flex;
+    align-items: center;
+    margin-bottom: 8px;
+    padding: 0 12px 0 14px;
+    min-height: 40px;
+    border-radius: 12px;
+}
+.fqa-panel--fullscreen .fqa-managed-entry .fqa-card-head { flex: 1; min-width: 0; }
+.fqa-panel--fullscreen .fqa-gcard {
+    margin-top: 0;
+    margin-bottom: 8px;
+    border-radius: 14px;
+}
+.fqa-panel--fullscreen .fqa-gcard-head {
+    min-height: 40px;
+    padding: 0 12px 0 14px;
+}
+.fqa-panel--fullscreen .fqa-panel-title { font-size: 25px; }
+.fqa-panel--fullscreen .fqa-gcard-name,
+.fqa-panel--fullscreen .fqa-gcard-count { font-size: 18px; }
+.fqa-panel--fullscreen .fqa-gcard-hint { font-size: 14px; }
+.fqa-panel--fullscreen .fqa-card-name { font-size: 17.5px; }
+.fqa-panel--fullscreen .fqa-card-num { font-size: 14px; }
+.fqa-panel--fullscreen .fqa-card-num b { font-size: 15.5px; }
+.fqa-panel--fullscreen .fqa-panel-foot { display: none; }
+.fqa-panel--fullscreen .fqa-group-empty { font-size: 14.5px; }
+.fqa-panel--fullscreen .fqa-pin-btn { font-size: 15px; }
+.fqa-panel--fullscreen .fqa-gcard .fqa-card.is-plain {
+    display: flex;
+    align-items: center;
+    padding: 0 12px 0 14px;
+    min-height: 40px;
+}
+.fqa-panel--fullscreen .fqa-gcard .fqa-card.is-plain .fqa-card-head { flex: 1; min-width: 0; }
+.fqa-panel--fullscreen .fqa-gcard-head .fqa-group-mgr {
+    min-height: 28px;
+    padding: 0 12px;
+    font-size: 15px;
+}
+.fqa-card.fqa-all-review {
+    display: flex;
+    align-items: center;
+    margin: 0 2px 8px;
+    padding: 0 14px;
+    min-height: 44px;
+    border-color: transparent;
+    background: color-mix(in srgb, var(--fqa-primary) 14%, var(--fqa-surface));
+}
+.fqa-all-review .fqa-card-name { color: var(--fqa-primary); }
+.fqa-panel--fullscreen .fqa-all-review { margin-left: 0; margin-right: 0; }
+
 /* 闪卡标签行图标：iconTag 轮廓 + 按名字取色（颜色写在行内 style 上） */
 .fqa-card-ico .fqa-tag-glyph { display: block; }
-.fqa-group-count {
-    font-weight: 700;
-    font-size: 10px;
-    padding: 1px 6px;
-    border-radius: 999px;
-    background: var(--fqa-surface-dim);
-}
-.fqa-group-hint {
-    margin-left: auto;
-    font-weight: 400;
-    font-size: 10px;
-    color: color-mix(in srgb, var(--b3-theme-on-surface, #1c1b1f) 40%, transparent);
-}
 .fqa-group-empty {
     margin: 2px 10px 8px;
     padding: 9px 11px;
@@ -842,6 +1086,21 @@ html[data-theme-mode="dark"] .fqa-ws-palette-mask,
     background: var(--fqa-primary);
     color: var(--fqa-on-primary);
 }
+.fqa-gcard-head .fqa-group-mgr {
+    background: color-mix(in srgb, var(--c-ink) 22%, transparent);
+    color: var(--c-ink);
+    font-size: 12px;
+    padding: 3px 10px;
+    line-height: 18px;
+}
+.fqa-gcard-head .fqa-group-mgr:hover {
+    background: color-mix(in srgb, var(--c-ink) 34%, transparent);
+    color: var(--c-ink);
+}
+.fqa-gcard-head .fqa-group-mgr:focus-visible {
+    outline: 2px solid var(--c-ink);
+    outline-offset: 2px;
+}
 
 .fqa-tag-item.is-draggable:active {
     cursor: grabbing;
@@ -961,13 +1220,12 @@ html[data-theme-mode="dark"] .fqa-ws-palette-mask,
     overflow: hidden;
 }
 
-/* 官方 Dialog 承载时填满对话框 */
+/* 官方 Dialog 承载时填满对话框（.fqa-dialog 打在 dlg.element 上） */
 .fqa-dialog.b3-dialog {
     display: flex;
     flex-direction: column;
 }
 .fqa-dialog .b3-dialog__container {
-    flex: 1;
     min-height: 0;
     padding: 0;
     display: flex;
@@ -975,6 +1233,154 @@ html[data-theme-mode="dark"] .fqa-ws-palette-mask,
     overflow: hidden;
     border-radius: var(--fqa-radius-lg);
 }
+/* ⚠️ 只有「复习面板」那一个对话框需要容器撑满（它自带 92vw / 88vh）。
+   表单类小对话框（新建标签 / 设置到期 / 删除闪卡…）绝不能再给 flex:1——
+   容器是横向 flex 项，flex-grow 会把它拉成 88vw 的一条长带，Dialog 的 width 选项直接失效。
+   （实测：新版思源把 .b3-dialog 包进 wrapper 后，.fqa-dialog.b3-dialog 不再命中，
+   容器退化成横向拉伸，于是所有带 fqa-dialog 的小对话框都变成占满整屏的长条） */
+.fqa-dialog .b3-dialog__container:has(.fqa-review) {
+    flex: 1;
+}
+.fqa-due-picks { display: flex; gap: 8px; }
+.fqa-due-picks .b3-button { flex: 1; }
+.fqa-review-body { display: flex; flex: 1; min-height: 0; min-width: 0; }
+.fqa-review-body > .card__main { min-width: 0; }
+.fqa-outline.fn__none { display: none !important; }
+.fqa-outline {
+    width: 168px;
+    flex: none;
+    border-left: 1px solid var(--b3-border-color);
+    background: var(--b3-theme-surface);
+    padding: 10px 8px;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.fqa-outline-h { margin: 0 8px 6px; font-size: 12px; color: var(--b3-theme-on-surface); }
+.fqa-outline-list { display: flex; flex-direction: column; gap: 2px; }
+.fqa-outline-empty { margin: 0 8px; font-size: 12px; line-height: 1.5; color: var(--b3-theme-on-surface); }
+.fqa-outline-item {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    text-align: left;
+    border: 0;
+    background: transparent;
+    color: var(--b3-theme-on-surface);
+    border-radius: 6px;
+    padding: 5px 8px;
+    font-size: 12px;
+    line-height: 1.35;
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.fqa-outline-item:hover:not(:disabled) { background: var(--b3-list-hover); }
+.fqa-outline-item.is-current { background: var(--b3-theme-background); font-weight: 600; }
+.fqa-outline-item:disabled { opacity: 0.55; cursor: default; }
+.fqa-back { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--b3-border-color); }
+.fqa-anki-cloze { border-bottom: 1px dashed var(--b3-theme-primary); padding: 0 0.15em; }
+.fqa-type { margin-top: 12px; }
+.fqa-type-input,
+.fqa-img-answer {
+    width: 100%;
+    box-sizing: border-box;
+    margin-top: 6px;
+    padding: 8px 10px;
+    border: 1px solid var(--b3-border-color);
+    border-radius: 8px;
+    background: var(--b3-theme-background);
+    color: inherit;
+    font: inherit;
+}
+.fqa-type-input.is-ok,
+.fqa-img-answer.is-ok { border-color: #2b8a3e; }
+.fqa-type-input.is-bad,
+.fqa-img-answer.is-bad { border-color: #c92a2a; }
+.fqa-embed-note { margin: 8px 0; font-size: 13px; line-height: 1.5; opacity: 0.72; }
+.fqa-embed-item { margin: 4px 0; }
+.card__block .iframe-content iframe,
+.card__block [data-type="NodeIFrame"] iframe,
+.card__block [data-type="NodeWidget"] iframe,
+.card__block [data-type="NodeHTMLBlock"] iframe {
+    display: block;
+    width: 100%;
+    min-height: 180px;
+    border: 0;
+    background: var(--b3-theme-background);
+}
+.fqa-check { margin-top: 8px; font-size: 13px; line-height: 1.5; }
+.fqa-check.is-ok { color: #2b8a3e; }
+.fqa-check.is-bad { color: #c92a2a; }
+.fqa-choice { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.fqa-choice-opt {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    padding: 8px 10px;
+    border: 1px solid var(--b3-border-color);
+    border-radius: 10px;
+    cursor: pointer;
+}
+.fqa-choice-opt input { margin-top: 4px; flex: none; }
+.fqa-choice-body { min-width: 0; flex: 1; }
+.fqa-choice-opt.is-correct { border-color: #2b8a3e; background: rgba(43, 138, 62, 0.12); }
+.fqa-choice-opt.is-wrong { border-color: #c92a2a; background: rgba(201, 42, 42, 0.12); }
+.fqa-occ { position: relative; display: inline-block; max-width: 100%; line-height: 0; }
+.fqa-occ img { display: block; max-width: 100%; height: auto; }
+.fqa-occ-frame { display: block; max-width: 100%; }
+.fqa-occ-scroll {
+    display: block;
+    overflow: auto;
+    max-width: 100%;
+    max-height: min(62vh, 420px);
+    border-radius: 8px;
+    background: var(--b3-theme-surface);
+    touch-action: none;
+}
+.fqa-occ-scroll .fqa-occ,
+.fqa-occ-scroll .fqa-occ img { max-width: none; }
+.fqa-occ-zoom { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.fqa-occ-zoom-btn {
+    border: 1px solid var(--b3-border-color);
+    background: var(--b3-theme-background);
+    color: var(--b3-theme-on-background);
+    border-radius: 6px;
+    padding: 2px 8px;
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+}
+.fqa-occ-zoom-btn.is-on { color: var(--b3-theme-primary); border-color: var(--b3-theme-primary); }
+.fqa-occ-zoom-btn:disabled { opacity: 0.4; cursor: default; }
+.fqa-occ-shape {
+    position: absolute;
+    box-sizing: border-box;
+    background: rgba(28, 28, 28, 0.78);
+}
+.fqa-occ-shape.is-target { outline: 2px solid var(--b3-theme-primary); }
+.fqa-occ-shape.is-revealed { background: transparent; outline: 2px solid #2b8a3e; }
+.fqa-occ-shape.is-open { background: transparent; }
+.fqa-occ-outline {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+.fqa-occ-outline polygon { fill: none; stroke: #2b8a3e; stroke-width: 2; }
+.fqa-occ-hint { margin-top: 8px; font-size: 13px; line-height: 1.5; color: var(--b3-theme-on-surface); }
+.fqa-occ-peek {
+    margin-left: 8px;
+    border: 0;
+    background: transparent;
+    color: var(--b3-theme-primary);
+    font: inherit;
+    cursor: pointer;
+}
+.fqa-occ-fields { margin-top: 8px; }
 .fqa-dialog .fqa-review {
     position: static;
     z-index: auto;
@@ -1027,10 +1433,38 @@ html[data-theme-mode="dark"] .fqa-ws-palette-mask,
 }
 /* 头栏左侧的进度 / 标题 / 徽章在手机端全部让位 */
 .fqa-mobile-review .fqa-review-head-main { display: none !important; }
-/* 移动端头栏保持 v26 原样：暂停 / 重置 / 改期 / 删除 + 刷新 / ✕ 六枚均分。
-   筛选、加入复习集不出现；第二行操作条只在 PC 出现 */
+/* 移动端头栏：暂停 / 重置 / 改期 / 删除 + 刷新 / ✕（v26 六枚）。
+   筛选、加入复习集不出现；第二行文字操作条只在 PC 出现。 */
 .fqa-mobile-review .fqa-review-nb,
 .fqa-mobile-review .fqa-review-collect { display: none !important; }
+.fqa-m-only { display: none !important; }
+.fqa-mobile-review .fqa-m-only { display: inline-flex !important; }
+.fqa-mobile-review .fqa-rate-row .fqa-btn-prev,
+.fqa-mobile-review .fqa-rate-row .fqa-btn-skip { display: none !important; }
+.fqa-mobile-review .fqa-actions-after .fqa-btn-prev.fqa-m-only { order: -1; flex: 0 0 auto; }
+.fqa-mobile-review .fqa-actions-after .fqa-btn-skip.fqa-m-only { order: 1; flex: 0 0 auto; }
+.fqa-mobile-review .fqa-actions-after .fqa-tool-row > .fqa-mini { border-radius: 8px; }
+.fqa-mobile-review .fqa-actions-after .fqa-tool-row > .fqa-btn-prev.fqa-m-only { border-radius: 20px 8px 8px 20px; }
+.fqa-mobile-review .fqa-actions-after .fqa-tool-row > .fqa-btn-skip.fqa-m-only { border-radius: 8px 20px 20px 8px; }
+.fqa-mobile-review .fqa-actions-after .fqa-tool-row > .fqa-mini:hover { border-radius: 12px; }
+.fqa-mobile-review .fqa-tool-row .fqa-mini svg { display: none; }
+.fqa-mobile-review .fqa-tool-row .fqa-mini { gap: 0; }
+.fqa-mobile-review .fqa-reveal-row .fqa-btn-prev,
+.fqa-mobile-review .fqa-reveal-row .fqa-btn-skip {
+    flex: 1.2 1 0;
+    height: 48px;
+    min-width: 0;
+    padding: 0 8px;
+    font-size: 14.5px;
+}
+.fqa-mobile-review .fqa-actions-before .fqa-reveal-row .fqa-btn-reveal {
+    flex: 1 1 0;
+    width: auto;
+    height: 48px;
+    min-width: 0;
+    padding: 8px 10px;
+    font-size: 15px;
+}
 .fqa-mobile-review .fqa-review-ops { display: none !important; }
 .fqa-mobile-review .fqa-review-head-actions {
     display: flex;
@@ -1175,6 +1609,8 @@ html[data-theme-mode="dark"] .fqa-ws-palette-mask,
     .fqa-review-head-main .fqa-review-new,
     .fqa-review-head-main .fqa-review-flag { display: none; }
     .fqa-review-head-actions > button { width: 24px; height: 24px; }
+    .fqa-review-outline { height: 24px; padding: 0 7px; }
+    .fqa-review-outline span { display: none; }
     .fqa-review-head-actions svg { width: 13px; height: 13px; }
     .fqa-review-progress { height: 28px; padding: 0 9px; font-size: 12px; }
 }
@@ -1257,6 +1693,26 @@ html[data-theme-mode="dark"] .fqa-ws-palette-mask,
     white-space: nowrap;
 }
 
+.fqa-review-outline-wrap {
+    display: flex; align-items: center; flex-shrink: 0;
+    padding: 2px;
+    background: rgba(255, 255, 255, 0.18);
+    border-radius: var(--fqa-radius-lg);
+}
+.fqa-review-outline-wrap.fn__none,
+.fqa-mobile-review .fqa-review-outline-wrap { display: none !important; }
+.fqa-review-outline {
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    height: 28px; padding: 0 10px 0 8px; flex-shrink: 0;
+    background: transparent; border: none;
+    border-radius: 14px;
+    color: var(--fqa-on-primary);
+    cursor: default; font-family: inherit; font-size: 13px; font-weight: 700; line-height: 1;
+}
+.fqa-review-outline span { white-space: nowrap; }
+.fqa-review-outline svg { flex: none; pointer-events: none; }
+.fqa-review-outline:hover { background: rgba(255, 255, 255, 0.28); }
+.fqa-review-outline.is-on { background: #fff; color: var(--fqa-primary); }
 .fqa-review-nb, .fqa-review-collect, .fqa-review-refresh, .fqa-review-close {
     display: flex; align-items: center; justify-content: center;
     width: 28px; height: 28px; flex-shrink: 0;   /* 原 36px，压低头栏高度 */
@@ -1358,6 +1814,65 @@ html[data-theme-mode="dark"] .fqa-ws-palette-mask,
     white-space: nowrap;
 }
 
+/* ============ 统计条第三行：本卡所属标签 ============
+   手机端复习界面显示（PC 端头栏已有范围信息，先隐藏，将来一行 CSS 即可打开）。
+   闪卡标签 = 主色，笔记标签 = 琥珀，与 Dock 分组「闪卡蓝 / 笔记橙」同一套语义；
+   左侧再叠「卡片图标 / #」做第二通道，色弱也能分开。
+   空列表时 DOM 为空 → :empty 整行隐藏，不留「暂无标签」占位。 */
+.fqa-stats__tags { display: none; }
+.fqa-mobile-review .fqa-stats__tags {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 7px;
+    max-width: 100%;
+    margin-top: 4px;
+}
+.fqa-stats__tags:empty { display: none !important; }
+.fqa-tag-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 26px;
+    box-sizing: border-box;          /* 不给就会 26 + 上下边框 = 28 */
+    padding: 0 10px;
+    max-width: 100%;
+    border: 1px solid transparent;
+    border-radius: var(--fqa-radius-full);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    overflow: hidden;
+}
+.fqa-tag-chip-nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fqa-tag-chip svg { width: 11px; height: 11px; flex-shrink: 0; }
+.fqa-tag-chip-hash { font-weight: 800; opacity: 0.5; margin-right: -1px; }
+.fqa-tag-chip--flash {
+    background: color-mix(in srgb, var(--fqa-primary) 12%, var(--fqa-surface));
+    color: var(--fqa-primary);
+    border-color: color-mix(in srgb, var(--fqa-primary) 30%, transparent);
+}
+.fqa-tag-chip--note {
+    background: color-mix(in srgb, #e07a12 10%, var(--fqa-surface));
+    color: #b8620a;
+    border-color: color-mix(in srgb, #e07a12 28%, transparent);
+}
+/* 暗色主题的主色是浅色，橙字按 10% 混进去会发灰 → 换成更亮的琥珀 */
+html[data-theme-mode="dark"] .fqa-tag-chip--note,
+.b3-theme-dark .fqa-tag-chip--note {
+    background: color-mix(in srgb, #ffb74d 16%, var(--fqa-surface));
+    color: #ffcf8a;
+    border-color: color-mix(in srgb, #ffb74d 32%, transparent);
+}
+.fqa-tag-chip--more {
+    background: transparent;
+    color: color-mix(in srgb, var(--b3-theme-on-surface, #1c1b1f) 55%, transparent);
+    border-color: var(--fqa-outline);
+    cursor: pointer;
+}
+
 /* 移动端：统计条更紧凑（点击可定位到闪卡块，触屏无需 pointer 光标） */
 @media (max-width: 520px) {
     .fqa-stats {
@@ -1378,6 +1893,26 @@ html[data-theme-mode="dark"] .fqa-ws-palette-mask,
    · 其余四种：答案 display:none 整块隐藏（不占空间、零信息泄露） */
 
 /* 标记制卡：挖空文字 + [...] 占位 */
+.fqa-cloze-hide[data-type~="mark"],
+span.fqa-cloze-hide { font-size: 0 !important; }
+.fqa-cloze-hide[data-type~="mark"]::before,
+span.fqa-cloze-hide::before {
+    content: " [...] ";
+    color: var(--b3-theme-primary-light);
+    font-size: initial;
+    font-weight: bold;
+}
+.fqa-cloze-hide + .fqa-cloze-hide::before { content: none; }
+.fqa-cloze-block > * { display: none !important; }
+.fqa-cloze-block::before {
+    content: " [...] ";
+    display: block;
+    padding: 4px 0;
+    color: var(--b3-theme-primary-light);
+    font-weight: bold;
+}
+.fqa-ml { margin-top: 12px; }
+.fqa-ml-hide { display: none; }
 .fqa-hide-mark span[data-type~="mark"] { font-size: 0 !important; }
 .fqa-hide-mark span[data-type~="mark"]::before {
     content: " [...] ";
@@ -1397,6 +1932,39 @@ html[data-theme-mode="dark"] .fqa-ws-palette-mask,
 
 /* 提示块制卡：内容区整体隐藏（标题行保持显示） */
 .fqa-hide-callout .protyle-wysiwyg > .callout[custom-riff-decks] > .callout-content { display: none; }
+
+/* 标题制卡：标题以下的正文整段藏起，显示答案后再出现（对齐官方 card__block--hideh） */
+.fqa-hide-h .protyle-wysiwyg > div[data-type="NodeHeading"][custom-riff-decks] ~ div,
+.fqa-hide-h [data-flashcard-reference] > div[data-type="NodeHeading"][custom-riff-decks] ~ div { display: none; }
+
+/* 块包了一层 data-flashcard-reference 之后，挖空仍要打在卡源块上 */
+.fqa-hide-list [data-flashcard-reference] > .li > .list,
+.fqa-hide-list [data-flashcard-reference] > .list .li > .list { display: none; }
+.fqa-hide-sb [data-flashcard-reference] > .sb[custom-riff-decks] > div:nth-of-type(n+2):not(.protyle-attr) { display: none; }
+.fqa-hide-bq [data-flashcard-reference] > .bq[custom-riff-decks] > [data-node-id] ~ [data-node-id] { display: none; }
+.fqa-hide-callout [data-flashcard-reference] > .callout[custom-riff-decks] > .callout-content { display: none; }
+
+/* 题面不是编辑器：藏掉块属性行。代码块工具条仍留着。 */
+.fqa-card-main .card__block .protyle-attr { display: none; }
+
+.fqa-ref-block { margin: 6px 0 2px; }
+
+/* 模板要求的祖先块 / 相邻块，放在题面上方，不参与挖空 */
+.fqa-context {
+    margin: 0 0 14px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--b3-border-color);
+}
+.fqa-context-block + .fqa-context-block { margin-top: 8px; }
+
+/* 复习题面里，没被标记挖空盖住的高亮按编辑器原色显示。
+   全局高亮挖空把所有 mark 设成透明，这里只把复习卡里「不是挖空」的高亮拨回来。 */
+.fqa-card-main .card__block:not(.fqa-hide-mark) .protyle-wysiwyg span[data-type~="mark"],
+.fqa-card-main .card__block:not(.fqa-hide-mark) .protyle-wysiwyg mark,
+.fqa-card-main .card__block:not(.fqa-hide-mark) .protyle-wysiwyg span[data-type~="mark"] *,
+.fqa-card-main .card__block:not(.fqa-hide-mark) .protyle-wysiwyg mark * {
+    color: var(--b3-protyle-inline-mark-color) !important;
+}
 
 /* ============ 高亮挖空（v16.0.0 新增，借鉴 siyuan-plugin-highlight-cloze，无需开关、常驻生效） ============
    平时（编辑器内 & 复习问题阶段）所有 mark 高亮文字透明隐藏（保留高亮底色），鼠标悬浮临时显示；
@@ -1446,51 +2014,74 @@ html[data-theme-mode="dark"] .fqa-ws-palette-mask,
 
 .fqa-actions-before,
 .fqa-actions-after {
-    display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px;
+    display: flex; flex-direction: column; align-items: stretch; gap: 8px;
 }
 
-/* 底部工具行：埋藏 / 标签（原「更多」菜单项，仅 V2 卡出现）
-   宽度随内容自适应（fit-content），左边距由 `_syncFootTools()` 按「显示答案」按钮的
-   **中心**算出来——两键不等宽，容器居中 ≠ 按钮居中；胶囊多到超过按钮宽时，
-   以按钮中心为轴左右展开，再夹回内容区。JS 尚未写入时用 margin auto 居中兜底。 */
-.fqa-foot-tools {
-    box-sizing: border-box;
+/* 底部工具行：与评分行同宽的一行小号「块状」按钮
+   （上一步 / 稍后学 / 埋藏 / 标签，答案后追加 点评） */
+.fqa-tool-row {
     display: flex;
-    flex-wrap: wrap;
-    width: fit-content;
-    max-width: 100%;
-    justify-content: center;
-    align-items: center;
-    gap: 6px;
-    margin: 0 auto 8px;
+    width: 100%;
+    gap: 3px;
 }
-.fqa-foot-tools.fn__none { display: none !important; }
-.fqa-tool {
+.fqa-tool-row.fn__none { display: none !important; }
+.fqa-mini {
     box-sizing: border-box;
+    flex: 1 1 0;
+    min-width: 0;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 4px;
-    height: 28px;
-    padding: 0 11px;
+    gap: 5px;
+    height: 38px;
+    padding: 0 8px;
     border: none;
-    border-radius: 14px;
-    background: var(--fqa-container-high);
+    border-radius: 8px;
+    background: var(--fqa-container);
     color: var(--b3-theme-on-background, #1c1b1f);
     font-family: inherit;
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 600;
     line-height: 1;
+    white-space: nowrap;
     cursor: default;
-    transition: background 0.28s var(--fqa-ease), border-radius 0.4s var(--fqa-spring), transform 0.3s var(--fqa-spring);
+    transition: filter 0.2s var(--fqa-ease), background 0.28s var(--fqa-ease), border-radius 0.4s var(--fqa-spring), transform 0.3s var(--fqa-spring);
 }
-.fqa-tool:hover { background: var(--fqa-container); border-radius: 10px; }
-.fqa-tool:active { transform: scale(0.94); }
-.fqa-tool:focus-visible {
+.fqa-mini:first-child { border-radius: 19px 8px 8px 19px; }
+.fqa-mini:last-child { border-radius: 8px 19px 19px 8px; }
+.fqa-mini:hover { filter: brightness(1.03); border-radius: 12px; }
+.fqa-mini:active { transform: scale(0.96); }
+.fqa-mini[disabled] { opacity: 0.38; cursor: not-allowed; }
+.fqa-mini:focus-visible {
     outline: 2px solid color-mix(in srgb, var(--fqa-primary) 50%, transparent);
     outline-offset: 2px;
 }
-.fqa-tool svg { flex: 0 0 auto; }
+.fqa-mini svg { flex: 0 0 auto; }
+.fqa-mini-nav {
+    background: var(--fqa-container-high);
+    color: color-mix(in srgb, var(--fqa-primary) 72%, var(--b3-theme-on-background, #1c1b1f));
+}
+
+/* 完成页：工具行收起后换成「← 撤销上一步 / 结束」一组 */
+.fqa-done-row {
+    display: flex;
+    width: 100%;
+    gap: 3px;
+}
+.fqa-done-row.fn__none { display: none !important; }
+.fqa-done-row .fqa-btn { flex: 1 1 0; min-width: 0; }
+.fqa-done-row .fqa-btn-prev { border-radius: 28px 8px 8px 28px; }
+.fqa-done-row .fqa-btn-weak { border-radius: 8px; }
+.fqa-done-row .fqa-btn-finish { border-radius: 8px 28px 28px 8px; }
+.fqa-wait-row { display: flex; gap: 8px; }
+.fqa-wait-row.fn__none { display: none !important; }
+.fqa-wait-row .fqa-btn { flex: 1 1 0; min-width: 0; border-radius: 28px; }
+.fqa-wait-time {
+    margin: 10px 0 6px;
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+}
 
 /* ============ 卡片点评（答案下方的小块，答案显示后才出现） ============ */
 .fqa-note {
@@ -1656,29 +2247,11 @@ html[data-theme-mode="dark"] .fqa-ws-palette-mask,
     opacity: .55;
 }
 
-/* 上一步 + 稍后学：始终并排，不单独占行 */
-.fqa-nav-row {
-    display: flex;
-    flex-wrap: nowrap;
-    align-items: stretch;
-    gap: 3px;
-    flex: 0 1 auto;
-    min-width: 0;
-}
-.fqa-nav-row .fqa-btn-prev,
-.fqa-nav-row .fqa-btn-later {
-    flex: 1 1 0;
-    min-width: 0;
-}
-.fqa-nav-row .fqa-btn-prev { border-radius: 28px 8px 8px 28px; }
-.fqa-nav-row .fqa-btn-later { border-radius: 8px 28px 28px 8px; }
-.fqa-nav-row .fqa-btn-prev:hover,
-.fqa-nav-row .fqa-btn-later:hover { border-radius: 20px; }
-
-/* 评分组容器——作为整体参与换行，空间不足时整组落到最底行，
-   其它按钮（上一步/稍后学）保持在最顶行；空间足够时与其它按钮同行（PC） */
+/* 评分组容器：整行、与上方工具行同宽 */
 .fqa-rate-row {
     display: flex;
+    flex-wrap: nowrap;
+    width: 100%;
     gap: 3px;
     flex: 1 1 auto;
     min-width: 0;
@@ -1688,8 +2261,14 @@ html[data-theme-mode="dark"] .fqa-ws-palette-mask,
     min-width: 0;
     border-radius: 8px;
 }
-.fqa-rate-row .fqa-rate:first-child { border-radius: 28px 8px 8px 28px; }
-.fqa-rate-row .fqa-rate:last-child { border-radius: 8px 28px 28px 8px; }
+.fqa-rate-row .fqa-rate-1 { border-radius: 28px 8px 8px 28px; }
+.fqa-rate-row .fqa-rate-4 { border-radius: 8px 28px 28px 8px; }
+/* 两端的上一步 / 跳过仍是原来的小号按钮，只改位置，不改高度、圆角和悬停形变 */
+.fqa-rate-row .fqa-btn-prev,
+.fqa-rate-row .fqa-btn-skip {
+    flex: 0 0 auto;
+    align-self: center;
+}
 .fqa-rate-row .fqa-rate:hover {
     border-radius: 20px;
     z-index: 1;
@@ -1722,9 +2301,23 @@ html[data-theme-mode="dark"] .fqa-ws-palette-mask,
     outline-offset: 2px;
 }
 
-.fqa-actions-before .fqa-btn-prev { border-radius: 28px 8px 8px 28px; }
-.fqa-actions-before .fqa-btn-reveal { border-radius: 8px; }
-.fqa-actions-before .fqa-btn-later { border-radius: 8px 28px 28px 8px; }
+.fqa-reveal-row {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    width: 100%;
+    gap: 3px;
+    min-width: 0;
+}
+.fqa-reveal-row.fn__none { display: none !important; }
+.fqa-reveal-row .fqa-mini { flex: 0 0 auto; }
+.fqa-actions-before .fqa-reveal-row .fqa-btn-reveal {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+    white-space: nowrap;
+}
+.fqa-actions-before .fqa-btn-reveal { width: 100%; border-radius: var(--fqa-radius-md); }
 .fqa-actions-before .fqa-btn-reveal:hover { border-radius: 24px; }
 
 /* 完成页「结束」——主色实心，与左侧「← 撤销上一步」拼成一对（左圆右圆、悬停回弹成胶囊） */
@@ -1744,15 +2337,17 @@ html[data-theme-mode="dark"] .fqa-ws-palette-mask,
     min-width: 132px;
     box-shadow: var(--fqa-elev-2);
 }
-.fqa-btn-prev,
-.fqa-btn-later {
+.fqa-btn-prev {
     background: var(--fqa-container-high);
     color: var(--b3-theme-on-background, #1c1b1f);
     border: none;
 }
-.fqa-btn-prev:hover,
-.fqa-btn-later:hover { filter: none; background: var(--fqa-container); }
+.fqa-btn-prev:hover { filter: none; background: var(--fqa-container); }
 
+.fqa-rate.is-suggested {
+    box-shadow: inset 0 0 0 3px var(--b3-theme-on-background);
+    transform: translateY(-2px);
+}
 .fqa-rate-1 { background: var(--fqa-error); }
 .fqa-rate-2 { background: var(--fqa-tertiary); }
 .fqa-rate-3 { background: var(--fqa-primary); color: var(--fqa-on-primary); }
@@ -1905,36 +2500,12 @@ html[data-theme-mode="dark"] .fqa-ws-palette-mask,
     .fqa-review-progress { font-size: 14px; padding: 0 10px; }   /* 原 12px；高度由基础规则定为 32px */
     .fqa-review-head { padding: 8px 8px 8px 12px; gap: 8px; }
 
-    /* 底部工具条：埋藏 / 标签（答案已显示时再加「点评」）
-       26px → 34px（+30%），字号 12 → 13、图标 13 → 15、圆角跟着收到 17（= 高度一半） */
-    .fqa-foot-tools { margin-bottom: 7px; gap: 6px; }
-    .fqa-tool { height: 34px; padding: 0 13px; font-size: 13px; border-radius: 17px; }
-    .fqa-tool svg { width: 15px; height: 15px; }
-
-    /* 答案已显示：三枚工具胶囊（埋藏 / 标签 / 已点评）撑满整行，
-       左右边界与下面的「上一步 | 稍后学」严格对齐；高度 26px → 34px（+30%） */
-    .fqa-review-foot-inner:has(.fqa-actions-after:not(.fn__none)) .fqa-foot-tools {
-        width: 100%;
-        margin-left: 0 !important;   /* 兜住 _syncFootTools 在「未显示答案」阶段写入的内联左边距 */
-        gap: 4px;
-    }
-    .fqa-review-foot-inner:has(.fqa-actions-after:not(.fn__none)) .fqa-foot-tools .fqa-tool {
-        flex: 1 1 0;
-        min-width: 0;
-        height: 34px;
-        padding: 0 6px;
-        border-radius: 17px;   /* 高度的一半，保持胶囊形 */
-        white-space: nowrap;
-    }
-    /* 超窄屏（≤345px）等宽放不下「已点评」：退回内容宽 + 两端对齐，左右边界照样贴齐 */
-    @media (max-width: 345px) {
-        .fqa-review-foot-inner:has(.fqa-actions-after:not(.fn__none)) .fqa-foot-tools {
-            justify-content: space-between;
-        }
-        .fqa-review-foot-inner:has(.fqa-actions-after:not(.fn__none)) .fqa-foot-tools .fqa-tool {
-            flex: 0 1 auto;
-        }
-    }
+    /* 底部工具行：与评分行同宽的小号块状按钮（高度 38 → 40，字号 13 → 12.5） */
+    .fqa-tool-row { gap: 3px; }
+    .fqa-mini { height: 40px; padding: 0 5px; gap: 4px; font-size: 12.5px; }
+    .fqa-mini svg { width: 14px; height: 14px; }
+    .fqa-mini:first-child { border-radius: 20px 8px 8px 20px; }
+    .fqa-mini:last-child { border-radius: 8px 20px 20px 8px; }
 
     /* 点评块：正文字号跟随卡片（18px 环境下 15px 更协调），按钮加大到可点 */
     .fqa-note-body, .fqa-note-input { font-size: 15px; }
@@ -1952,44 +2523,22 @@ html[data-theme-mode="dark"] .fqa-ws-palette-mask,
         font-weight: 700;
     }
 
-    /* 未显示答案：上一步 | 显示答案 | 稍后学 三键等宽一行 */
+    /* 未显示答案：「显示答案」整宽主按钮；完成页「撤销上一步 / 结束」等宽一组 */
     .fqa-actions-before .fqa-btn {
         flex: 1 1 0;
         min-width: 0;
         white-space: nowrap;
         height: 56px;
     }
-    .fqa-actions-before .fqa-btn-prev { border-radius: 28px 8px 8px 28px; }
-    .fqa-actions-before .fqa-btn-reveal { border-radius: 8px; }
-    .fqa-actions-before .fqa-btn-later { border-radius: 8px 28px 28px 8px; }
+    .fqa-actions-before .fqa-btn-reveal { border-radius: var(--fqa-radius-md); }
 
-    /* 已显示答案：第一行 上一步 | 稍后学 并排；评分组整行（最底行） */
-    .fqa-actions-after {
-        flex-wrap: wrap;
-        row-gap: 8px;
-    }
-    .fqa-nav-row {
-        flex: 1 1 100%;
-    }
-    .fqa-nav-row .fqa-btn-prev,
-    .fqa-nav-row .fqa-btn-later {
-        flex: 1 1 0;
-        min-width: 0;
-        height: 48px;   /* 原 56px，为评分行让出高度 */
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        padding: 4px 6px;
-        white-space: nowrap;
-    }
-    .fqa-nav-row .fqa-btn-prev { border-radius: 28px 8px 8px 28px; }
-    .fqa-nav-row .fqa-btn-later { border-radius: 8px 28px 28px 8px; }
+    /* 已显示答案：工具行 + 四档评分，两行同宽 */
     .fqa-rate-row {
         flex: 1 1 100%;
         min-width: 0;
     }
     .fqa-rate-row .fqa-rate {
-        flex: 1 1 calc(25% - 2.25px);
+        flex: 1 1 0;
         max-width: none;
         min-width: 0;
         height: auto !important;
@@ -2003,15 +2552,15 @@ html[data-theme-mode="dark"] .fqa-ws-palette-mask,
         line-height: 1.25;
         border-radius: 8px;
     }
-    .fqa-rate-row .fqa-rate:first-child { border-radius: 28px 8px 8px 28px; }
-    .fqa-rate-row .fqa-rate:last-child { border-radius: 8px 28px 28px 8px; }
+    .fqa-rate-row .fqa-rate-1 { border-radius: 28px 8px 8px 28px; }
+    .fqa-rate-row .fqa-rate-4 { border-radius: 8px 28px 28px 8px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
     .fqa-btn, .fqa-ball, .fqa-tag-item,
     .fqa-dock-refresh, .fqa-panel-tab, .fqa-panel-close,
     .fqa-review-nb, .fqa-review-collect, .fqa-review-refresh, .fqa-review-close,
-    .fqa-tool,
+    .fqa-mini,
     .fqa-done-chip, .fqa-card-loading, .fqa-stats, .fqa-tag-icon {
         transition: none;
         animation: none;
@@ -2052,6 +2601,18 @@ html[data-theme-mode="dark"] .fqa-ws-palette-mask,
 }
 .b3-dialog__content:has(input[type="range"][min="1"][max="4"]) .b3-label.config-item {
     border-bottom: none !important;
+}
+/* 设置面板里的快捷键提示（只读，不是按钮）：Alt + K */
+.fqa-kbd-hint {
+    font: 600 12px/1 var(--b3-font-family-code, ui-monospace, monospace);
+    letter-spacing: 0.04em;
+    padding: 5px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--b3-border-color);
+    background-color: var(--b3-theme-surface-lighter);
+    color: var(--b3-theme-on-surface);
+    white-space: nowrap;
+    user-select: none;
 }
 .b3-dialog__content:has(input[type="range"][min="1"][max="4"]) .b3-list-item {
     border-bottom: none !important;
@@ -2400,7 +2961,7 @@ html[data-theme-mode="dark"] .fqa-manage,
 /* ---- 统计卡（点一下就是筛选） ---- */
 .fqa-mg-kpis {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 10px;
     flex-shrink: 0;
     padding: 2px 20px 12px;
@@ -2464,6 +3025,34 @@ html[data-theme-mode="dark"] .fqa-manage,
     letter-spacing: 0.2px;
 }
 .fqa-mg-group b { order: 3; font-weight: 600; }
+.fqa-mg-gname {
+    min-width: 0;
+    max-width: 46%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.fqa-mg-group em {
+    order: 2;
+    min-width: 0;
+    max-width: 28%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-style: normal;
+    font-weight: 500;
+    color: var(--mg-ink-3);
+}
+.fqa-mg-variant {
+    flex: none;
+    margin-right: 6px;
+    padding: 0 6px;
+    border-radius: 999px;
+    font-size: 11px;
+    line-height: 18px;
+    color: var(--b3-theme-primary);
+    background: var(--b3-theme-primary-lightest);
+}
 .fqa-mg-group::after {
     content: "";
     flex: 1;
@@ -2680,10 +3269,8 @@ html[data-theme-mode="dark"] .fqa-manage,
     color: var(--mg-over);
 }
 
-/* ---- 入口按钮（筛选面板 / Dock 头部） ---- */
-.fqa-panel-manage,
+/* ---- 入口按钮（Dock 头部；筛选面板头栏三键见 .fqa-panel-tools） ---- */
 .fqa-dock-manage,
-.fqa-panel-notes,
 .fqa-dock-notes {
     display: flex;
     align-items: center;
@@ -2698,13 +3285,9 @@ html[data-theme-mode="dark"] .fqa-manage,
     cursor: default;
     transition: background 0.2s var(--fqa-ease), border-radius 0.3s var(--fqa-spring);
 }
-.fqa-panel-manage:hover,
 .fqa-dock-manage:hover,
-.fqa-panel-notes:hover,
 .fqa-dock-notes:hover { border-radius: 14px; background: var(--fqa-container); }
-.fqa-panel-manage svg,
 .fqa-dock-manage svg,
-.fqa-panel-notes svg,
 .fqa-dock-notes svg { fill: currentColor; pointer-events: none; }
 .fqa-dock-tools { display: flex; align-items: center; gap: 6px; }
 
@@ -2725,7 +3308,7 @@ html[data-theme-mode="dark"] .fqa-manage,
 .fqa-manage--full .fqa-mg-tools { flex-wrap: wrap; gap: 8px; padding: 10px 12px 8px; }
 .fqa-manage--full .fqa-mg-search { width: 100%; }
 .fqa-manage--full .fqa-mg-chips { overflow-x: auto; flex-wrap: nowrap; width: 100%; padding-bottom: 2px; }
-.fqa-manage--full .fqa-mg-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 0 12px 10px; }
+.fqa-manage--full .fqa-mg-kpis { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; padding: 0 12px 10px; }
 .fqa-manage--full .fqa-mg-kpi { padding: 7px 9px; }
 .fqa-manage--full .fqa-mg-kpi strong { font-size: 17px; }
 .fqa-manage--full .fqa-mg-kpi span { font-size: 10.5px; }

@@ -23,6 +23,9 @@ var fetchSyncPost = require("siyuan").fetchSyncPost;
 var PAGE_SIZE = 500;      // 单页拉卡上限（内核按 limit 返回，超过按实际）
 var MAX_PAGES = 40;       // 保护：最多 20000 张
 var RATING = { 1: "again", 2: "hard", 3: "good", 4: "easy" };
+// 时间口径统一放在 common.js（nextLocalDay / dueAfterDays / isDueCard），这里只做复用
+var C = require("../common");
+var nextLocalDay = C.nextLocalDay;
 
 // 同步 / 迁移留下的实体冲突会让内核拒绝返回复习集与卡片（"has an unresolved conflict"），
 // 插件这边表现为整块数据为空。这里把冲突错误统一上报，由 UI 层弹解决对话框。
@@ -204,6 +207,50 @@ module.exports = {
     },
 
     /**
+     * 全量归属记录（reviewSetMembership 实体表，自动分页）。
+     * 用途：判断「这张卡到底有没有进过任何复习集」。
+     * 内核 previewReviewSet 只返回属于该集合的卡，拿不到差集，只能从实体表反查。
+     * @return {Promise<Array<{cardID, reviewSetID, mode}>>} 已剔除 deleted 记录
+     */
+    memberships: async function () {
+        var out = [];
+        var offset = 0;
+        var LIMIT = 500;                      // 内核单页硬上限 1000，500 更稳
+        for (var page = 0; page < 200; page++) {
+            var res = await post("listEntities", { entityType: "reviewSetMembership", options: { limit: LIMIT, offset: offset } });
+            if (!res || res.code !== 0 || !res.data) break;
+            var ents = res.data.entities || [];
+            for (var i = 0; i < ents.length; i++) {
+                var e = ents[i];
+                if (!e || e.deleted) continue;
+                var p = e.payload || {};
+                if (!p.cardID) continue;
+                out.push({ cardID: p.cardID, reviewSetID: p.reviewSetID || "", mode: p.mode || "include" });
+            }
+            var total = Number(res.data.total) || 0;
+            if (!ents.length || out.length >= total) break;
+            offset += LIMIT;
+        }
+        return out;
+    },
+
+    /**
+     * 卡的归属索引：cardID → {include: Set(reviewSetID), exclude: Set(reviewSetID)}
+     * 语义与内核一致：同一张卡可以 include 到多个集合；exclude 只针对某一个集合。
+     * 「是否进了复习队列」= include 非空。只有 exclude = 明确被排除，不算漏卡。
+     */
+    membershipIndex: function (list) {
+        var idx = {};
+        (list || []).forEach(function (m) {
+            if (!m || !m.cardID) return;
+            var rec = idx[m.cardID] || (idx[m.cardID] = { include: {}, exclude: {} });
+            if (m.mode === "exclude") { rec.exclude[m.reviewSetID] = 1; }
+            else { rec.include[m.reviewSetID] = 1; }
+        });
+        return idx;
+    },
+
+    /**
      * 全量拉卡（自动分页）。按 previewReviewSet 的"预览"语义：不建会话、不改数据。
      * @param {object} opts {reviewSetID, includeSuspended, now}
      * @return {Promise<Array>} 原始条目 [{card, reviewState, sourceRootID, ...}]
@@ -262,13 +309,20 @@ module.exports = {
      */
     review: function (p) {
         var rating = typeof p.rating === "number" ? (RATING[p.rating] || "good") : p.rating;
+        var reviewedAt = p.reviewedAt || Date.now();
+        // 兄弟卡埋藏日界：官方前端恒定传 nextLocalDay(reviewedAt)。不传会被内核判失败，
+        // 所以这里无条件带上（预设没开埋藏时内核直接忽略该字段）。
+        var buryUntil = p.buryUntil || nextLocalDay(reviewedAt);
+        if (buryUntil <= reviewedAt) { buryUntil = reviewedAt + 86400000; }   // 兜底：时钟异常也不至于 <= reviewedAt
         var body = {
             operationID: p.operationID || uuid(),
             cardID: p.cardID,
             rating: rating,
-            reviewedAt: p.reviewedAt || Date.now(),
-            reviewMode: "normal"
+            reviewedAt: reviewedAt,
+            reviewMode: p.reviewMode || "normal",
+            buryUntil: buryUntil
         };
+        if (p.learnAhead) body.learnAhead = true;
         if (p.stateRevisionID) body.stateRevisionID = p.stateRevisionID;
         if (typeof p.durationMS === "number" && p.durationMS >= 0) body.durationMS = p.durationMS;
         if (p.answerResult !== undefined) body.answerResult = p.answerResult;
@@ -298,11 +352,13 @@ module.exports = {
     statistics: function (p) {
         var o = p || {};
         var now = o.now || Date.now();
+        // 区间按官方复习日界对齐：from = N 天前的本地 0 点，to = 次日 0 点（exclusive），
+        // 否则首尾两个桶是残的（官方 flashcardV2Statistics 用的是同一套边界）。
         return post("getStatistics", {
             reviewSetID: o.reviewSetID || "",
             now: now,
-            from: o.from || (now - 30 * 86400000),
-            to: o.to || now,
+            from: o.from !== undefined ? o.from : (C.localDayStart(now) - 29 * 86400000),
+            to: o.to !== undefined ? o.to : nextLocalDay(now),
             bucket: o.bucket || "day",
             timezoneOffsetMinutes: new Date().getTimezoneOffset() * -1,
             futureDays: o.futureDays === undefined ? 30 : o.futureDays

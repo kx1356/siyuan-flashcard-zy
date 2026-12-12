@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>v27.2.0 底部按钮合并 · 真实 CSS 校验</title>
+<link rel="stylesheet" href="../../../index.css">
+<style>
+    body { margin: 0; padding: 20px; background: #f6f5f2; font-family: "Microsoft YaHei", "Segoe UI", sans-serif; }
+    /* 思源基础样式在本页不加载，手工补两个插件依赖的工具类 */
+    .fn__none { display: none !important; }
+    .fn__flex-1 { flex: 1; }
+    h1 { font-size: 17px; margin: 0 0 12px; color: #232323; }
+    .stack { display: flex; flex-direction: column; gap: 20px; align-items: flex-start; }
+    .frame { border: 1px dashed #c9c2b6; border-radius: 12px; overflow: hidden; background: #fff; }
+    .frame > .cap { font-size: 11px; color: #8a8177; padding: 4px 8px; background: #fbfaf7; border-bottom: 1px dashed #e2dccf; }
+    .frame .fqa-tab-container { width: 560px; height: 430px; }
+    body.narrow .frame .fqa-tab-container { width: 390px; height: 430px; }
+    .qa { padding: 14px 18px; font-size: 15px; line-height: 1.7; color: #1c1b1f; }
+    .qa .a { margin-top: 6px; padding-left: 14px; border-left: 3px solid #e3e7f2; }
+</style>
+</head>
+<body>
+<h1>v27.2.0 校验：真实 index.css + 实际生成的底部结构（工具行与评分行同宽）</h1>
+
+<div class="stack">
+
+  <div class="frame">
+    <div class="cap">答案未显示（工具行 4 键 + 整宽「显示答案」）</div>
+    <div class="fqa-tab-container">
+      <div class="fqa-review">
+        <div class="card__main fqa-card-main">
+          <div class="fqa-stats"><span class="fqa-stats__stats">复习 3 次 · 遗忘 0 次 · 上次 --</span><span class="fqa-stats__path"><span class="fqa-stats__path-text">优先/真正的高手都是不动脑子的</span></span></div>
+          <div class="card__block fn__flex-1"><div class="qa"><b>Q：什么是"内耗"？作者如何定义它？</b><div class="a">A：内耗 = 大脑喧宾夺主——大脑本该是身体的观察者/下属，却反过来干预当下行动，限制身体，制造自我对抗。</div></div></div>
+          <div class="fqa-review-foot-inner">
+            <div class="fqa-actions-before">
+              <div class="fqa-tool-row">
+                <button class="fqa-mini fqa-mini-nav fqa-btn-prev" disabled>← 上一步</button>
+                <button class="fqa-mini fqa-mini-nav fqa-btn-later">稍后学</button>
+                <button class="fqa-mini fqa-tool-bury"><svg viewBox="0 0 24 24" width="13" height="13"><path fill="currentColor" d="M20.7 14.3A8.6 8.6 0 0 1 9.7 3.3 8.6 8.6 0 1 0 20.7 14.3z"/></svg><span>埋藏</span></button>
+                <button class="fqa-mini fqa-tool-tag"><svg viewBox="0 0 24 24" width="13" height="13"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M4 5.5A1.5 1.5 0 0 1 5.5 4h5.1c.4 0 .78.16 1.06.44l8.1 8.1c.6.6.6 1.55 0 2.15l-5.07 5.07a1.52 1.52 0 0 1-2.15 0l-8.1-8.1A1.5 1.5 0 0 1 4 10.6V5.5z"/><circle cx="8.1" cy="8.1" r="1.35" fill="currentColor"/></svg><span>标签</span></button>
+              </div>
+              <button class="fqa-btn fqa-btn-reveal">显示答案</button>
+              <div class="fqa-done-row fn__none">
+                <button class="fqa-btn fqa-btn-prev">← 上一步</button>
+                <button class="fqa-btn fqa-btn-finish">结束</button>
+              </div>
+            </div>
+            <div class="fqa-actions-after fn__none"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="frame">
+    <div class="cap">答案已显示（工具行 5 键 + 四档评分）</div>
+    <div class="fqa-tab-container">
+      <div class="fqa-review">
+        <div class="card__main fqa-card-main">
+          <div class="fqa-stats"><span class="fqa-stats__stats">复习 3 次 · 遗忘 0 次 · 上次 --</span><span class="fqa-stats__path"><span class="fqa-stats__path-text">优先/真正的高手都是不动脑子的</span></span></div>
+          <div class="card__block fn__flex-1"><div class="qa"><b>Q：什么是"内耗"？作者如何定义它？</b><div class="a">A：内耗 = 大脑喧宾夺主——大脑本该是身体的观察者/下属，却反过来干预当下行动，限制身体，制造自我对抗。</div></div></div>
+          <div class="fqa-review-foot-inner">
+            <div class="fqa-actions-before fn__none"></div>
+            <div class="fqa-actions-after">
+              <div class="fqa-tool-row">
+                <button class="fqa-mini fqa-mini-nav fqa-btn-prev">← 上一步</button>
+                <button class="fqa-mini fqa-mini-nav fqa-btn-later">稍后学</button>
+                <button class="fqa-mini fqa-tool-bury"><svg viewBox="0 0 24 24" width="13" height="13"><path fill="currentColor" d="M20.7 14.3A8.6 8.6 0 0 1 9.7 3.3 8.6 8.6 0 1 0 20.7 14.3z"/></svg><span>埋藏</span></button>
+                <button class="fqa-mini fqa-tool-tag"><svg viewBox="0 0 24 24" width="13" height="13"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M4 5.5A1.5 1.5 0 0 1 5.5 4h5.1c.4 0 .78.16 1.06.44l8.1 8.1c.6.6.6 1.55 0 2.15l-5.07 5.07a1.52 1.52 0 0 1-2.15 0l-8.1-8.1A1.5 1.5 0 0 1 4 10.6V5.5z"/><circle cx="8.1" cy="8.1" r="1.35" fill="currentColor"/></svg><span>标签</span></button>
+                <button class="fqa-mini fqa-tool-note"><svg viewBox="0 0 24 24" width="13" height="13"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M4.5 19.5h4L19 9a2.12 2.12 0 0 0-3-3L5.5 16.5v3z"/><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" d="M14.6 6.4l3 3"/></svg><span>点评</span></button>
+              </div>
+              <div class="fqa-rate-row">
+                <button class="fqa-btn fqa-rate fqa-rate-1"><b>遗忘</b><small>5 分钟</small></button>
+                <button class="fqa-btn fqa-rate fqa-rate-2"><b>困难</b><small>10 分钟</small></button>
+                <button class="fqa-btn fqa-rate fqa-rate-3"><b>良好</b><small>1 天</small></button>
+                <button class="fqa-btn fqa-rate fqa-rate-4"><b>简单</b><small>2 天</small></button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="frame">
+    <div class="cap">完成页（工具行收起 → 撤销上一步 / 结束）</div>
+    <div class="fqa-tab-container">
+      <div class="fqa-review">
+        <div class="card__main fqa-card-main">
+          <div class="card__block fn__flex-1"><div class="qa"><b>本次复习完成</b><div class="a">复习 4 张 · 遗忘 1 张</div></div></div>
+          <div class="fqa-review-foot-inner">
+            <div class="fqa-actions-before">
+              <div class="fqa-tool-row fn__none"></div>
+              <button class="fqa-btn fqa-btn-reveal fn__none">显示答案</button>
+              <div class="fqa-done-row">
+                <button class="fqa-btn fqa-btn-prev">← 撤销上一步</button>
+                <button class="fqa-btn fqa-btn-finish">结束</button>
+              </div>
+            </div>
+            <div class="fqa-actions-after fn__none"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+<script>
+  if (new URLSearchParams(location.search).get("plat") === "mobile") {
+    document.body.classList.add("narrow");
+  }
+</script>
+</body>
+</html>
