@@ -60,6 +60,7 @@ class FlashcardPc extends Plugin {
         this._hideZeroDue = false;    // 筛选列表只显示"有到期卡"的项（标签多时缩短列表）
         this._tagsCacheMs = 60;       // 标签统计缓存秒数；0 = 禁用缓存
         this._doneAction = "stay";    // 复习完成行为：stay 停留 / close 自动关闭
+        this._reviewOpen = "split";   // 复习打开方式：split 右侧分屏（默认）/ tab 主区页签 / dialog 弹窗 / window 新窗口 / follow 跟随思源设置
         this._showBreadcrumb = true;  // 编辑器面包屑「复习当前文档」按钮（默认开启）
         this._breadcrumbBtn = false;  // 当前是否已注册面包屑按钮（去重用）
         this._breadcrumbScale = 2;    // 面包屑闪卡按钮放大倍数（1~4，0.5 步进；默认 2 倍）
@@ -92,22 +93,15 @@ class FlashcardPc extends Plugin {
         this.addTab({
             type: TAB_TYPE,
             init: function() {
-                // this = Custom 页签实例（含 element / data）
-                var custom = this;
-                custom.element.classList.add("fqa-tab-container");
-                custom.element.innerHTML = self._reviewHtml();
-                self._markReviewHost(custom.element, (custom.data && custom.data.hostKind) || "tab");
-                self._review = custom;
-                var t = (custom.data && custom.data.title) || "闪卡复习";
-                var titleEl = custom.element.querySelector(".fqa-review-title");
-                if (titleEl) { self._setReviewTitle(titleEl, t); }
-                self._bindReviewEvents(custom.element.querySelector(".fqa-review"));
-                self._updateMeta();
-                self._renderCard();
+                // this = Custom 页签实例（含 element / data）；建面板的活统一交给 _mountReviewHost，
+                // 这样「换范围时复用同一页签」也能走同一条路径（见 review.js _openTabReview）
+                self._mountReviewHost(this);
             },
             destroy: function() {
                 if (self._doneTimer) { clearTimeout(self._doneTimer); self._doneTimer = null; }
                 self._unbindKeys();
+                self._unbindPathResize();
+                self._curPathEntry = null;
                 if (self._review) { self._review = null; }
                 self._cards = [];
                 self._cardsData = null;

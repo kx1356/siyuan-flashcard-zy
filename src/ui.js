@@ -198,8 +198,9 @@ module.exports = {
 
     _bindEsc: function (fn) {
         if (this._escFn) { document.removeEventListener("keydown", this._escFn); }
+        // 把事件一并交给 fn：调用方要按「焦点在谁那边」决定 Esc 该不该关（右侧分屏时左边文档正开着）
         this._escFn = function(e) {
-            if (e.key === "Escape") fn();
+            if (e.key === "Escape") fn(e);
         };
         document.addEventListener("keydown", this._escFn);
     },
@@ -743,6 +744,8 @@ module.exports = {
      *   kind=all|set|tag|nb；id/name/icon
      *   cards/due → 「到期 / 总量」+ 进度条宽度
      *   plain     → 轻卡片（全部闪卡、标签：无进度条、无底色区分）
+     *   frame     → 色框卡（笔记本 / 复习集）：2px 主色边 + 铺满主色的顶栏，
+     *               不带进度条，展开层是框内的扁平行（与「标签」页签的组卡同一种样式）
      *   bar       → 是否画进度条
      *   key/pinKind/isPin → 置顶与拖动排序
      *   open/drill/items  → 展开层（items: {icon,name,due,doc?}）
@@ -754,19 +757,28 @@ module.exports = {
         var pct = cards > 0 ? Math.round(Math.min(1, due / cards) * 100) : 0;
         var cls = "fqa-card";
         if (o.plain) cls += " is-plain";
+        if (o.frame) cls += " is-frame";
         if (o.isPin) cls += " is-pinned";
         if (o.open) cls += " is-open";
         if (o.rv) cls += " has-rv";
 
         var attrs = ' data-kind="' + o.kind + '"';
+        // 色框卡：每张卡按名字取一个颜色（--fc-base），亮色直接用，暗色在 CSS 里压暗
+        if (o.frame) {
+            attrs += ' style="--fc-base:' + (o.tone || this._cardColor(o.name)) + '"';
+        }
         if (o.id) attrs += ' data-id="' + this._esc(o.id) + '"';
         attrs += ' data-name="' + this._esc(o.name) + '"';
         if (o.drill) attrs += ' data-drill="1"';
         if (o.key) attrs += ' data-key="' + this._esc(o.key) + '"';
 
         var num = cards > 0 ? '<b>' + due + '</b> / ' + cards : (due > 0 ? '<b>' + due + '</b>' : "");
+        var badgeHtml = o.badge
+            ? '<span class="fqa-card-badge">' + this._esc(o.badge) + '</span>'
+            : "";
         var moreHtml = o.more
-            ? '<span class="fqa-card-more" data-deck-more="' + this._esc(o.key) + '" title="改名 / 加卡 / 删除">⋯</span>'
+            ? '<span class="fqa-card-more" data-deck-more="' + this._esc(o.key) + '" title="' +
+              this._esc(o.moreTitle || "改名 / 加卡 / 删除") + '">⋯</span>'
             : "";
         // 「整本复习」悬停胶囊：平时藏起来，鼠标移到卡片上才顶替数字出现（触屏常显为纯图标）
         var rvHtml = o.rv
@@ -786,18 +798,21 @@ module.exports = {
             '<div class="fqa-card-head">' +
                 '<span class="fqa-card-ico">' + (o.icon || "") + '</span>' +
                 '<span class="fqa-card-name" title="' + this._esc(o.name) + '">' + this._esc(o.name) + '</span>' +
-                '<span class="fqa-card-num">' + num + '</span>' + rvHtml + moreHtml + pinHtml +
+                badgeHtml + '<span class="fqa-card-num">' + num + '</span>' + rvHtml + moreHtml + pinHtml +
             '</div>';
 
-        if (o.bar && !o.plain && cards > 0) {
+        if (o.bar && !o.plain && !o.frame && cards > 0) {
             html += '<div class="fqa-card-bar"><i style="width:' + pct + '%"></i></div>';
         }
-        // 复习集的每日上限（只读展示）；注意它对插件自身不生效，所以带悬停说明避免误导
+        // 复习集的每日上限（只读展示）；注意它对插件自身不生效，所以带悬停说明避免误导。
+        // 色框卡（frame）折叠时顶栏只有一行，这段小字挪到展开层末尾，免得撑高折叠态。
+        var policyHtml = "";
         if (o.policy) {
             var hint = o.policyHint || "";
-            html += '<div class="fqa-card-policy"' + (hint ? ' title="' + this._esc(hint) + '"' : "") + '>' +
+            policyHtml = '<div class="fqa-card-policy"' + (hint ? ' title="' + this._esc(hint) + '"' : "") + '>' +
                 this._esc(o.policy) + '</div>';
         }
+        if (policyHtml && !o.frame) html += policyHtml;
 
         if (o.open && o.items && o.items.length) {
             html += '<div class="fqa-card-items">' + o.items.map(function (it) {
@@ -809,6 +824,7 @@ module.exports = {
                     '<em>' + (it.due || 0) + '</em></div>';
             }, this).join("") + '</div>';
         }
+        if (o.frame && o.open && policyHtml) html += policyHtml;
         return html + '</div>';
     },
 
@@ -843,6 +859,31 @@ module.exports = {
         var h = 0;
         for (var i = 0; i < s.length; i++) { h = (h * 31 + s.charCodeAt(i)) % 100003; }
         return this._TAG_COLORS[h % this._TAG_COLORS.length];
+    },
+
+    /** 笔记本 / 复习集的卡片色盘：按名字取色，同一本每次打开都是同一个颜色。
+     *  八个色相彼此拉开（靛蓝 / 橙 / 绿 / 紫 / 青 / 玫红 / 橄榄 / 陶土），都压到 700 级亮度，
+     *  白字压得住；刻意避开正红——正红在插件里是「遗忘 / 危险」的语义。 */
+    _CARD_COLORS: ["#3b5bdb", "#c2610a", "#2f7d4a", "#8a3fa8",
+                   "#1f7484", "#b04a72", "#37474f", "#a1502f"],
+
+    _cardColor: function (name) {
+        var s = String(name || "");
+        var h = 0;
+        for (var i = 0; i < s.length; i++) { h = (h * 31 + s.charCodeAt(i)) % 100003; }
+        return this._CARD_COLORS[h % this._CARD_COLORS.length];
+    },
+
+    /** 同一个列表里挑一个还没被用掉的卡片色：先按名字取，撞色就顺着色盘往后挪一格。
+     *  used 由调用方的渲染循环带着，每次重渲染重置，所以「顺序不变 = 颜色不变」。 */
+    _pickCardColor: function (name, used) {
+        var base = this._cardColor(name);
+        var i = this._CARD_COLORS.indexOf(base);
+        for (var k = 0; k < this._CARD_COLORS.length; k++) {
+            var c = this._CARD_COLORS[(i + k) % this._CARD_COLORS.length];
+            if (!used[c]) { used[c] = 1; return c; }
+        }
+        return base;
     },
 
     /** 闪卡标签的行图标：思源 iconTag 轮廓 + 按名字取色（16px，落在 .fqa-card-ico 的 22px 槽里） */
@@ -963,17 +1004,21 @@ module.exports = {
         var shown = ordered.filter(function (s) {
             return !self._hideZeroDue || (s.due || 0) > 0 || !(s.cards > 0);
         });
+        var usedTone = {};
         shown.forEach(function (s) {
+            // 色框卡的顶栏只有一行，每日上限不再占位置：挂到 ⋯ 的悬停提示里，改它仍在 ⋯ 的管理框
             var policy = "";
             if (s.newLimit || s.reviewLimit) {
                 policy = "每日上限：新卡 " + (s.newLimit || 0) + " · 复习 " + (s.reviewLimit || 0);
             }
             html += self._cardHtml({
                 kind: "set", id: s.id, name: s.name, icon: "🗃️",
-                cards: s.cards || 0, due: s.due || 0, bar: true, policy: policy,
-                policyHint: "这是复习集的每日上限，只在思源原生「间隔重复」里生效；本插件按自己的队列复习全部到期卡，不受它限制。",
-                key: s.id, pinKind: "deck", isPin: pinned.decks.indexOf(s.id) >= 0,
-                more: canManage
+                cards: s.cards || 0, due: s.due || 0, frame: true,
+                tone: self._pickCardColor(s.name, usedTone),
+                badge: s.legacy ? "只读" : "",
+                more: canManage && !s.legacy,
+                moreTitle: policy ? ("改名 / 加卡 / 删除 · " + policy) : "",
+                key: s.id, pinKind: "deck", isPin: pinned.decks.indexOf(s.id) >= 0
             });
         });
         if (!shown.length && ordered.length) {
@@ -1378,6 +1423,7 @@ module.exports = {
         });
         var ordered = this._orderByPin(sources || [], "id", pinned.docs);
         var shown = ordered.filter(function (nb) { return !self._hideZeroDue || (nb.due || 0) > 0; });
+        var usedTone = {};
         shown.forEach(function (nb) {
             var canDrill = !!(nb.docs && nb.docs.length);
             var open = !!self._srcExpanded[nb.id];
@@ -1390,8 +1436,9 @@ module.exports = {
             }
             html += self._cardHtml({
                 kind: "nb", id: nb.id, name: nb.name,
-                icon: canDrill ? (open ? "▾" : "▸") : self._nbIcon(nb.icon),
-                cards: nb.cards || 0, due: nb.due || 0, bar: true,
+                icon: canDrill ? (open ? "▼" : "▶") : self._nbIcon(nb.icon),
+                cards: nb.cards || 0, due: nb.due || 0, frame: true,
+                tone: self._pickCardColor(nb.name, usedTone),
                 key: nb.id, pinKind: "doc", isPin: pinned.docs.indexOf(nb.id) >= 0,
                 open: open, drill: canDrill, items: items,
                 rv: canDrill

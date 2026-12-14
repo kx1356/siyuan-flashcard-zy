@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>闪卡小助手 · 复习集 / 来源 分组效果图 A/B/C</title>
+<style>
+:root{
+  --font:"Roboto","Google Sans","Noto Sans SC","Microsoft YaHei UI","PingFang SC",sans-serif;
+  --ink:#1c1b1f;
+  --ink-2:#5c5a63;
+  --ink-3:#8d8a94;
+  --primary:#4c6ef5;
+  --note:#e07a12;
+  --line:rgba(28,27,31,.08);
+  --outline:rgba(28,27,31,.12);
+  --dim:#f3f5fb;
+  --tonal:#eef1fb;
+  --ease:cubic-bezier(.05,.7,.1,1);
+}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  padding:28px 24px 64px;
+  background:
+    radial-gradient(900px 420px at 8% -10%, rgba(76,110,245,.16), transparent 60%),
+    radial-gradient(700px 380px at 96% 0%, rgba(224,122,18,.10), transparent 55%),
+    linear-gradient(180deg,#eef1f7,#e6ebf4);
+  font-family:var(--font);
+  color:var(--ink);
+  -webkit-font-smoothing:antialiased;
+}
+h1{font-size:20px;margin:0 0 8px;letter-spacing:-.2px}
+.sub{max-width:1000px;margin:0 0 18px;font-size:13.5px;line-height:1.75;color:var(--ink-2)}
+.sub b{color:var(--ink);font-weight:700}
+.key{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 22px}
+.key span{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:4px 10px;border-radius:999px;background:#fff;
+  border:1px solid var(--outline);font-size:12px;color:var(--ink-2);
+}
+.key i{width:10px;height:10px;border-radius:50%;display:block}
+.grid{display:flex;gap:22px;align-items:flex-start;flex-wrap:wrap}
+.plan{width:360px}
+.plan>h2{font-size:15px;margin:0 0 4px;display:flex;align-items:center;gap:8px;letter-spacing:-.1px}
+.badge{font-size:11px;font-weight:700;color:#fff;background:var(--primary);border-radius:999px;padding:2px 8px;white-space:nowrap}
+.badge.warm{background:var(--note)}
+.badge.quiet{background:#5c6b8a}
+.plan>.lead{font-size:12.5px;color:var(--ink-3);margin:0 0 10px;line-height:1.55;min-height:54px}
+.note{
+  margin:12px 0 0;padding:11px 13px;background:#fff;
+  border:1px solid var(--outline);border-radius:12px;
+  font-size:12px;line-height:1.7;color:var(--ink-2);
+}
+.note b{color:var(--ink)}
+.note .pro{color:#2e7d32}
+.note .con{color:#c62828}
+
+.panel{
+  width:360px;
+  background:#fff;
+  border-radius:28px;
+  box-shadow:0 16px 40px rgba(28,27,31,.12),0 2px 6px rgba(28,27,31,.06);
+  border:1px solid rgba(28,27,31,.05);
+  overflow:hidden;
+  display:flex;
+  flex-direction:column;
+}
+.head{display:flex;align-items:center;gap:6px;padding:16px 12px 8px}
+.head .t{font-size:20px;font-weight:650;letter-spacing:-.3px;margin-right:auto}
+.ib{
+  width:36px;height:36px;border:none;border-radius:12px;
+  background:var(--tonal);color:var(--ink-2);
+  display:flex;align-items:center;justify-content:center;
+  padding:0;flex-shrink:0;
+}
+.ib svg{display:block}
+.tabs{
+  display:flex;gap:2px;margin:2px 12px 8px;padding:3px;
+  background:var(--dim);border-radius:12px;
+}
+.tabs button{
+  flex:1;padding:7px 0;border:none;background:transparent;border-radius:9px;
+  font-family:inherit;font-size:13px;font-weight:600;color:var(--ink);
+}
+.tabs button.on{background:var(--primary);color:#fff;font-weight:700}
+.list{padding:2px 0 6px}
+.foot{
+  padding:8px 14px 14px;font-size:11px;line-height:1.45;
+  color:var(--ink-3);text-align:center;
+}
+
+/* ===== 分组色框（与「标签」页签一致） ===== */
+.gcard{
+  margin:0 12px 12px;
+  border:2px solid var(--c);
+  border-radius:16px;
+  overflow:hidden;
+  background:#fff;
+}
+.ghead{
+  display:flex;align-items:center;gap:8px;
+  min-height:44px;padding:8px 12px 8px 14px;
+  background:var(--c);color:#fff;
+}
+.dot{width:8px;height:8px;border-radius:50%;background:#fff;flex-shrink:0}
+.gn{font-size:16px;font-weight:700;letter-spacing:-.2px;white-space:nowrap}
+.ghint{
+  margin-left:auto;font-size:11px;font-weight:600;
+  color:rgba(255,255,255,.85);white-space:nowrap;
+}
+.gcnt{
+  margin-left:10px;font-size:16px;font-weight:700;
+  font-variant-numeric:tabular-nums;flex-shrink:0;
+}
+.gn + .gcnt{margin-left:auto}
+.ghint + .gcnt{margin-left:12px}
+.mgr{
+  margin-left:auto;
+  border:none;border-radius:999px;
+  background:rgba(255,255,255,.22);color:#fff;
+  font-family:inherit;font-size:12px;font-weight:700;
+  padding:3px 10px;line-height:18px;
+}
+.mgr + .gcnt{margin-left:10px}
+
+/* ===== 行 ===== */
+.row{
+  display:flex;align-items:center;gap:8px;
+  padding:11px 10px 11px 12px;
+  background:#fff;position:relative;
+}
+.row + .row{box-shadow:inset 0 1px 0 var(--line)}
+.ico{
+  width:22px;height:22px;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;
+  font-size:13px;color:var(--primary);font-weight:700;
+}
+.ico.emoji{font-size:14px;font-weight:400}
+.nm{
+  flex:1;min-width:0;font-size:15px;font-weight:650;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.nm.all{font-weight:700}
+.meta{
+  flex-shrink:0;font-size:12px;font-variant-numeric:tabular-nums;
+  color:rgba(28,27,31,.45);font-weight:600;
+}
+.meta b{color:var(--primary);font-size:13px;font-weight:800}
+.meta i{font-style:normal;margin:0 2px;font-weight:400}
+.acts{flex-shrink:0;display:flex;align-items:center;gap:2px;color:var(--ink-3);font-size:12px}
+.pin{flex-shrink:0;width:20px;text-align:center;font-size:12px;line-height:1;transform:rotate(-18deg)}
+.more{flex-shrink:0;width:18px;text-align:center;font-size:14px;line-height:1;color:var(--ink-3)}
+
+/* A：行内两段式 + 进度条 */
+.scheme-a .row.deck{padding:9px 10px 10px 12px;align-items:flex-start}
+.scheme-a .row.deck .ico{margin-top:1px}
+.scheme-a .col{flex:1;min-width:0}
+.scheme-a .l1{display:flex;align-items:center;gap:8px}
+.scheme-a .bar{
+  margin:7px 0 0;height:4px;border-radius:99px;
+  background:rgba(76,110,245,.14);overflow:hidden;
+}
+.scheme-a .bar > i{display:block;height:100%;border-radius:99px;background:var(--primary)}
+/* A：展开出来的文档 */
+.scheme-a .row.sub{padding:7px 10px 7px 34px;box-shadow:none}
+.scheme-a .row.sub + .row.sub{box-shadow:inset 0 1px 0 rgba(28,27,31,.05)}
+.scheme-a .row.sub::before{
+  content:"";position:absolute;left:22px;top:0;bottom:0;width:1px;
+  background:rgba(28,27,31,.12);
+}
+.scheme-a .row.sub .nm{font-size:13.5px;font-weight:450;color:var(--ink-2)}
+.scheme-a .row.sub .meta b{font-size:12.5px;font-weight:700}
+.scheme-a .row.sub .ico{font-size:11px;width:16px}
+
+/* B：完全扁平行，无进度条 */
+.scheme-b .row{padding:10px 10px 10px 12px}
+.scheme-b .row.deck .nm{font-weight:700}
+.scheme-b .row.sub{padding:7px 10px 7px 34px;box-shadow:none}
+.scheme-b .row.sub + .row.sub{box-shadow:inset 0 1px 0 rgba(28,27,31,.05)}
+.scheme-b .row.sub::before{
+  content:"";position:absolute;left:22px;top:0;bottom:0;width:1px;
+  background:rgba(28,27,31,.12);
+}
+.scheme-b .row.sub .nm{font-size:13.5px;font-weight:450;color:var(--ink-2)}
+.scheme-b .row.sub .ico{font-size:11px;width:16px}
+.scheme-b .row.sub .meta b{font-size:12.5px;font-weight:700}
+.scheme-b .hint-hover{
+  font-size:10.5px;color:var(--ink-3);font-weight:500;
+  border:1px dashed rgba(28,27,31,.2);border-radius:6px;padding:0 5px;
+}
+
+/* C：扁平行 + 行底细进度 */
+.scheme-c .row{padding:11px 10px 12px 12px}
+.scheme-c .row.deck::after{
+  content:"";position:absolute;left:12px;right:10px;bottom:6px;height:2px;border-radius:99px;
+  background:rgba(76,110,245,.16);
+}
+.scheme-c .row.deck > .fill{
+  position:absolute;left:12px;right:10px;bottom:6px;height:2px;border-radius:99px;
+  background:var(--primary);z-index:1;
+  transform:scaleX(var(--w,0));transform-origin:left center;
+}
+.scheme-c .row.sub{padding:7px 10px 7px 34px;box-shadow:none}
+.scheme-c .row.sub + .row.sub{box-shadow:inset 0 1px 0 rgba(28,27,31,.05)}
+.scheme-c .row.sub::before{
+  content:"";position:absolute;left:22px;top:0;bottom:0;width:1px;
+  background:rgba(28,27,31,.12);
+}
+.scheme-c .row.sub .nm{font-size:13.5px;font-weight:450;color:var(--ink-2)}
+.scheme-c .row.sub .ico{font-size:11px;width:16px}
+.scheme-c .row.sub .meta b{font-size:12.5px;font-weight:700}
+.cap{
+  margin:0 12px 10px;padding:7px 10px;
+  background:var(--dim);border-radius:10px;
+  font-size:11.5px;line-height:1.5;color:var(--ink-3);
+}
+.tail{
+  max-width:1000px;margin:34px 0 0;padding:18px 20px;background:#fff;
+  border:1px solid var(--outline);border-radius:16px;
+  box-shadow:0 2px 10px rgba(28,27,31,.04);
+}
+.tail h2{font-size:15px;margin:0 0 8px;letter-spacing:-.1px}
+.tail p{margin:0 0 8px;font-size:13px;line-height:1.75;color:var(--ink-2)}
+.tail ul{margin:0 0 10px;padding-left:18px;font-size:13px;line-height:1.85;color:var(--ink-2)}
+.tail li b{color:var(--ink)}
+.tail code{
+  font-family:ui-monospace,Consolas,monospace;font-size:12px;
+  background:var(--dim);border-radius:5px;padding:1px 5px;color:#3f4a63;
+}
+.tail .dim{font-size:12.5px;color:var(--ink-3);margin:0}
+.tail .dim b{color:var(--ink-2)}
+</style>
+</head>
+<body>
+
+<h1>复习集 / 来源 · 分组改法与「标签」一致 · 三套效果图</h1>
+<p class="sub">
+  目标：把截图里<b>一张卡片一个复习集 / 笔记本</b>的形态，改成「标签」页签那套 —— <b>整组一张色框大卡片，顶栏铺满颜色，组内是扁平行</b>。
+  下面三套都画在<b>「来源」页签</b>（你截图那张），数据照抄：全部闪卡 254/267、优先 65/74、成功 62/63、「每日」展开成文档。
+  三套都保留：点行去复习、📌 置顶、⋯ 管理、悬停时数字变成「整本复习」胶囊、展开层文档缩进带引导线。
+</p>
+<div class="key">
+  <span><i style="background:#4c6ef5"></i>分组色 · 主色蓝</span>
+  <span>行高：A 约 50px / B 约 42px / C 约 44px</span>
+  <span>宽度 360px，和桌面 Dock 面板一致</span>
+</div>
+
+<div class="grid">
+
+  <section class="plan" id="plan-a">
+    <h2>方案 A · 外壳同标签，行内保进度条<span class="badge">信息最全</span></h2>
+    <p class="lead">分组完全照「标签」：2px 色框 + 实色顶栏 + 右侧个数。行内还是现在的「名字 / 到期·总量 / 进度条」，只是不再各自成卡。</p>
+    <div class="panel scheme-a"></div>
+    <div class="note">
+      <b>取舍</b><br>
+      <span class="pro">✓ 一眼看出每本笔记的到期占比，进度条不丢</span><br>
+      <span class="pro">✓ 改动最小：_sourceBody / _deckBody 外面包一层分组，行 CSS 略调</span><br>
+      <span class="con">✗ 行比标签页高，两页签不是 100% 同一种行</span><br>
+      <span class="con">✗ 组里行多时，进度条会显得密</span>
+    </div>
+  </section>
+
+  <section class="plan" id="plan-b">
+    <h2>方案 B · 完全扁平行，和标签一模一样<span class="badge warm">最统一</span></h2>
+    <p class="lead">行去掉进度条，只剩名字 + 到期/总量；⋯ 与 📌 收到右侧，悬停才显。展开的文档照旧缩进。</p>
+    <div class="panel scheme-b"></div>
+    <div class="note">
+      <b>取舍</b><br>
+      <span class="pro">✓ 三个页签彻底一致，一眼是同一套界面</span><br>
+      <span class="pro">✓ 最紧凑，一屏能多看到 1–2 本笔记</span><br>
+      <span class="con">✗ 到期占比要靠 65 / 74 心算，扫一眼看不出「快清完」</span><br>
+      <span class="con">✗ ⋯ 挪到右侧后，误点到置顶的概率略升（需拉开间距）</span>
+    </div>
+  </section>
+
+  <section class="plan" id="plan-c">
+    <h2>方案 C · 扁平行 + 行底细进度线<span class="badge quiet">折中</span></h2>
+    <p class="lead">行和 B 一样扁，只在行底贴一条 2px 进度线；「全部闪卡」并进顶栏（254 / 267），省出一整行。</p>
+    <div class="panel scheme-c"></div>
+    <div class="note">
+      <b>取舍</b><br>
+      <span class="pro">✓ 紧凑又保留「快到期完了」的直觉</span><br>
+      <span class="pro">✓ 顶栏直接给总数，列表第一行不再重复</span><br>
+      <span class="con">✗ 2px 线在浅底上存在感弱，暗色主题要单独调</span><br>
+      <span class="con">✗ 顶栏数字语义变了（要按去重总数算），代码要多改一处</span>
+    </div>
+  </section>
+
+</div>
+
+<section class="tail">
+  <h2>「复习集」页签按同一套映射落地</h2>
+  <p>三个方案是一套外壳，两个页签共用：<b>顶栏 = 主色实色条 + 组名 + 计数</b>，<b>组内 = 扁平行</b>。差异只在行内放什么：</p>
+  <ul>
+    <li><b>顶栏按钮</b>：标签组右上是「管理」，复习集组右上换成「＋ 新建」，来源组不放按钮。</li>
+    <li><b>第一行</b>：「全部闪卡」仍是组内第一行（A / B）；C 方案把它并进顶栏右侧的「全部 254 / 267」。</li>
+    <li><b>⋯ 管理</b>：留在行尾（悬停显示），点它仍是改名 / 加卡 / 删除，交互不变。</li>
+    <li><b>每日上限</b>：原来那行灰色小字（新卡 20 · 复习 200）在扁平行里放不下，收进 ⋯ 的悬停提示，或行尾一个极小的「限」字标记。</li>
+    <li><b>旧内核卡包</b>：只读那批单独用一个灰色组框（不发主色），和可管理的复习集分开，避免误以为能改。</li>
+  </ul>
+  <p class="dim">确认方案后我改 <code>src/ui.js</code>（_deckBody / _sourceBody 外面套分组）＋ <code>index.css</code>（组内行样式），再 <code>node build.js</code> 出包。<b>本次只出了效果图，没动运行代码。</b></p>
+</section>
+
+<script>
+var NOTEBOOKS = [
+  { name: "优先", due: 65, all: 74 },
+  { name: "成功", due: 62, all: 63 },
+  { name: "每日", due: 62, all: 65, open: true, docs: [
+    { name: "投入不足", due: 15 },
+    { name: "区分重要与紧急", due: 7 },
+    { name: "投资牢记", due: 6 },
+    { name: "人生反思", due: 6 },
+    { name: "股市复盘", due: 5 },
+    { name: "股市信心", due: 5 },
+    { name: "机会趋势", due: 4 }
+  ]}
+];
+var TOTAL = { due: 254, all: 267 };
+var C = "#4c6ef5";
+
+function pct(a, b) { return b > 0 ? Math.round(Math.min(1, a / b) * 100) : 0; }
+
+function metaHtml(it) {
+  return '<span class="meta"><b>' + it.due + '</b><i>/</i>' + it.all + '</span>';
+}
+
+function subRows(docs, cls) {
+  return docs.map(function (d) {
+    return '<div class="row sub">' +
+      '<span class="ico">📄</span>' +
+      '<span class="nm">' + d.name + '</span>' +
+      '<span class="meta"><b>' + d.due + '</b></span>' +
+    '</div>';
+  }).join("");
+}
+
+/* A 的一行：两段式（上：名字+数字，下：进度条） */
+function rowA(it) {
+  var w = pct(it.due, it.all);
+  var head =
+    '<div class="row deck">' +
+      '<span class="ico">' + (it.open ? "▾" : "▸") + '</span>' +
+      '<div class="col">' +
+        '<div class="l1"><span class="nm">' + it.name + '</span>' +
+          '<span class="meta" style="margin-left:auto"><b>' + it.due + '</b><i>/</i>' + it.all + '</span>' +
+          '<span class="more">⋯</span><span class="pin">📌</span>' +
+        '</div>' +
+        '<div class="bar"><i style="width:' + w + '%"></i></div>' +
+      '</div>' +
+    '</div>';
+  return head + (it.open ? subRows(it.docs) : "");
+}
+
+/* B 的一行：纯扁平行 */
+function rowB(it) {
+  var head =
+    '<div class="row deck">' +
+      '<span class="ico">' + (it.open ? "▾" : "▸") + '</span>' +
+      '<span class="nm">' + it.name + '</span>' +
+      metaHtml(it) +
+      '<span class="more">⋯</span><span class="pin">📌</span>' +
+    '</div>';
+  return head + (it.open ? subRows(it.docs) : "");
+}
+
+/* C 的一行：扁平行 + 行底细进度 */
+function rowC(it) {
+  var w = pct(it.due, it.all);
+  var head =
+    '<div class="row deck">' +
+      '<i class="fill" style="--w:' + (w / 100) + '"></i>' +
+      '<span class="ico">' + (it.open ? "▾" : "▸") + '</span>' +
+      '<span class="nm">' + it.name + '</span>' +
+      metaHtml(it) +
+      '<span class="more">⋯</span><span class="pin">📌</span>' +
+    '</div>';
+  return head + (it.open ? subRows(it.docs) : "");
+}
+
+function allRowPlain() {
+  return '<div class="row deck" style="padding-top:11px;padding-bottom:11px">' +
+    '<span class="ico emoji">🗂️</span>' +
+    '<span class="nm all">全部闪卡</span>' +
+    '<span class="meta"><b>' + TOTAL.due + '</b><i>/</i>' + TOTAL.all + '</span>' +
+  '</div>';
+}
+
+function groupHtml(headExtra, body) {
+  return '<section class="gcard" style="--c:' + C + '">' +
+    '<div class="ghead">' +
+      '<i class="dot"></i><span class="gn">笔记本</span>' +
+      headExtra +
+      '<span class="gcnt">' + NOTEBOOKS.length + ' 本</span>' +
+    '</div>' +
+    body +
+  '</section>';
+}
+
+function chrome(kind) {
+  var body = "", gheadExtra = "";
+  if (kind === "a") {
+    body = allRowPlain() + NOTEBOOKS.map(rowA).join("");
+  } else if (kind === "b") {
+    body = allRowPlain() + NOTEBOOKS.map(rowB).join("");
+  } else {
+    gheadExtra = '<span class="ghint">全部 ' + TOTAL.due + ' / ' + TOTAL.all + '</span>';
+    body = NOTEBOOKS.map(rowC).join("");
+  }
+  return '<div class="head"><span class="t">闪卡筛选</span>' +
+      '<button class="ib" type="button" title="我的点评" aria-label="我的点评">' +
+        '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>' +
+      '</button>' +
+      '<button class="ib" type="button" title="闪卡管理" aria-label="闪卡管理">' +
+        '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h10v2H4z"/></svg>' +
+      '</button>' +
+      '<button class="ib" type="button" title="刷新" aria-label="刷新">' +
+        '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>' +
+      '</button>' +
+    '</div>' +
+    '<div class="tabs"><button type="button">🗃️ 复习集</button><button type="button" class="on">📄 来源</button><button type="button">🏷️ 标签</button></div>' +
+    '<div class="list">' +
+      '<div class="cap">' + (
+        kind === "c"
+          ? '「全部闪卡」已并进顶栏：<b>254 / 267</b>，行底 2px 是各自的到期进度。'
+          : '行底进度条 = 到期 / 总量；「每日」展示的是展开态，展开的文档缩进一级。'
+      ) + '</div>' +
+      groupHtml(gheadExtra, body) +
+    '</div>' +
+    '<div class="foot">共 ' + NOTEBOOKS.length + ' 个笔记本（点行展开文档 · 悬停数字变整本复习）</div>';
+}
+
+document.querySelector(".scheme-a").innerHTML = chrome("a");
+document.querySelector(".scheme-b").innerHTML = chrome("b");
+document.querySelector(".scheme-c").innerHTML = chrome("c");
+</script>
+</body>
+</html>

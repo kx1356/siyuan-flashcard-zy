@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>落地核对 · 每张卡自己的颜色</title>
+<link rel="stylesheet" href="../../../index.css">
+<style>
+body{margin:0;padding:18px;background:#eef1f7;display:flex;gap:18px;align-items:flex-start;font-family:"Microsoft YaHei UI",sans-serif}
+.case{width:376px;background:#fff;border-radius:18px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.12);display:flex}
+.case .fqa-dock{width:100%}
+.fake-hover .fqa-card-num{display:none}
+.fake-hover .fqa-card-rv{display:flex !important}
+</style>
+</head>
+<body>
+
+<!-- 来源：每本一个颜色 -->
+<div class="case"><div class="fqa-dock">
+  <div class="fqa-dock-head"><span class="fqa-dock-title">来源 · 每本一色</span></div>
+  <div class="fqa-panel-tabs">
+    <button class="fqa-panel-tab">🗃️ 复习集</button>
+    <button class="fqa-panel-tab is-active">📄 来源</button>
+    <button class="fqa-panel-tab">🏷️ 标签</button>
+  </div>
+  <div class="fqa-tag-list">
+    <div class="fqa-card is-plain"><div class="fqa-card-head">
+      <span class="fqa-card-ico">🗂️</span><span class="fqa-card-name">全部闪卡</span>
+      <span class="fqa-card-num"><b>254</b> / 267</span></div></div>
+
+    <div class="fqa-card is-frame is-pinned" style="--fc-base:#37474f" data-kind="nb" data-key="a" data-drill="1">
+      <div class="fqa-card-head">
+        <span class="fqa-card-ico">▶</span><span class="fqa-card-name">优先</span>
+        <span class="fqa-card-num"><b>65</b> / 74</span>
+        <span class="fqa-card-rv"><span class="fqa-card-rv-tx">整本复习</span><em>65</em></span>
+        <span class="fqa-pin-btn is-pinned">📌</span>
+      </div>
+    </div>
+
+    <div class="fqa-card is-frame fake-hover" style="--fc-base:#2f7d4a" data-kind="nb" data-key="b" data-drill="1">
+      <div class="fqa-card-head">
+        <span class="fqa-card-ico">▶</span><span class="fqa-card-name">成功</span>
+        <span class="fqa-card-num"><b>62</b> / 63</span>
+        <span class="fqa-card-rv"><span class="fqa-card-rv-tx">整本复习</span><em>62</em></span>
+        <span class="fqa-pin-btn">📌</span>
+      </div>
+    </div>
+
+    <div class="fqa-card is-frame is-open has-rv" style="--fc-base:#a1502f" data-kind="nb" data-key="c" data-drill="1">
+      <div class="fqa-card-head">
+        <span class="fqa-card-ico">▼</span><span class="fqa-card-name">每日</span>
+        <span class="fqa-card-num"><b>60</b> / 62</span>
+        <span class="fqa-card-rv"><span class="fqa-card-rv-tx">整本复习</span><em>60</em></span>
+        <span class="fqa-pin-btn">📌</span>
+      </div>
+      <div class="fqa-card-items">
+        <div class="fqa-card-item"><span class="fqa-card-item-ico">📄</span><span class="fqa-card-item-nm">投入不足</span><em>15</em></div>
+        <div class="fqa-card-item"><span class="fqa-card-item-ico">📄</span><span class="fqa-card-item-nm">区分重要与紧急</span><em>7</em></div>
+      </div>
+    </div>
+
+    <div class="fqa-card is-frame" style="--fc-base:#3b5bdb" data-kind="nb" data-key="d" data-drill="1">
+      <div class="fqa-card-head">
+        <span class="fqa-card-ico">▶</span><span class="fqa-card-name">投资</span>
+        <span class="fqa-card-num"><b>21</b> / 35</span>
+        <span class="fqa-pin-btn">📌</span>
+      </div>
+    </div>
+
+    <div class="fqa-card is-frame" style="--fc-base:#8a3fa8" data-kind="nb" data-key="e" data-drill="1">
+      <div class="fqa-card-head">
+        <span class="fqa-card-ico">▶</span><span class="fqa-card-name">读书</span>
+        <span class="fqa-card-num"><b>8</b> / 40</span>
+        <span class="fqa-pin-btn">📌</span>
+      </div>
+    </div>
+  </div>
+  <div class="fqa-panel-foot">每张卡按名字取色，同一列表里不重复</div>
+</div></div>
+
+<!-- 复习集：同一套取色 -->
+<div class="case"><div class="fqa-dock">
+  <div class="fqa-dock-head"><span class="fqa-dock-title">复习集 · 每张一色</span></div>
+  <div class="fqa-panel-tabs">
+    <button class="fqa-panel-tab is-active">🗃️ 复习集</button>
+    <button class="fqa-panel-tab">📄 来源</button>
+    <button class="fqa-panel-tab">🏷️ 标签</button>
+  </div>
+  <div class="fqa-tag-list">
+    <div class="fqa-card is-plain"><div class="fqa-card-head">
+      <span class="fqa-card-ico">🗂️</span><span class="fqa-card-name">全部闪卡</span>
+      <span class="fqa-card-num"><b>254</b> / 267</span></div></div>
+    <div class="fqa-deck-actions"><button class="fqa-deck-new">＋ 新建复习集</button></div>
+
+    <div class="fqa-card is-frame" style="--fc-base:#c2610a" data-kind="set" data-key="s1">
+      <div class="fqa-card-head">
+        <span class="fqa-card-ico">🗃️</span><span class="fqa-card-name">英语语料</span>
+        <span class="fqa-card-num"><b>32</b> / 180</span>
+        <span class="fqa-card-more" title="改名 / 加卡 / 删除 · 每日上限：新卡 20 · 复习 200">⋯</span>
+        <span class="fqa-pin-btn">📌</span>
+      </div>
+    </div>
+
+    <div class="fqa-card is-frame is-pinned" style="--fc-base:#b04a72" data-kind="set" data-key="s2">
+      <div class="fqa-card-head">
+        <span class="fqa-card-ico">🗃️</span><span class="fqa-card-name">专业课</span>
+        <span class="fqa-card-num"><b>12</b> / 240</span>
+        <span class="fqa-card-more" title="改名 / 加卡 / 删除">⋯</span>
+        <span class="fqa-pin-btn is-pinned">📌</span>
+      </div>
+    </div>
+
+    <div class="fqa-card is-frame" style="--fc-base:#1f7484" data-kind="set" data-key="s3">
+      <div class="fqa-card-head">
+        <span class="fqa-card-ico">🗃️</span><span class="fqa-card-name">工作复盘</span>
+        <span class="fqa-card-num"><b>8</b> / 40</span>
+        <span class="fqa-card-more" title="改名 / 加卡 / 删除">⋯</span>
+        <span class="fqa-pin-btn">📌</span>
+      </div>
+    </div>
+
+    <div class="fqa-card is-frame" style="--fc-base:#2f7d4a" data-kind="set" data-key="s4">
+      <div class="fqa-card-head">
+        <span class="fqa-card-ico">🗃️</span><span class="fqa-card-name">旧内核卡包</span>
+        <span class="fqa-card-badge">只读</span>
+        <span class="fqa-card-num"><b>12</b> / 240</span>
+      </div>
+    </div>
+  </div>
+  <div class="fqa-panel-foot">旧内核卡包仍带「只读」徽章</div>
+</div></div>
+
+</body>
+</html>

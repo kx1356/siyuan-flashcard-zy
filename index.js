@@ -96,6 +96,7 @@ class FlashcardPc extends Plugin {
         this._hideZeroDue = false;    // 筛选列表只显示"有到期卡"的项（标签多时缩短列表）
         this._tagsCacheMs = 60;       // 标签统计缓存秒数；0 = 禁用缓存
         this._doneAction = "stay";    // 复习完成行为：stay 停留 / close 自动关闭
+        this._reviewOpen = "split";   // 复习打开方式：split 右侧分屏（默认）/ tab 主区页签 / dialog 弹窗 / window 新窗口 / follow 跟随思源设置
         this._showBreadcrumb = true;  // 编辑器面包屑「复习当前文档」按钮（默认开启）
         this._breadcrumbBtn = false;  // 当前是否已注册面包屑按钮（去重用）
         this._breadcrumbScale = 2;    // 面包屑闪卡按钮放大倍数（1~4，0.5 步进；默认 2 倍）
@@ -128,22 +129,15 @@ class FlashcardPc extends Plugin {
         this.addTab({
             type: TAB_TYPE,
             init: function() {
-                // this = Custom 页签实例（含 element / data）
-                var custom = this;
-                custom.element.classList.add("fqa-tab-container");
-                custom.element.innerHTML = self._reviewHtml();
-                self._markReviewHost(custom.element, (custom.data && custom.data.hostKind) || "tab");
-                self._review = custom;
-                var t = (custom.data && custom.data.title) || "闪卡复习";
-                var titleEl = custom.element.querySelector(".fqa-review-title");
-                if (titleEl) { self._setReviewTitle(titleEl, t); }
-                self._bindReviewEvents(custom.element.querySelector(".fqa-review"));
-                self._updateMeta();
-                self._renderCard();
+                // this = Custom 页签实例（含 element / data）；建面板的活统一交给 _mountReviewHost，
+                // 这样「换范围时复用同一页签」也能走同一条路径（见 review.js _openTabReview）
+                self._mountReviewHost(this);
             },
             destroy: function() {
                 if (self._doneTimer) { clearTimeout(self._doneTimer); self._doneTimer = null; }
                 self._unbindKeys();
+                self._unbindPathResize();
+                self._curPathEntry = null;
                 if (self._review) { self._review = null; }
                 self._cards = [];
                 self._cardsData = null;
@@ -2379,11 +2373,20 @@ module.exports = {
      * @param presetCards 可选：直接指定要复习的卡（闪卡管理面板「复习选中」用）。
      *   给数组时跳过范围拉取与逾期重学——用户明确点了哪几张就复习哪几张。
      */
-    _prepareReviewData: async function (cardType, id, presetCards) {
+    _prepareReviewData: async function (cardType, id, presetCards, opts) {
         // 补归属后重走一遍时不能先 _closeReview()：上一步刚关过，这里再关一次会把
         // 刚弹完「加入并复习」的用户界面状态又清一遍（且对 UI 无意义）。保留原行为，
         // 仅在 _adoptGuard 为真时跳过（那是同一次打开动作的续跑，不是新的一次打开）。
-        if (!this._adoptGuard) { this._closeReview(); }
+        // opts.keepHost：换范围时复用已有的复习页签（右侧分屏），别把那一栏关掉再开。
+        var keepHost = !!(opts && opts.keepHost);
+        if (keepHost) {
+            this._resetReviewRuntime();      // 只清运行时状态（朗读 / 自动评分 / 定时器 / 键盘），面板留着
+            // 拉新数据这段空窗里旧范围的卡还在屏幕上：先压暗并挡住点击，别让人误评上一张旧卡
+            var oldRv = (this._review && this._review.element) ? this._review.element.querySelector(".fqa-review") : null;
+            if (oldRv) { oldRv.style.pointerEvents = "none"; oldRv.style.opacity = "0.5"; }
+        } else if (!this._adoptGuard) {
+            this._closeReview();
+        }
 
         // 保证页面上只有一个 .card__main（统计定位准确）
         await this._purgeFlashcardUI();
@@ -2881,9 +2884,24 @@ module.exports = {
                 self._jumpToCardBlock();
             });
         }
-        this._bindEsc(function() { self._closeReview(); });
+        // 右侧分屏时左边的文档还开着：Esc 常被用来关掉编辑器里的弹层 / 退出块编辑，
+        // 只有焦点确实在复习面板里（或刚点过面板、焦点已落回页面）才关掉复习
+        this._bindEsc(function (e) {
+            if (!self._escClosesReview(e)) return;
+            self._closeReview();
+        });
         this._bindKeys();
         this._bindPathResize();
+    },
+
+    /** Esc 是否该关掉复习：焦点在复习面板内 → 关；焦点在左边编辑器等内容区 → 不动 */
+    _escClosesReview: function (e) {
+        var el = this._review && (this._review.element || this._review);
+        if (!el || !el.contains) return true;     // 拿不到宿主就按旧行为直接关
+        if (e && e.target && el.contains(e.target)) return true;
+        var a = document.activeElement;
+        if (!a || a === document.body || a === document.documentElement) return true;
+        return !!el.contains(a);
     },
 
     /**
@@ -2891,16 +2909,35 @@ module.exports = {
      * 同一帧内多次 resize 只算最后一次。
      */
     _bindPathResize: function () {
-        if (this._pathResizeFn) return;      // 已挂过，别重复
         var self = this;
-        this._pathResizeFn = function() {
-            if (self._pathResizeRaf) return;
-            self._pathResizeRaf = requestAnimationFrame(function() {
-                self._pathResizeRaf = 0;
-                if (!isMobile()) { self._refitPathLine(); }
-            });
-        };
-        window.addEventListener("resize", this._pathResizeFn);
+        if (!this._pathResizeFn) {
+            this._pathResizeFn = function() {
+                if (self._pathResizeRaf) return;
+                self._pathResizeRaf = requestAnimationFrame(function() {
+                    self._pathResizeRaf = 0;
+                    if (!isMobile()) { self._refitPathLine(); }
+                });
+            };
+            window.addEventListener("resize", this._pathResizeFn);
+        }
+        // 右侧分屏拖分隔条不会触发 window resize：盯住面板自身的宽度变化（同一帧只算一次）
+        if (isMobile() || typeof ResizeObserver !== "function") return;
+        var host = this._review && this._review.element;
+        if (!host && this._review && this._review.querySelector) { host = this._review; }
+        if (!host) return;
+        if (this._pathRO && this._pathROHost === host) return;   // 已在盯这块面板
+        if (this._pathRO) {
+            try { this._pathRO.disconnect(); } catch (e) { /* 忽略 */ }
+            this._pathRO = null;
+        }
+        this._pathROHost = host;
+        this._pathRO = new ResizeObserver(function() { self._pathResizeFn(); });
+        try {
+            this._pathRO.observe(host);
+        } catch (e) {
+            this._pathRO = null;
+            this._pathROHost = null;
+        }
     },
 
     _unbindPathResize: function () {
@@ -2908,6 +2945,11 @@ module.exports = {
             window.removeEventListener("resize", this._pathResizeFn);
             this._pathResizeFn = null;
         }
+        if (this._pathRO) {
+            try { this._pathRO.disconnect(); } catch (e) { /* 忽略 */ }
+            this._pathRO = null;
+        }
+        this._pathROHost = null;
         if (this._pathResizeRaf) {
             cancelAnimationFrame(this._pathResizeRaf);
             this._pathResizeRaf = 0;
@@ -2947,12 +2989,12 @@ module.exports = {
         return { type: "all", title: name, reviewMode: "normal", cardIDs: ids };
     },
 
-    _tryNativeReview: async function (cardType, id, title) {
+    _tryNativeReview: async function (cardType, id, title, hostKind) {
         if (isMobile()) return false;
         if ((await MODE.get()) !== MODE.V2) return false;
         var card = this._nativeCardOptions(cardType, id, title);
         if (!card) return false;
-        var kind = C.reviewHostKind();
+        var kind = hostKind || this._reviewOpenKind();
         try {
             var opts = { app: this.app, card: card, keepCursor: true };
             if (kind === "split") opts.position = "right";
@@ -3260,21 +3302,88 @@ module.exports = {
         return (clone.textContent || "").replace(/\s+/g, " ").trim();
     },
 
-    /** PC 版：按「设置 → 闪卡 → 默认打开方式」打开复习 */
+    /**
+     * 复习打开方式（插件设置「复习打开方式」，不跟思源全局设置走）：
+     * split 右侧分屏（默认）/ tab 主区页签 / dialog 弹窗 / window 新窗口 /
+     * follow 跟随 思源「设置 → 闪卡 → 默认打开方式」。
+     * 默认取右侧分屏：正文留在左边，卡片在右侧那一栏里翻，互不遮挡。
+     */
+    _reviewOpenKind: function () {
+        var m = this._reviewOpen || "split";
+        if (m === "follow") { return C.reviewHostKind(); }
+        if (m === "tab" || m === "dialog" || m === "window") { return m; }
+        return "split";
+    },
+
+    /** 页签版复习面板的建面板动作（首次 init 与「换范围复用同一页签」共用同一条路径） */
+    _mountReviewHost: function (custom) {
+        if (!custom || !custom.element) return;
+        custom.element.classList.add("fqa-tab-container");
+        custom.element.innerHTML = this._reviewHtml();
+        this._markReviewHost(custom.element, (custom.data && custom.data.hostKind) || "tab");
+        this._review = custom;
+        var t = (custom.data && custom.data.title) || "闪卡复习";
+        var titleEl = custom.element.querySelector(".fqa-review-title");
+        if (titleEl) { this._setReviewTitle(titleEl, t); }
+        this._bindReviewEvents(custom.element.querySelector(".fqa-review"));
+        this._updateMeta();
+        this._renderCard();
+    },
+
+    /** 还活着的复习页签实例（右侧分屏 / 页签区，没被关掉的那个）；没有则 null */
+    _liveReviewTab: function () {
+        var r = this._review;
+        if (!r || !r.element || !r.element.isConnected) return null;
+        if (!r.element.classList || !r.element.classList.contains("fqa-tab-container")) return null;
+        return r;
+    },
+
+    /** 只清运行时状态，不关宿主面板（复用页签换范围时用） */
+    _resetReviewRuntime: function () {
+        this._clearAutoRate();
+        this._stopSpeak();
+        if (this._doneTimer) { clearTimeout(this._doneTimer); this._doneTimer = null; }
+        this._clearWait();
+        this._unbindKeys();
+        this._unbindPathResize();
+        this._curPathEntry = null;
+        this._rateBusy = false;
+    },
+
+    /** 复用页签时顺手把页签头上的标题改成新范围（拿不到 Tab 就静默跳过） */
+    _setReviewTabTitle: function (custom, title) {
+        try {
+            var tab = custom && custom.parent;
+            if (tab && typeof tab.updateTitle === "function") { tab.updateTitle(title, title); }
+        } catch (e) { /* 旧版没有 updateTitle，跳过 */ }
+    },
+
+    /** PC 版：按「设置 → 复习打开方式」打开复习 */
 
     _openTabReview: async function (cardType, id, title, presetCards) {
-        var ok = await this._prepareReviewData(cardType, id, presetCards);
-        if (!ok) return;
+        var kind = this._reviewOpenKind();
+        // 页签 / 分屏：已经有复习页签就复用它（换范围时别把右侧那一栏关掉再开，
+        // 否则分屏会塌一下、拖好的宽度也丢了）。只对同一种宿主形态复用。
+        var keep = null;
+        if (kind === "split" || kind === "tab") {
+            var live = this._liveReviewTab();
+            if (live && (live.data && live.data.hostKind) === kind) { keep = live; }
+        }
+
+        var ok = await this._prepareReviewData(cardType, id, presetCards, keep ? { keepHost: true } : null);
+        if (!ok) {
+            if (keep) { this._closeReview(); }     // 没拉到现在这一栏会显示旧范围的卡，干脆关掉
+            return;
+        }
 
         if (isMobile()) {
             this._openMobilePanelReview(cardType, id, title);
             return;
         }
 
-        var kind = C.reviewHostKind();
         // 新窗口仍先打开思源自己的复习。页签和分屏走自研面板。
         if (kind === "window") {
-            var nativeOk = await this._tryNativeReview(cardType, id, title);
+            var nativeOk = await this._tryNativeReview(cardType, id, title, kind);
             if (nativeOk) return;
         }
         var queued = (this._cards || []).slice();
@@ -3284,6 +3393,18 @@ module.exports = {
         }
 
         var t = title || "闪卡复习";
+        if (keep) {
+            // 复用：换 data 后按同一条建面板路径重画，页签本身和分屏宽度都不动
+            try {
+                keep.data = { cardType: cardType, id: id, title: t, hostKind: kind };
+                this._mountReviewHost(keep);
+                this._setReviewTabTitle(keep, t);
+                return;
+            } catch (e) {
+                // 复用失败（旧内核 / DOM 被外部动过）：先把这半截关掉，下面按新页签重开
+                try { this._closeReview(); } catch (e2) { /* 忽略 */ }
+            }
+        }
         var opts = {
             app: this.app,
             custom: {
@@ -5974,6 +6095,10 @@ module.exports = {
         this._unbindKeys();
         this._keysFn = function(e) {
             if (!self._review) return;
+            // 右边复习、左边照样能编辑：Ctrl/⌘/Alt 组合键（加粗、查找、保存…）交给编辑器，
+            // 别被当成「p=上一步 / 1-4=评分」吃掉；输入法组字过程中的键也不管
+            if (e.ctrlKey || e.metaKey || e.altKey) return;
+            if (e.isComposing) return;
             var t = e.target;
             if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) {
                 if (e.key === "Enter" && t.classList && (t.classList.contains("fqa-type-input") || t.classList.contains("fqa-img-answer"))) {
@@ -10136,6 +10261,10 @@ module.exports = {
                 if (obj.listDensity === "compact") { this._listDensity = "compact"; }
                 if (typeof obj.hideZeroDue === "boolean") { this._hideZeroDue = obj.hideZeroDue; }
                 if (obj.doneAction === "stay" || obj.doneAction === "close") { this._doneAction = obj.doneAction; }
+                if (obj.reviewOpen === "split" || obj.reviewOpen === "tab" || obj.reviewOpen === "dialog" ||
+                    obj.reviewOpen === "window" || obj.reviewOpen === "follow") {
+                    this._reviewOpen = obj.reviewOpen;
+                }
                 if (typeof obj.showBreadcrumb === "boolean") { this._showBreadcrumb = obj.showBreadcrumb; }
                 if (typeof obj.breadcrumbScale === "number") { this._breadcrumbScale = Math.min(4, Math.max(1, obj.breadcrumbScale)); }
                 if (typeof obj.overdueResetCycles === "number") { this._overdueResetCycles = Math.min(20, Math.max(0, Math.floor(obj.overdueResetCycles))); }
@@ -10155,6 +10284,7 @@ module.exports = {
                 hideZeroDue: !!this._hideZeroDue,
                 tagsCacheMs: this._tagsCacheMs,
                 doneAction: this._doneAction,
+                reviewOpen: this._reviewOpen || "split",
                 showBreadcrumb: this._showBreadcrumb !== false,
                 breadcrumbScale: this._breadcrumbScale,
                 overdueResetCycles: this._overdueResetCycles,
@@ -10409,6 +10539,40 @@ module.exports = {
                 }
                 el.addEventListener("change", function() {
                     self._overdueResetCycles = parseInt(el.value, 10) || 0;
+                    self._saveSettings();   // 变更即时落盘
+                });
+                return el;
+            }
+        });
+
+        setting.addItem({
+            title: "复习打开方式",
+            direction: "row",
+            description:
+                "默认「右侧分屏」：复习时文档留在左边，卡片在右侧一栏里翻，两边互不遮挡。" +
+                "「主区新页签」在中间的标签页区打开；「弹窗」用窄栏浮层；" +
+                "「新窗口」另开一个窗口走思源原生复习；" +
+                "「跟随思源设置」则跟着 思源 设置 → 闪卡 → 默认打开方式 走。" +
+                "手机复习仍是全屏面板，不受这项影响。",
+            createActionElement: function() {
+                var el = document.createElement("select");
+                el.className = "b3-select fqa-setting";
+                var opts = [
+                    { v: "split", t: "右侧分屏（默认）" },
+                    { v: "tab", t: "主区新页签" },
+                    { v: "dialog", t: "弹窗" },
+                    { v: "window", t: "新窗口" },
+                    { v: "follow", t: "跟随思源设置" }
+                ];
+                for (var i = 0; i < opts.length; i++) {
+                    var o = document.createElement("option");
+                    o.value = opts[i].v;
+                    o.textContent = opts[i].t;
+                    if (opts[i].v === (self._reviewOpen || "split")) { o.selected = true; }
+                    el.appendChild(o);
+                }
+                el.addEventListener("change", function() {
+                    self._reviewOpen = el.value || "split";
                     self._saveSettings();   // 变更即时落盘
                 });
                 return el;
@@ -12582,8 +12746,9 @@ module.exports = {
 
     _bindEsc: function (fn) {
         if (this._escFn) { document.removeEventListener("keydown", this._escFn); }
+        // 把事件一并交给 fn：调用方要按「焦点在谁那边」决定 Esc 该不该关（右侧分屏时左边文档正开着）
         this._escFn = function(e) {
-            if (e.key === "Escape") fn();
+            if (e.key === "Escape") fn(e);
         };
         document.addEventListener("keydown", this._escFn);
     },
@@ -13127,6 +13292,8 @@ module.exports = {
      *   kind=all|set|tag|nb；id/name/icon
      *   cards/due → 「到期 / 总量」+ 进度条宽度
      *   plain     → 轻卡片（全部闪卡、标签：无进度条、无底色区分）
+     *   frame     → 色框卡（笔记本 / 复习集）：2px 主色边 + 铺满主色的顶栏，
+     *               不带进度条，展开层是框内的扁平行（与「标签」页签的组卡同一种样式）
      *   bar       → 是否画进度条
      *   key/pinKind/isPin → 置顶与拖动排序
      *   open/drill/items  → 展开层（items: {icon,name,due,doc?}）
@@ -13138,19 +13305,28 @@ module.exports = {
         var pct = cards > 0 ? Math.round(Math.min(1, due / cards) * 100) : 0;
         var cls = "fqa-card";
         if (o.plain) cls += " is-plain";
+        if (o.frame) cls += " is-frame";
         if (o.isPin) cls += " is-pinned";
         if (o.open) cls += " is-open";
         if (o.rv) cls += " has-rv";
 
         var attrs = ' data-kind="' + o.kind + '"';
+        // 色框卡：每张卡按名字取一个颜色（--fc-base），亮色直接用，暗色在 CSS 里压暗
+        if (o.frame) {
+            attrs += ' style="--fc-base:' + (o.tone || this._cardColor(o.name)) + '"';
+        }
         if (o.id) attrs += ' data-id="' + this._esc(o.id) + '"';
         attrs += ' data-name="' + this._esc(o.name) + '"';
         if (o.drill) attrs += ' data-drill="1"';
         if (o.key) attrs += ' data-key="' + this._esc(o.key) + '"';
 
         var num = cards > 0 ? '<b>' + due + '</b> / ' + cards : (due > 0 ? '<b>' + due + '</b>' : "");
+        var badgeHtml = o.badge
+            ? '<span class="fqa-card-badge">' + this._esc(o.badge) + '</span>'
+            : "";
         var moreHtml = o.more
-            ? '<span class="fqa-card-more" data-deck-more="' + this._esc(o.key) + '" title="改名 / 加卡 / 删除">⋯</span>'
+            ? '<span class="fqa-card-more" data-deck-more="' + this._esc(o.key) + '" title="' +
+              this._esc(o.moreTitle || "改名 / 加卡 / 删除") + '">⋯</span>'
             : "";
         // 「整本复习」悬停胶囊：平时藏起来，鼠标移到卡片上才顶替数字出现（触屏常显为纯图标）
         var rvHtml = o.rv
@@ -13170,18 +13346,21 @@ module.exports = {
             '<div class="fqa-card-head">' +
                 '<span class="fqa-card-ico">' + (o.icon || "") + '</span>' +
                 '<span class="fqa-card-name" title="' + this._esc(o.name) + '">' + this._esc(o.name) + '</span>' +
-                '<span class="fqa-card-num">' + num + '</span>' + rvHtml + moreHtml + pinHtml +
+                badgeHtml + '<span class="fqa-card-num">' + num + '</span>' + rvHtml + moreHtml + pinHtml +
             '</div>';
 
-        if (o.bar && !o.plain && cards > 0) {
+        if (o.bar && !o.plain && !o.frame && cards > 0) {
             html += '<div class="fqa-card-bar"><i style="width:' + pct + '%"></i></div>';
         }
-        // 复习集的每日上限（只读展示）；注意它对插件自身不生效，所以带悬停说明避免误导
+        // 复习集的每日上限（只读展示）；注意它对插件自身不生效，所以带悬停说明避免误导。
+        // 色框卡（frame）折叠时顶栏只有一行，这段小字挪到展开层末尾，免得撑高折叠态。
+        var policyHtml = "";
         if (o.policy) {
             var hint = o.policyHint || "";
-            html += '<div class="fqa-card-policy"' + (hint ? ' title="' + this._esc(hint) + '"' : "") + '>' +
+            policyHtml = '<div class="fqa-card-policy"' + (hint ? ' title="' + this._esc(hint) + '"' : "") + '>' +
                 this._esc(o.policy) + '</div>';
         }
+        if (policyHtml && !o.frame) html += policyHtml;
 
         if (o.open && o.items && o.items.length) {
             html += '<div class="fqa-card-items">' + o.items.map(function (it) {
@@ -13193,6 +13372,7 @@ module.exports = {
                     '<em>' + (it.due || 0) + '</em></div>';
             }, this).join("") + '</div>';
         }
+        if (o.frame && o.open && policyHtml) html += policyHtml;
         return html + '</div>';
     },
 
@@ -13227,6 +13407,31 @@ module.exports = {
         var h = 0;
         for (var i = 0; i < s.length; i++) { h = (h * 31 + s.charCodeAt(i)) % 100003; }
         return this._TAG_COLORS[h % this._TAG_COLORS.length];
+    },
+
+    /** 笔记本 / 复习集的卡片色盘：按名字取色，同一本每次打开都是同一个颜色。
+     *  八个色相彼此拉开（靛蓝 / 橙 / 绿 / 紫 / 青 / 玫红 / 橄榄 / 陶土），都压到 700 级亮度，
+     *  白字压得住；刻意避开正红——正红在插件里是「遗忘 / 危险」的语义。 */
+    _CARD_COLORS: ["#3b5bdb", "#c2610a", "#2f7d4a", "#8a3fa8",
+                   "#1f7484", "#b04a72", "#37474f", "#a1502f"],
+
+    _cardColor: function (name) {
+        var s = String(name || "");
+        var h = 0;
+        for (var i = 0; i < s.length; i++) { h = (h * 31 + s.charCodeAt(i)) % 100003; }
+        return this._CARD_COLORS[h % this._CARD_COLORS.length];
+    },
+
+    /** 同一个列表里挑一个还没被用掉的卡片色：先按名字取，撞色就顺着色盘往后挪一格。
+     *  used 由调用方的渲染循环带着，每次重渲染重置，所以「顺序不变 = 颜色不变」。 */
+    _pickCardColor: function (name, used) {
+        var base = this._cardColor(name);
+        var i = this._CARD_COLORS.indexOf(base);
+        for (var k = 0; k < this._CARD_COLORS.length; k++) {
+            var c = this._CARD_COLORS[(i + k) % this._CARD_COLORS.length];
+            if (!used[c]) { used[c] = 1; return c; }
+        }
+        return base;
     },
 
     /** 闪卡标签的行图标：思源 iconTag 轮廓 + 按名字取色（16px，落在 .fqa-card-ico 的 22px 槽里） */
@@ -13347,17 +13552,21 @@ module.exports = {
         var shown = ordered.filter(function (s) {
             return !self._hideZeroDue || (s.due || 0) > 0 || !(s.cards > 0);
         });
+        var usedTone = {};
         shown.forEach(function (s) {
+            // 色框卡的顶栏只有一行，每日上限不再占位置：挂到 ⋯ 的悬停提示里，改它仍在 ⋯ 的管理框
             var policy = "";
             if (s.newLimit || s.reviewLimit) {
                 policy = "每日上限：新卡 " + (s.newLimit || 0) + " · 复习 " + (s.reviewLimit || 0);
             }
             html += self._cardHtml({
                 kind: "set", id: s.id, name: s.name, icon: "🗃️",
-                cards: s.cards || 0, due: s.due || 0, bar: true, policy: policy,
-                policyHint: "这是复习集的每日上限，只在思源原生「间隔重复」里生效；本插件按自己的队列复习全部到期卡，不受它限制。",
-                key: s.id, pinKind: "deck", isPin: pinned.decks.indexOf(s.id) >= 0,
-                more: canManage
+                cards: s.cards || 0, due: s.due || 0, frame: true,
+                tone: self._pickCardColor(s.name, usedTone),
+                badge: s.legacy ? "只读" : "",
+                more: canManage && !s.legacy,
+                moreTitle: policy ? ("改名 / 加卡 / 删除 · " + policy) : "",
+                key: s.id, pinKind: "deck", isPin: pinned.decks.indexOf(s.id) >= 0
             });
         });
         if (!shown.length && ordered.length) {
@@ -13762,6 +13971,7 @@ module.exports = {
         });
         var ordered = this._orderByPin(sources || [], "id", pinned.docs);
         var shown = ordered.filter(function (nb) { return !self._hideZeroDue || (nb.due || 0) > 0; });
+        var usedTone = {};
         shown.forEach(function (nb) {
             var canDrill = !!(nb.docs && nb.docs.length);
             var open = !!self._srcExpanded[nb.id];
@@ -13774,8 +13984,9 @@ module.exports = {
             }
             html += self._cardHtml({
                 kind: "nb", id: nb.id, name: nb.name,
-                icon: canDrill ? (open ? "▾" : "▸") : self._nbIcon(nb.icon),
-                cards: nb.cards || 0, due: nb.due || 0, bar: true,
+                icon: canDrill ? (open ? "▼" : "▶") : self._nbIcon(nb.icon),
+                cards: nb.cards || 0, due: nb.due || 0, frame: true,
+                tone: self._pickCardColor(nb.name, usedTone),
                 key: nb.id, pinKind: "doc", isPin: pinned.docs.indexOf(nb.id) >= 0,
                 open: open, drill: canDrill, items: items,
                 rv: canDrill

@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>闪卡小助手 · 每张笔记本卡片改成标签组样式 A/B/C</title>
+<style>
+:root{
+  --font:"Roboto","Google Sans","Noto Sans SC","Microsoft YaHei UI","PingFang SC",sans-serif;
+  --ink:#1c1b1f;
+  --ink-2:#5c5a63;
+  --ink-3:#8d8a94;
+  --primary:#4c6ef5;
+  --line:rgba(28,27,31,.08);
+  --outline:rgba(28,27,31,.12);
+  --dim:#f3f5fb;
+  --tonal:#eef1fb;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;padding:28px 24px 64px;
+  background:
+    radial-gradient(900px 420px at 8% -10%, rgba(76,110,245,.16), transparent 60%),
+    radial-gradient(700px 380px at 96% 0%, rgba(76,110,245,.08), transparent 55%),
+    linear-gradient(180deg,#eef1f7,#e6ebf4);
+  font-family:var(--font);color:var(--ink);-webkit-font-smoothing:antialiased;
+}
+h1{font-size:20px;margin:0 0 8px;letter-spacing:-.2px}
+.sub{max-width:1000px;margin:0 0 16px;font-size:13.5px;line-height:1.75;color:var(--ink-2)}
+.sub b{color:var(--ink);font-weight:700}
+.sub .fix{background:#fff;border-left:3px solid var(--primary);padding:9px 12px;border-radius:0 10px 10px 0;margin:10px 0 0;display:block}
+.key{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 22px}
+.key span{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:#fff;border:1px solid var(--outline);font-size:12px;color:var(--ink-2)}
+.key i{width:10px;height:10px;border-radius:50%;display:block}
+.grid{display:flex;gap:22px;align-items:flex-start;flex-wrap:wrap}
+.plan{width:360px}
+.plan>h2{font-size:15px;margin:0 0 4px;display:flex;align-items:center;gap:8px;letter-spacing:-.1px}
+.badge{font-size:11px;font-weight:700;color:#fff;background:var(--primary);border-radius:999px;padding:2px 8px;white-space:nowrap}
+.badge.quiet{background:#5c6b8a}
+.badge.warm{background:#e07a12}
+.plan>.lead{font-size:12.5px;color:var(--ink-3);margin:0 0 10px;line-height:1.55;min-height:56px}
+.note{margin:12px 0 0;padding:11px 13px;background:#fff;border:1px solid var(--outline);border-radius:12px;font-size:12px;line-height:1.7;color:var(--ink-2)}
+.note b{color:var(--ink)}
+.note .pro{color:#2e7d32}
+.note .con{color:#c62828}
+
+/* ===== 面板壳 ===== */
+.panel{
+  width:360px;background:#fff;border-radius:28px;
+  box-shadow:0 16px 40px rgba(28,27,31,.12),0 2px 6px rgba(28,27,31,.06);
+  border:1px solid rgba(28,27,31,.05);overflow:hidden;display:flex;flex-direction:column;
+}
+.head{display:flex;align-items:center;gap:6px;padding:16px 12px 8px}
+.head .t{font-size:20px;font-weight:650;letter-spacing:-.3px;margin-right:auto}
+.ib{width:36px;height:36px;border:none;border-radius:12px;background:var(--tonal);color:var(--ink-2);display:flex;align-items:center;justify-content:center;padding:0;flex-shrink:0}
+.tabs{display:flex;gap:2px;margin:2px 12px 8px;padding:3px;background:var(--dim);border-radius:12px}
+.tabs button{flex:1;padding:7px 0;border:none;background:transparent;border-radius:9px;font-family:inherit;font-size:13px;font-weight:600;color:var(--ink)}
+.tabs button.on{background:var(--primary);color:#fff;font-weight:700}
+.list{padding:2px 0 6px}
+.foot{padding:8px 14px 14px;font-size:11px;line-height:1.45;color:var(--ink-3);text-align:center}
+
+/* 全部闪卡：三套都不动，保持现在的轻卡片 */
+.allcard{
+  display:flex;align-items:center;gap:8px;
+  margin:0 12px 10px;padding:10px 10px 10px 12px;
+  border-radius:14px;background:var(--dim);
+}
+.allcard .ico{width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0}
+.allcard .nm{flex:1;font-size:15.5px;font-weight:700}
+.allcard .num{font-size:12px;color:rgba(28,27,31,.45);font-weight:600;font-variant-numeric:tabular-nums}
+.allcard .num b{color:var(--primary);font-size:13px;font-weight:800}
+
+/* ===== 每张笔记本卡 = 一个「标签组」 ===== */
+.nb{
+  margin:0 12px 10px;
+  border:2px solid var(--c);
+  border-radius:16px;overflow:hidden;background:#fff;
+}
+.nbhead{
+  position:relative;
+  display:flex;align-items:center;gap:8px;
+  min-height:44px;padding:8px 12px;
+  background:var(--c);color:#fff;
+}
+.chev{font-size:13px;width:14px;flex-shrink:0;opacity:.9;font-weight:700;line-height:1}
+.nbnm{font-size:16px;font-weight:700;letter-spacing:-.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nbmeta{margin-left:auto;flex-shrink:0;font-size:12.5px;font-weight:600;color:rgba(255,255,255,.72);font-variant-numeric:tabular-nums}
+.nbmeta b{font-size:16px;font-weight:800;color:#fff;letter-spacing:-.2px}
+.nbpin{flex-shrink:0;font-size:12.5px;line-height:1;opacity:.9;filter:brightness(0) invert(1)}
+/* 悬停时的「整本复习」：蓝底上换成半透明白胶囊 */
+.rv{
+  margin-left:auto;flex-shrink:0;display:flex;align-items:center;gap:5px;
+  height:24px;padding:0 9px 0 7px;border-radius:999px;
+  background:rgba(255,255,255,.22);color:#fff;
+  font-size:11.5px;font-weight:700;white-space:nowrap;
+}
+.rv em{font-style:normal;font-size:10.5px;font-weight:800;padding:1px 5px;border-radius:999px;background:rgba(255,255,255,.26)}
+/* A：进度条嵌在实色顶栏底部 */
+.nbbar{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.26)}
+.nbbar i{display:block;height:100%;background:#fff}
+/* C：进度条在顶栏下方、白底顶部 */
+.nbbar--under{position:static;display:block;height:3px;background:rgba(76,110,245,.13)}
+.nbbar--under i{background:var(--primary)}
+
+/* 文档行：组内扁平行 */
+.doc{display:flex;align-items:center;gap:8px;padding:10px 12px 10px 14px;background:#fff}
+.doc + .doc{box-shadow:inset 0 1px 0 var(--line)}
+.doc .ico{width:18px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:11.5px;opacity:.7}
+.doc .nm{flex:1;min-width:0;font-size:14.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.doc .num{flex-shrink:0;font-size:13px;font-weight:800;color:var(--primary);font-variant-numeric:tabular-nums}
+
+/* B：无进度条，折叠态更矮一点 */
+.scheme-b .nbhead{min-height:42px}
+/* C：浅色顶栏 */
+.scheme-c .nbhead{background:color-mix(in srgb,var(--c) 12%,#fff);color:var(--c)}
+.scheme-c .nbnm{color:var(--ink)}
+.scheme-c .nbmeta{color:rgba(28,27,31,.45)}
+.scheme-c .nbmeta b{color:var(--c)}
+.scheme-c .chev{color:var(--c)}
+.scheme-c .nbpin{filter:none;opacity:.55}
+
+.cap{margin:0 12px 10px;padding:7px 10px;background:var(--dim);border-radius:10px;font-size:11.5px;line-height:1.5;color:var(--ink-3)}
+
+.tail{max-width:1000px;margin:34px 0 0;padding:18px 20px;background:#fff;border:1px solid var(--outline);border-radius:16px;box-shadow:0 2px 10px rgba(28,27,31,.04)}
+.tail h2{font-size:15px;margin:0 0 8px}
+.tail p{margin:0 0 8px;font-size:13px;line-height:1.75;color:var(--ink-2)}
+.tail ul{margin:0 0 10px;padding-left:18px;font-size:13px;line-height:1.85;color:var(--ink-2)}
+.tail li b,.tail p b{color:var(--ink)}
+.tail code{font-family:ui-monospace,Consolas,monospace;font-size:12px;background:var(--dim);border-radius:5px;padding:1px 5px;color:#3f4a63}
+.tail .dim{font-size:12.5px;color:var(--ink-3);margin:0}
+</style>
+</head>
+<body>
+
+<h1>每一张笔记本卡片，都按「标签」那套组的样式做</h1>
+<p class="sub">
+  这次改的是<b>卡片自己</b>：现在「来源 / 复习集」是「白底卡 + 细描边 + 进度条」，要换成「标签」页签里那种 ——
+  <b>2px 实色框 + 铺满颜色的顶栏（名字在左、到期/总量在右）+ 组内扁平行</b>。
+  也就是说，一个笔记本 = 一个分组，展开出来的文档就直接排在这张卡的顶栏下面（不再缩进挂在白卡里）。
+  <span class="fix">
+    和上一版的区别：上一版是把所有笔记本装进<b>一个大框</b>；这一版是<b>每个笔记本各自一张色框卡</b>，页签外面不再套壳。
+    数据仍照你的截图：全部闪卡 254/267、优先 65/74、成功 62/63、「每日」展开 7 个文档。
+  </span>
+</p>
+<div class="key">
+  <span><i style="background:#4c6ef5"></i>卡片色 = 主色蓝（三套一致）</span>
+  <span>折叠态 42–44px / 展开态按文档数增高</span>
+  <span>宽度 360px，和桌面 Dock 一致</span>
+</div>
+
+<div class="grid">
+
+  <section class="plan" id="plan-a">
+    <h2>方案 A · 实色顶栏 + 顶栏内嵌进度<span class="badge">最像标签</span></h2>
+    <p class="lead">顶栏铺满主色，名字白色加粗、65 / 74 在右；进度条做成顶栏底部一条 3px 白线，像「灌满的一条」，不占行高。</p>
+    <div class="panel scheme-a"></div>
+    <div class="note">
+      <b>取舍</b><br>
+      <span class="pro">✓ 和标签页签是同一个视觉单元，跨页签不换语言</span><br>
+      <span class="pro">✓ 进度不丢，还比现在省下一整行高度（折叠 44px vs 现在约 62px）</span><br>
+      <span class="pro">✓ 展开态：文档直接排在色框里，边界干净</span><br>
+      <span class="con">✗ 一片蓝条排下来，笔记本多时略重；暗色主题要把主色压深（同标签组已有办法）</span>
+    </div>
+  </section>
+
+  <section class="plan" id="plan-b">
+    <h2>方案 B · 实色顶栏，不放进度条<span class="badge warm">最统一</span></h2>
+    <p class="lead">和标签组一模一样：顶栏只有名字和数字，没有进度。折叠时就是一条彩色标题卡。</p>
+    <div class="panel scheme-b"></div>
+    <div class="note">
+      <b>取舍</b><br>
+      <span class="pro">✓ 三个页签 100% 同一种卡，最干净</span><br>
+      <span class="pro">✓ 折叠态最矮，一屏能多看 1–2 本</span><br>
+      <span class="con">✗ 看不出「这本快到期完了」，只能靠 65 / 74 判断</span><br>
+      <span class="con">✗ 卡片现在最有用的那点信息（进度）没了</span>
+    </div>
+  </section>
+
+  <section class="plan" id="plan-c">
+    <h2>方案 C · 浅色顶栏 + 顶栏下细进度<span class="badge quiet">长列表更安静</span></h2>
+    <p class="lead">框仍是 2px 主色，顶栏改成 12% 主色浅底、字用深色，进度条移到顶栏下面一条细线。</p>
+    <div class="panel scheme-c"></div>
+    <div class="note">
+      <b>取舍</b><br>
+      <span class="pro">✓ 保留色框与分组感，但一排卡片不吵，名字更好读</span><br>
+      <span class="pro">✓ 进度仍是主色细线，信息不丢</span><br>
+      <span class="con">✗ 不是标签那种「铺满颜色」的顶栏，一致性弱一档</span><br>
+      <span class="con">✗ 浅顶栏 + 浅进度线，对比偏弱，暗色下要单独调</span>
+    </div>
+  </section>
+
+</div>
+
+<section class="tail">
+  <h2>三套的共同点（不管你选哪套）</h2>
+  <ul>
+    <li><b>点顶栏 = 展开 / 折叠</b>：▸ / ▾ 仍在名字左边，热区是整条顶栏。</li>
+    <li><b>悬停 = 整本复习</b>：鼠标移到卡片上，右侧的 65 / 74 换成白色胶囊「整本复习 · 60」（图里 A 的「每日」就是悬停态）。没悬停的设备仍是小图标。</li>
+    <li><b>📌 置顶</b>：挪进顶栏最右，改成白色（A/B）或淡化（C），置顶后卡片左侧有一道强调边（和标签组一致）。</li>
+    <li><b>文档行</b>：📄 + 名字 + 到期数（蓝色），行间 1px 分隔，和标签组内的行同一套尺寸。</li>
+    <li><b>「全部闪卡」</b>：它不是笔记本，保持现在的浅底轻卡片，三套都不动；复习集页签同理（每个复习集一张色框卡，「⋯」放顶栏右侧）。</li>
+  </ul>
+  <p class="dim">选定后我改 <code>src/ui.js</code> 的 <code>_cardHtml</code>（加一个「色框卡 + 顶栏」变体，来源钻取与复习集共用）和 <code>index.css</code>（顶栏内嵌进度、白胶囊、置顶态），再 <code>node build.js</code> 出包。<b>本轮仍未动任何运行代码。</b></p>
+</section>
+
+<script>
+var NOTEBOOKS = [
+  { name: "优先", due: 65, all: 74, pin: true },
+  { name: "成功", due: 62, all: 63, pin: true },
+  { name: "每日", due: 60, all: 62, open: true, hover: true, docs: [
+    { name: "投入不足", due: 15 },
+    { name: "区分重要与紧急", due: 7 },
+    { name: "投资牢记", due: 6 },
+    { name: "人生反思", due: 6 },
+    { name: "股市复盘", due: 5 },
+    { name: "股市信心", due: 5 }
+  ]}
+];
+var TOTAL = { due: 254, all: 267 };
+var C = "#4c6ef5";
+
+function pct(a, b) { return b > 0 ? Math.round(Math.min(1, a / b) * 100) : 0; }
+
+function rvHtml() {
+  return '<span class="rv">' +
+      '<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true">' +
+        '<path d="M4 5h16v10H4zm0 12h7v2H4zm9 0h7v2h-7z"/>' +
+      '</svg>整本复习<em>60</em></span>';
+}
+
+function metaHtml(it, isHover) {
+  if (isHover) return rvHtml();
+  return '<span class="nbmeta"><b>' + it.due + '</b> / ' + it.all + '</span>';
+}
+
+function docRows(docs) {
+  return docs.map(function (d) {
+    return '<div class="doc">' +
+      '<span class="ico">📄</span>' +
+      '<span class="nm">' + d.name + '</span>' +
+      '<span class="num">' + d.due + '</span>' +
+    '</div>';
+  }).join("");
+}
+
+/* scheme = "a" | "b" | "c" */
+function nbCard(it, scheme) {
+  var w = pct(it.due, it.all);
+  var bar = "";
+  if (scheme === "a") {
+    bar = '<i class="nbbar"><i style="width:' + w + '%"></i></i>';
+  } else if (scheme === "c") {
+    bar = '<div class="nbbar nbbar--under"><i style="width:' + w + '%"></i></div>';
+  }
+  var head =
+    '<div class="nbhead">' +
+      '<span class="chev">' + (it.open ? "▾" : "▸") + '</span>' +
+      '<span class="nbnm">' + it.name + '</span>' +
+      metaHtml(it, it.hover && (scheme === "a")) +
+      (it.pin ? '<span class="nbpin">📌</span>' : "") +
+      (scheme === "a" ? bar : "") +
+    '</div>';
+  var body = "";
+  if (it.open) body = docRows(it.docs);
+  return '<section class="nb" style="--c:' + C + '">' +
+    head + (scheme === "c" ? bar : "") + body +
+  '</section>';
+}
+
+function chrome(scheme) {
+  var html = '<div class="head"><span class="t">闪卡筛选</span>' +
+      '<button class="ib" type="button" aria-label="我的点评">' +
+        '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>' +
+      '</button>' +
+      '<button class="ib" type="button" aria-label="闪卡管理">' +
+        '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h10v2H4z"/></svg>' +
+      '</button>' +
+      '<button class="ib" type="button" aria-label="刷新">' +
+        '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>' +
+      '</button>' +
+    '</div>' +
+    '<div class="tabs"><button type="button">🗃️ 复习集</button><button type="button" class="on">📄 来源</button><button type="button">🏷️ 标签</button></div>' +
+    '<div class="list">' +
+      '<div class="allcard"><span class="ico">🗂️</span><span class="nm">全部闪卡</span>' +
+        '<span class="num"><b>' + TOTAL.due + '</b> / ' + TOTAL.all + '</span></div>' +
+      NOTEBOOKS.map(function (it) { return nbCard(it, scheme); }).join("") +
+    '</div>' +
+    '<div class="foot">共 ' + NOTEBOOKS.length + ' 个笔记本（点顶栏展开文档 · 悬停数字变整本复习）</div>';
+  return html;
+}
+
+document.querySelector(".scheme-a").innerHTML = chrome("a");
+document.querySelector(".scheme-b").innerHTML = chrome("b");
+document.querySelector(".scheme-c").innerHTML = chrome("c");
+</script>
+</body>
+</html>

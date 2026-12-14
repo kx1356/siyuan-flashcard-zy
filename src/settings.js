@@ -26,6 +26,10 @@ module.exports = {
                 if (obj.listDensity === "compact") { this._listDensity = "compact"; }
                 if (typeof obj.hideZeroDue === "boolean") { this._hideZeroDue = obj.hideZeroDue; }
                 if (obj.doneAction === "stay" || obj.doneAction === "close") { this._doneAction = obj.doneAction; }
+                if (obj.reviewOpen === "split" || obj.reviewOpen === "tab" || obj.reviewOpen === "dialog" ||
+                    obj.reviewOpen === "window" || obj.reviewOpen === "follow") {
+                    this._reviewOpen = obj.reviewOpen;
+                }
                 if (typeof obj.showBreadcrumb === "boolean") { this._showBreadcrumb = obj.showBreadcrumb; }
                 if (typeof obj.breadcrumbScale === "number") { this._breadcrumbScale = Math.min(4, Math.max(1, obj.breadcrumbScale)); }
                 if (typeof obj.overdueResetCycles === "number") { this._overdueResetCycles = Math.min(20, Math.max(0, Math.floor(obj.overdueResetCycles))); }
@@ -45,6 +49,7 @@ module.exports = {
                 hideZeroDue: !!this._hideZeroDue,
                 tagsCacheMs: this._tagsCacheMs,
                 doneAction: this._doneAction,
+                reviewOpen: this._reviewOpen || "split",
                 showBreadcrumb: this._showBreadcrumb !== false,
                 breadcrumbScale: this._breadcrumbScale,
                 overdueResetCycles: this._overdueResetCycles,
@@ -299,6 +304,40 @@ module.exports = {
                 }
                 el.addEventListener("change", function() {
                     self._overdueResetCycles = parseInt(el.value, 10) || 0;
+                    self._saveSettings();   // 变更即时落盘
+                });
+                return el;
+            }
+        });
+
+        setting.addItem({
+            title: "复习打开方式",
+            direction: "row",
+            description:
+                "默认「右侧分屏」：复习时文档留在左边，卡片在右侧一栏里翻，两边互不遮挡。" +
+                "「主区新页签」在中间的标签页区打开；「弹窗」用窄栏浮层；" +
+                "「新窗口」另开一个窗口走思源原生复习；" +
+                "「跟随思源设置」则跟着 思源 设置 → 闪卡 → 默认打开方式 走。" +
+                "手机复习仍是全屏面板，不受这项影响。",
+            createActionElement: function() {
+                var el = document.createElement("select");
+                el.className = "b3-select fqa-setting";
+                var opts = [
+                    { v: "split", t: "右侧分屏（默认）" },
+                    { v: "tab", t: "主区新页签" },
+                    { v: "dialog", t: "弹窗" },
+                    { v: "window", t: "新窗口" },
+                    { v: "follow", t: "跟随思源设置" }
+                ];
+                for (var i = 0; i < opts.length; i++) {
+                    var o = document.createElement("option");
+                    o.value = opts[i].v;
+                    o.textContent = opts[i].t;
+                    if (opts[i].v === (self._reviewOpen || "split")) { o.selected = true; }
+                    el.appendChild(o);
+                }
+                el.addEventListener("change", function() {
+                    self._reviewOpen = el.value || "split";
                     self._saveSettings();   // 变更即时落盘
                 });
                 return el;
