@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>闪卡小助手 · 桌面端「卡片多标签」显示位置 · 4 套效果图</title>
+<style>
+:root{
+  --font:"Roboto","Google Sans","Noto Sans SC","Microsoft YaHei UI","PingFang SC",sans-serif;
+  --primary:#426bbc;
+  --on-primary:#ffffff;
+  --ink:#1c1b1f;
+  --ink-2:#5c5a63;
+  --ink-3:#8d8a94;
+  --surface:#ffffff;
+  --bg:#f3f5fb;
+  --op:#e9eef7;
+  --sk:#e8ecf4;
+  --outline:rgba(28,27,31,.12);
+  --shadow-card:0 1px 2px rgba(28,27,31,.08),0 1px 3px rgba(28,27,31,.06);
+  --chip-bg:#e9f0fc;
+  --chip-line:#c4d5f2;
+  --chip-ink:#2b4f96;
+  --danger:#d93025;
+  --status-ink:#d98200;
+  --ok:#2e7d32;
+  --bad:#c62828;
+}
+html[data-theme="dark"]{
+  --primary:#8ab4f8;
+  --on-primary:#0b1c33;
+  --ink:#e6e1e5;
+  --ink-2:#bab5be;
+  --ink-3:#8b8791;
+  --surface:#1f1d24;
+  --bg:#151319;
+  --op:#2a2833;
+  --sk:#2d2b34;
+  --outline:rgba(230,225,229,.18);
+  --shadow-card:0 2px 6px rgba(0,0,0,.42);
+  --chip-bg:#263246;
+  --chip-line:#3d5480;
+  --chip-ink:#bcd2ff;
+  --danger:#ff6b6b;
+  --status-ink:#ffb74d;
+  --ok:#81c784;
+  --bad:#ef9a9a;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;padding:20px 24px 48px;
+  background:
+    radial-gradient(900px 420px at 8% -10%, rgba(66,107,188,.16), transparent 60%),
+    radial-gradient(700px 380px at 96% 0%, rgba(224,122,18,.10), transparent 55%),
+    linear-gradient(180deg,#eef1f7,#e6ebf4);
+  font-family:var(--font);color:var(--ink);
+  -webkit-font-smoothing:antialiased;
+}
+html[data-theme="dark"] body{
+  background:
+    radial-gradient(900px 420px at 8% -10%, rgba(138,180,248,.13), transparent 60%),
+    radial-gradient(700px 380px at 96% 0%, rgba(255,183,77,.08), transparent 55%),
+    linear-gradient(180deg,#151319,#101014);
+}
+.page{max-width:900px;margin:0 auto}
+h1{font-size:20px;margin:0 0 8px;letter-spacing:-.2px}
+.sub{font-size:13.5px;line-height:1.8;color:var(--ink-2);margin:0 0 14px}
+.sub b{color:var(--ink)}
+.sub code,.note code,.impl code{
+  font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;
+  background:rgba(120,130,160,.16);padding:1px 5px;border-radius:5px;
+}
+.key{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px;align-items:center}
+.key>span{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:4px 10px;border-radius:999px;background:var(--surface);
+  border:1px solid var(--outline);font-size:12px;color:var(--ink-2);
+}
+.key i{width:10px;height:10px;border-radius:50%;display:block}
+.tools{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 16px}
+.tools button{
+  font-family:inherit;font-size:12.5px;font-weight:600;color:var(--ink);
+  background:var(--surface);border:1px solid var(--outline);
+  border-radius:999px;padding:6px 14px;cursor:pointer;
+}
+.jump{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 22px}
+.jump a{
+  display:inline-flex;align-items:center;gap:6px;
+  text-decoration:none;color:var(--ink);font-size:12.5px;font-weight:700;
+  background:var(--surface);border:1px solid var(--outline);
+  border-radius:999px;padding:7px 14px;
+}
+.jump a em{
+  font-style:normal;font-size:10.5px;font-weight:800;color:#fff;
+  background:var(--primary);border-radius:999px;padding:1px 7px;
+}
+html[data-theme="dark"] .jump a em{color:#0b1c33}
+
+/* ---------------- 方案段 ---------------- */
+.plan{margin:0 0 40px;scroll-margin-top:14px}
+.plan>h2{font-size:15.5px;margin:0 0 6px;display:flex;align-items:center;gap:8px;letter-spacing:-.1px}
+.badge{font-size:11px;font-weight:700;color:#fff;background:var(--primary);border-radius:999px;padding:2px 9px;white-space:nowrap}
+html[data-theme="dark"] .badge{color:#0b1c33}
+.badge.quiet{background:#5c6b8a}
+.badge.warn{background:#c26a00}
+.plan>.lead{font-size:13px;color:var(--ink-2);margin:0 0 10px;line-height:1.7}
+.plan>.lead b{color:var(--ink)}
+
+/* ---------------- 模拟窗口（对齐截图 859px 桌面端） ---------------- */
+.win{
+  width:100%;max-width:860px;background:var(--bg);
+  border-radius:14px;overflow:hidden;
+  border:1px solid var(--outline);
+  box-shadow:0 14px 34px rgba(28,27,31,.14),0 2px 6px rgba(28,27,31,.08);
+  display:flex;flex-direction:column;
+}
+.rhead{
+  display:flex;align-items:center;gap:8px;
+  padding:9px 12px 9px 16px;min-height:58px;
+  background:var(--primary);color:var(--on-primary);
+}
+.rmain{display:flex;align-items:center;gap:8px;flex:1;min-width:0;flex-wrap:wrap;row-gap:6px}
+.rtitle{display:inline-flex;align-items:center;gap:5px;font-size:17px;font-weight:800;white-space:nowrap;letter-spacing:.2px}
+.rtitle .tico{font-size:16px}
+.rpill{
+  display:inline-flex;align-items:center;height:27px;padding:0 12px;
+  border-radius:999px;font-size:13px;font-weight:700;white-space:nowrap;
+}
+.rpill--status{background:#fff;color:var(--status-ink)}
+.rpill--progress{background:rgba(255,255,255,.2);color:inherit;font-weight:600}
+.rhead-actions{display:flex;align-items:center;gap:2px;background:rgba(255,255,255,.18);padding:2px;border-radius:16px;flex-shrink:0}
+.hbtn{
+  width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;
+  border:none;background:transparent;color:inherit;border-radius:12px;padding:0;
+}
+.hbtn svg{width:15px;height:15px;display:block}
+.outline-wrap{
+  display:inline-flex;align-items:center;gap:5px;flex-shrink:0;
+  background:rgba(255,255,255,.18);border-radius:16px;padding:6px 11px 6px 9px;
+  font-size:13px;font-weight:700;
+}
+.outline-wrap svg{width:15px;height:15px;display:block}
+
+/* 第二行：卡片操作条 */
+.rops{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:11px 12px 5px}
+.rop{
+  display:inline-flex;align-items:center;gap:5px;height:34px;padding:0 14px;
+  border-radius:999px;background:var(--surface);border:1px solid var(--outline);
+  font-size:13px;font-weight:600;color:var(--ink);white-space:nowrap;
+  box-shadow:0 1px 1px rgba(28,27,31,.04);
+}
+.rop svg{width:13px;height:13px;display:block;flex-shrink:0}
+.rop--danger{color:var(--danger);border-color:rgba(217,48,37,.32)}
+.rop--primary{background:var(--primary);color:var(--on-primary);border-color:transparent;font-weight:700}
+
+/* 统计条 */
+.rstats{
+  margin:9px 4px 0;padding:12px 9px;
+  background:var(--surface);border-radius:16px;box-shadow:var(--shadow-card);
+  display:flex;flex-direction:column;align-items:center;gap:4px;
+  font-size:17px;line-height:1.5;color:var(--ink);
+}
+.rstats .l1{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px;font-weight:500}
+.rstats b{font-weight:800;color:var(--primary)}
+.rstats .sep{opacity:.35;font-size:15px}
+.rstats .l2{
+  display:flex;align-items:center;justify-content:center;flex-wrap:wrap;
+  gap:6px 8px;width:100%;min-width:0;
+}
+.rstats .path{
+  font-size:15px;opacity:.62;font-weight:500;text-align:center;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;min-width:0;
+}
+.rtags{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:7px;margin-top:4px;max-width:100%}
+.tags-inline{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center}
+
+/* 标签胶囊（沿用插件 .fqa-tag-chip：闪卡=蓝） */
+.chip{
+  display:inline-flex;align-items:center;gap:4px;height:26px;padding:0 10px;
+  border-radius:999px;border:1px solid var(--chip-line);background:var(--chip-bg);color:var(--chip-ink);
+  font-size:13px;font-weight:700;line-height:1;white-space:nowrap;max-width:100%;
+}
+.chip svg{width:11px;height:11px;display:block;flex-shrink:0}
+.chip .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip--head{
+  height:25px;font-size:12.5px;padding:0 10px;
+  background:rgba(255,255,255,.2);border-color:rgba(255,255,255,.4);color:inherit;
+}
+.chip--float{
+  height:25px;font-size:12.5px;padding:0 10px;
+  background:var(--surface);border-color:var(--chip-line);
+  box-shadow:0 2px 6px rgba(28,27,31,.14);
+}
+.head-tags{display:inline-flex;align-items:center;gap:6px;flex-shrink:0;min-width:0}
+
+/* 卡片正文（骨架示意，不复刻原文） */
+.rcard{
+  position:relative;flex:1;margin:10px 4px 0;padding:22px 12px;
+  background:var(--surface);border-radius:16px;box-shadow:var(--shadow-card);
+  display:flex;flex-direction:column;gap:13px;min-height:268px;overflow:hidden;
+}
+.sk{height:15px;border-radius:6px;background:var(--sk)}
+.sk--short{width:calc(100% - 168px)}
+.float-tags{position:absolute;top:12px;right:14px;display:flex;gap:6px;z-index:2}
+.card-cap{font-size:12px;color:var(--ink-3);letter-spacing:.2px;margin-top:2px}
+
+/* 底部操作区 */
+.rfoot{padding:10px 4px 13px;display:flex;flex-direction:column;gap:8px}
+.rrow1{display:flex;gap:6px}
+.rtool{
+  flex:1;height:38px;border-radius:10px;background:var(--op);color:var(--chip-ink);
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  font-size:13.5px;font-weight:700;
+}
+.rtool:first-child{border-radius:20px 10px 10px 20px}
+.rtool:last-child{border-radius:10px 20px 20px 10px}
+.rtool svg{width:13px;height:13px}
+.rrow2{display:flex;gap:6px}
+.rmini{
+  flex:.72;height:46px;border-radius:14px;background:var(--op);color:var(--ink-2);
+  display:inline-flex;align-items:center;justify-content:center;
+  font-size:14px;font-weight:600;
+}
+.rreveal{
+  flex:1.6;height:46px;border-radius:14px;background:var(--primary);color:var(--on-primary);
+  display:inline-flex;align-items:center;justify-content:center;
+  font-size:15px;font-weight:800;
+}
+
+/* 优缺点 */
+.note{
+  margin:12px 0 0;padding:12px 14px;background:var(--surface);
+  border:1px solid var(--outline);border-radius:12px;
+  font-size:12.5px;line-height:1.85;color:var(--ink-2);
+}
+.note b{color:var(--ink)}
+.note .pro{color:var(--ok);font-weight:800}
+.note .con{color:var(--bad);font-weight:800}
+.note .cost{display:inline-block;margin-top:2px;font-size:12px;color:var(--ink-3)}
+.note .cost b{color:var(--ink)}
+
+.impl{
+  margin:8px 0 0;padding:16px 18px;background:var(--surface);
+  border:1px solid var(--outline);border-radius:16px;
+  font-size:12.5px;line-height:1.85;color:var(--ink-2);
+}
+.impl h3{font-size:13.5px;margin:0 0 8px;color:var(--ink)}
+.impl ul{margin:0 0 8px;padding-left:18px}
+.impl li{margin:0 0 3px}
+.impl b{color:var(--ink)}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <h1>桌面端复习面板：卡片同时属于 2 个标签，显示在哪？· 4 套效果图</h1>
+  <p class="sub">
+    先对齐现状：头栏左上角那枚 <b>「🏷️ 房中术」</b> 是<b>本次复习范围标题</b>（从「房中术」范围进入复习），不是卡片标签列表——
+    所以它只显示范围名 1 个，卡片上的另一枚「星标」不会出现在那儿。<br>
+    卡片<b>实际所属的全部标签</b>其实已有专门渲染：统计条第三行 <code>.fqa-stats__tags</code>（闪卡标签=蓝色胶囊带卡片图标，笔记标签=琥珀色带 # 前缀，≥3 枚折叠成 +N），
+    但<b>目前只在手机端显示，PC 端被 CSS 的 <code>display:none</code> 隐藏了</b>。下面 4 套效果图按「不留在左上角」来排，示例卡同为 2 个闪卡标签（星标 / 房中术）。
+  </p>
+  <div class="key">
+    <span><i style="background:#426bbc"></i>闪卡标签胶囊（星标、房中术）</span>
+    <span>窗口宽 860px，与截图同比例</span>
+    <span>正文为骨架占位，不复刻原文</span>
+  </div>
+  <div class="tools">
+    <button id="themeBtn" type="button">切换深色主题</button>
+  </div>
+  <nav class="jump">
+    <a href="#plan-a">A · 统计条第三行 <em>推荐</em></a>
+    <a href="#plan-b">B · 路径 + 标签同行</a>
+    <a href="#plan-c">C · 头栏左上角扩容（对照）</a>
+    <a href="#plan-d">D · 卡片右上角角标</a>
+  </nav>
+
+  <section class="plan" id="plan-a">
+    <h2>方案 A · 统计条第三行（打开现成标签行） <span class="badge">推荐</span></h2>
+    <p class="lead">把 PC 端隐藏着的 <b>统计条标签行</b> 直接打开：路径行下面居中排 2 枚胶囊。和手机端已在用的版本完全一致。</p>
+    <div class="win" data-plan="a"></div>
+    <div class="note">
+      <span class="pro">+</span> 「在哪篇文档 + 属于哪些标签」收在同一张白卡里，归属信息扫一眼看完，语义最顺<br>
+      <span class="pro">+</span> <b>零新样式</b>：<code>_renderStatsTags()</code> / <code>_paintTagRow()</code> / <code>.fqa-tag-chip</code> 已实现并在手机端使用，PC 只需解除隐藏即可<br>
+      <span class="pro">+</span> 不挤头栏（PC 窄窗时头栏本来就要放范围、状态、进度、一排按钮）；没有标签时整行自动消失，不占位<br>
+      <span class="con">−</span> 统计条多一行（约 +26px），卡片正文可视区少一点<br>
+      <span class="con">−</span> 标签超过 3 枚时收成 +N（已有兜底，点开看全部）<br>
+      <span class="cost">改动量：<b>极小</b>（PC 端让 <code>.fqa-stats__tags</code> 显示即可，1 条 CSS）</span>
+    </div>
+  </section>
+
+  <section class="plan" id="plan-b">
+    <h2>方案 B · 文档路径 + 标签同一行 <span class="badge quiet">省高度</span></h2>
+    <p class="lead">统计条只保留两行：第一行统计，第二行「路径 + 标签」排一行。窄窗放不下时自动换行，退化成方案 A 的样子。</p>
+    <div class="win" data-plan="b"></div>
+    <div class="note">
+      <span class="pro">+</span> <b>不加高度</b>：标签和路径共用一行，正文区一点不缩<br>
+      <span class="pro">+</span> 宽屏时视觉最紧凑，路径和标签都是「这张卡的身份信息」<br>
+      <span class="con">−</span> 路径长（多级文档、长标题）时会和标签抢宽度，路径要截断，标签也要换行<br>
+      <span class="con">−</span> 要改统计条布局（居中列 → 路径/标签混合 flex），不再是现成结构，窄窗实测会退回两行<br>
+      <span class="cost">改动量：<b>中</b>（改 <code>.fqa-stats</code> 第二行结构与换行规则）</span>
+    </div>
+  </section>
+
+  <section class="plan" id="plan-c">
+    <h2>方案 C · 头栏左上角扩容（留在原位的改良版，供对照） <span class="badge warn">对照</span></h2>
+    <p class="lead">不换位置，在范围标题后面追加卡片的其余标签。问题没解决只是把「1 个」变成「2 个」：头栏要同时塞范围、标签、状态、进度和按钮。</p>
+    <div class="win" data-plan="c"></div>
+    <div class="note">
+      <span class="pro">+</span> 在视线起点，不用改看的位置<br>
+      <span class="pro">+</span> 不动统计条高度<br>
+      <span class="con">−</span> <b>语义混在一起</b>：标题是「本次复习范围」（进复习前选的筛选范围），胶囊是「这张卡自己的标签」，两种含义挤在一排容易误读<br>
+      <span class="con">−</span> 头栏宽度被吃光：窗口再窄一点（≈680px 以下）进度胶囊先被挤掉或换行破版<br>
+      <span class="con">−</span> 蓝底上还要单独做一套高对比胶囊样式（含暗色主题），标签多还要在头栏里折行<br>
+      <span class="cost">改动量：<b>较大</b>（头栏 DOM + 样式 + 与范围标题的语义区分）</span>
+    </div>
+  </section>
+
+  <section class="plan" id="plan-d">
+    <h2>方案 D · 卡片右上角角标 <span class="badge quiet">贴卡片</span></h2>
+    <p class="lead">两枚小胶囊浮在正文卡片右上角（白底蓝边、带阴影），像标签贴在卡片角上。不占任何行高。</p>
+    <div class="win" data-plan="d"></div>
+    <div class="note">
+      <span class="pro">+</span> 离「这张卡」最近，像卡片自己的角标；不加高度<br>
+      <span class="pro">+</span> 不碰头栏、不碰统计条<br>
+      <span class="con">−</span> 绝对定位容易压到正文首行：长正文/长标签时要给正文让位，版式不稳<br>
+      <span class="con">−</span> 答案展开、卡片滚动时角标跟着动，视觉焦点被分散到右上角<br>
+      <span class="con">−</span> 窄窗 + 长标签名会盖住正文或自己换行<br>
+      <span class="cost">改动量：<b>中</b>（卡片内加浮层 DOM + 定位 + 让位规则）</span>
+    </div>
+  </section>
+
+  <div class="impl">
+    <h3>一句话结论</h3>
+    <ul>
+      <li><b>推荐方案 A</b>：标签是「卡片元信息」，和复习次数、遗忘次数、文档路径同属统计条；而且代码已现成，PC 端只差把隐藏打开。</li>
+      <li>想要更省高度可看 <b>B</b>，但它要改布局且窄窗会退化回 A。</li>
+      <li><b>C</b> 就是你现在看到的左上角，只是多做几枚胶囊；语义和宽度都有硬伤，不建议。</li>
+      <li>选定后我再动手改 <code>src/</code> + <code>index.css</code> 并跑 <code>node build.js</code>。</li>
+    </ul>
+  </div>
+
+</div>
+
+<script>
+(function () {
+  var IC = {
+    card: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.4" y="6" width="17.2" height="12" rx="2.6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3.4 10.2h17.2" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
+    filter: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16l-6.5 7.5V19l-3 1.6v-8.1L4 5z"/></svg>',
+    inbox: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 13l2-7h12l2 7v6H4v-6z"/><path d="M4 13h5l1 2h4l1-2h5"/></svg>',
+    refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 12a8 8 0 10-2.4 5.7"/><path d="M20 5v5h-5"/></svg>',
+    list: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 7h14M5 12h10M5 17h14"/></svg>',
+    edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 20l1.2-4L16.6 4.6a1.8 1.8 0 012.5 0l.3.3a1.8 1.8 0 010 2.5L8 19.2 4 20z"/></svg>',
+    pause: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 5v14M16 5v14"/></svg>',
+    undo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h10a5 5 0 010 10H8"/><path d="M7 5L4 9l3 4"/></svg>',
+    flag: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 4v16"/><path d="M6 5h11l-2.6 4L17 13H6"/></svg>',
+    trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>',
+    moon: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.7 14.3A8.6 8.6 0 019.7 3.3 8.6 8.6 0 1020.7 14.3z"/></svg>'
+  };
+
+  function chip(name, cls) {
+    return '<span class="chip ' + (cls || '') + '">' + IC.card + '<span class="nm">' + name + '</span></span>';
+  }
+  var TAGS = chip('星标') + chip('房中术');
+  var HEAD_TAGS = chip('星标', 'chip--head') + chip('房中术', 'chip--head');
+  var FLOAT_TAGS = chip('星标', 'chip--float') + chip('房中术', 'chip--float');
+
+  var SK = [100, 97, 93, 100, 90, 72, 98, 60];
+  function skel(d) {
+    return SK.map(function (w, i) {
+      var style = 'width:' + w + '%';
+      if (d && i === 0) { style = 'width:calc(100% - 168px)'; }
+      if (d && i === 1) { style = 'width:calc(100% - 150px)'; }
+      return '<div class="sk" style="' + style + '"></div>';
+    }).join('');
+  }
+
+  function mock(plan) {
+    var headTags = plan === 'c' ? '<span class="head-tags">' + HEAD_TAGS + '</span>' : '';
+    var tagsA = plan === 'a' ? '<div class="rtags">' + TAGS + '</div>' : '';
+    var tagsB = plan === 'b' ? '<span class="tags-inline">' + TAGS + '</span>' : '';
+    var tagsD = plan === 'd' ? '<div class="float-tags">' + FLOAT_TAGS + '</div>' : '';
+
+    return '' +
+      '<div class="rhead">' +
+        '<div class="rmain">' +
+          '<span class="rtitle"><span class="tico">🏷️</span>房中术</span>' +
+          headTags +
+          '<span class="rpill rpill--status">学习中</span>' +
+          '<span class="rpill rpill--progress">已复习 0 · 剩余 1</span>' +
+        '</div>' +
+        '<div class="rhead-actions">' +
+          '<button class="hbtn" type="button" title="筛选">' + IC.filter + '</button>' +
+          '<button class="hbtn" type="button" title="加入复习集">' + IC.inbox + '</button>' +
+          '<button class="hbtn" type="button" title="刷新">' + IC.refresh + '</button>' +
+        '</div>' +
+        '<div class="outline-wrap">' + IC.list + '<span>大纲</span></div>' +
+      '</div>' +
+      '<div class="rops">' +
+        '<span class="rop">' + IC.edit + '稍后编辑</span>' +
+        '<span class="rop">' + IC.pause + '暂停</span>' +
+        '<span class="rop">' + IC.undo + '重置</span>' +
+        '<span class="rop">' + IC.flag + '旗标</span>' +
+        '<span class="rop rop--danger">' + IC.trash + '删除</span>' +
+        '<span class="rop rop--primary">结束</span>' +
+      '</div>' +
+      '<div class="rstats">' +
+        '<div class="l1"><span>复习 <b>2</b> 次</span><span class="sep">·</span><span>遗忘 <b>0</b> 次</span><span class="sep">·</span><span>上次 <b>2026-12-22</b></span></div>' +
+        '<div class="l2"><span class="path">阅读/房中术/素女经_54页</span>' + tagsB + '</div>' +
+        tagsA +
+      '</div>' +
+      '<div class="rcard">' +
+        tagsD +
+        skel(plan === 'd') +
+        '<div class="card-cap">卡片正文示意（已显示答案）</div>' +
+      '</div>' +
+      '<div class="rfoot">' +
+        '<div class="rrow1"><span class="rtool">稍后学</span><span class="rtool">' + IC.moon + '埋藏</span></div>' +
+        '<div class="rrow2"><span class="rmini">← 上一步</span><span class="rreveal">显示答案</span><span class="rmini">跳过</span></div>' +
+      '</div>';
+  }
+
+  document.querySelectorAll('.win[data-plan]').forEach(function (el) {
+    el.innerHTML = mock(el.getAttribute('data-plan'));
+  });
+
+  var btn = document.getElementById('themeBtn');
+  btn.addEventListener('click', function () {
+    var root = document.documentElement;
+    var dark = root.getAttribute('data-theme') === 'dark';
+    root.setAttribute('data-theme', dark ? 'light' : 'dark');
+    btn.textContent = dark ? '切换深色主题' : '切换浅色主题';
+  });
+})();
+</script>
+</body>
+</html>

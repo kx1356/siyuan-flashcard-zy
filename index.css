@@ -1952,6 +1952,21 @@ html[data-theme-mode="dark"] .fqa-card.is-frame.is-pinned,
     max-width: none; padding: 0;
 }
 
+/* 仅手机端复习面板的卡片内容：列表缩进收紧（改 --fqa-li 即可，官方默认 34px） */
+.fqa-mobile-review .fqa-card-main .protyle-wysiwyg { --fqa-li: 14px; }
+.fqa-mobile-review .fqa-card-main .protyle-wysiwyg [data-node-id].li > .protyle-action {
+    width: var(--fqa-li) !important;
+}
+.fqa-mobile-review .fqa-card-main .protyle-wysiwyg [data-node-id].li > .protyle-action svg {
+    width: var(--fqa-li) !important;
+}
+.fqa-mobile-review .fqa-card-main .protyle-wysiwyg [data-node-id].li > [data-node-id] {
+    margin-left: var(--fqa-li) !important;
+}
+.fqa-mobile-review .fqa-card-main .protyle-wysiwyg [data-node-id].li::before {
+    left: calc(var(--fqa-li) / 2) !important;
+}
+
 /* ============ 打卡统计条 + 文档路径行（合并自 flashcard-punch-card） ============ */
 .fqa-stats {
     display: flex;
@@ -2002,12 +2017,12 @@ html[data-theme-mode="dark"] .fqa-card.is-frame.is-pinned,
 }
 
 /* ============ 统计条第三行：本卡所属标签 ============
-   手机端复习界面显示（PC 端头栏已有范围信息，先隐藏，将来一行 CSS 即可打开）。
+   手机端与桌面端（右侧分屏 / 页签 / 弹窗 / 新窗口）复习界面都显示：
+   标签是卡片元信息，和复习次数、文档路径同属统计条（v30.3.0 起 PC 端不再隐藏）。
    闪卡标签 = 主色，笔记标签 = 琥珀，与 Dock 分组「闪卡蓝 / 笔记橙」同一套语义；
    左侧再叠「卡片图标 / #」做第二通道，色弱也能分开。
    空列表时 DOM 为空 → :empty 整行隐藏，不留「暂无标签」占位。 */
-.fqa-stats__tags { display: none; }
-.fqa-mobile-review .fqa-stats__tags {
+.fqa-stats__tags {
     display: flex;
     align-items: center;
     justify-content: center;
