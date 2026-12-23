@@ -1636,6 +1636,9 @@ html[data-theme-mode="dark"] .fqa-card.is-frame.is-pinned,
 .fqa-mobile-review .fqa-actions-after .fqa-tool-row > .fqa-mini:hover { border-radius: 12px; }
 .fqa-mobile-review .fqa-tool-row .fqa-mini svg { display: none; }
 .fqa-mobile-review .fqa-tool-row .fqa-mini { gap: 0; }
+/* 手机揭晓后的工具行有 6 枚（上一步 / 明天再学 / 稍后学 / 标签 / 点评 / 本轮跳过）：
+   按内容分配宽度，避免「明天再学」「本轮跳过」这种 4 字按钮被压得溢出 */
+.fqa-mobile-review .fqa-actions-after .fqa-tool-row > .fqa-mini:not(.fqa-m-only) { flex: 1 1 auto; }
 .fqa-mobile-review .fqa-reveal-row .fqa-btn-prev,
 .fqa-mobile-review .fqa-reveal-row .fqa-btn-skip {
     flex: 1.2 1 0;
@@ -2392,7 +2395,7 @@ span.fqa-cloze-hide::before {
 }
 
 /* 底部工具行：与评分行同宽的一行小号「块状」按钮
-   （上一步 / 稍后学 / 埋藏 / 标签，答案后追加 点评） */
+   （明天再学 / 稍后学 / 标签，答案后追加 点评） */
 .fqa-tool-row {
     display: flex;
     width: 100%;
@@ -2637,7 +2640,7 @@ span.fqa-cloze-hide::before {
 }
 .fqa-rate-row .fqa-rate-1 { border-radius: 28px 8px 8px 28px; }
 .fqa-rate-row .fqa-rate-4 { border-radius: 8px 28px 28px 8px; }
-/* 两端的上一步 / 跳过仍是原来的小号按钮，只改位置，不改高度、圆角和悬停形变 */
+/* 两端的上一步 / 本轮跳过仍是原来的小号按钮，只改位置，不改高度、圆角和悬停形变 */
 .fqa-rate-row .fqa-btn-prev,
 .fqa-rate-row .fqa-btn-skip {
     flex: 0 0 auto;
@@ -2685,8 +2688,8 @@ span.fqa-cloze-hide::before {
 }
 .fqa-reveal-row.fn__none { display: none !important; }
 .fqa-reveal-row .fqa-mini { flex: 0 0 auto; }
-/* 答案未显示行：上一步 / 跳过 与「显示答案」同高（52px），宽度各放大一倍（70→140 / 42→84）。
-   顶部三枚（稍后学 / 埋藏 / 标签）整体缩到与「显示答案」等长并左右对齐：
+/* 答案未显示行：上一步 / 本轮跳过 与「显示答案」同高（52px），宽度各放大一倍（70→140 / 42→84）。
+   顶部三枚（明天再学 / 稍后学 / 标签）整体缩到与「显示答案」等长并左右对齐：
    左缘让出「上一步 140 + gap 3」，右缘让出「跳过 84 + gap 3」（手机全屏版见 .fqa-mobile-review 复位）。 */
 .fqa-reveal-row .fqa-mini { height: 52px; }
 .fqa-reveal-row .fqa-btn-prev { min-width: 140px; }
@@ -2736,7 +2739,8 @@ span.fqa-cloze-hide::before {
         padding: 0 6px;
         font-size: 12.5px;
     }
-    .fqa-reveal-row .fqa-btn-skip { flex-grow: 0.64; }
+    /* 「本轮跳过」4 字比原「跳过」宽，份额从 0.64 提到 0.78，260px 时仍留足 ~62px */
+    .fqa-reveal-row .fqa-btn-skip { flex-grow: 0.78; }
     .fqa-actions-before .fqa-reveal-row .fqa-btn-reveal {
         flex: 1.5 1 0;
         padding: 8px 8px;
@@ -2761,8 +2765,9 @@ span.fqa-cloze-hide::before {
 }
 /* 已提示答案后同样退让（v30.6.1）：
    ① < 360px：评分行 6 枚挤一行会把四档压成竖条 → 四档改 2×2 网格（每格半宽、两行文字舒展），
-      「← 上一步」「跳过」挪到网格下方并排、各占半宽；
-   ② < 260px：工具行 4 枚收起图标、内边距与字号降一档，文字不被压扁。 */
+      「← 上一步」「本轮跳过」挪到网格下方并排、各占半宽；
+   ② < 360px：工具行收起图标、内边距与字号降一档（「明天再学」4 字 + 图标需要 ~86px，图标收起后 56px 即可）；
+   ③ < 260px：已揭晓工具行 4 枚（明天再学 / 稍后学 / 标签 / 点评）改 2×2，4 字按钮不再互相挤。 */
 @container fqa-actions (max-width: 359px) {
     /* :not(.fqa-mobile-review *) —— 手机全屏复习的评分排法另有规则（.fqa-mobile-review 下），这里只改电脑分屏 / 页签 */
     .fqa-actions-after:not(.fqa-mobile-review *) .fqa-rate-row {
@@ -2783,30 +2788,35 @@ span.fqa-cloze-hide::before {
         font-size: 12.5px;
         border-radius: 999px;
     }
-}
-@container fqa-actions (max-width: 259px) {
-    .fqa-actions-after:not(.fqa-mobile-review *) .fqa-tool-row .fqa-mini {
-        padding: 0 4px;
-        font-size: 12.5px;
-        gap: 3px;
-    }
-    .fqa-actions-after:not(.fqa-mobile-review *) .fqa-tool-row .fqa-mini svg { display: none; }
-}
-/* 极窄操作区（< 180px，仅极小窗口兜底）：工具行改 2×2 并收起图标，4 枚文字不再互相挤 */
-@container fqa-actions (max-width: 179px) {
-    .fqa-actions-before:not(.fqa-mobile-review *) .fqa-tool-row,
-    .fqa-actions-after:not(.fqa-mobile-review *) .fqa-tool-row {
-        flex-wrap: wrap;
-    }
     .fqa-actions-before:not(.fqa-mobile-review *) .fqa-tool-row .fqa-mini,
     .fqa-actions-after:not(.fqa-mobile-review *) .fqa-tool-row .fqa-mini {
-        flex: 1 1 calc(50% - 2px);
-        padding: 0 4px;
+        padding: 0 3px;
         font-size: 12.5px;
         gap: 3px;
     }
     .fqa-actions-before:not(.fqa-mobile-review *) .fqa-tool-row .fqa-mini svg,
     .fqa-actions-after:not(.fqa-mobile-review *) .fqa-tool-row .fqa-mini svg { display: none; }
+}
+@container fqa-actions (max-width: 259px) {
+    .fqa-actions-after:not(.fqa-mobile-review *) .fqa-tool-row {
+        flex-wrap: wrap;
+    }
+    .fqa-actions-after:not(.fqa-mobile-review *) .fqa-tool-row .fqa-mini {
+        flex: 1 1 calc(50% - 2px);
+    }
+}
+/* 极窄操作区（< 200px，仅极小窗口兜底）：未揭晓工具行 3 枚改 2 列排布并收起图标，文字不再互相挤 */
+@container fqa-actions (max-width: 199px) {
+    .fqa-actions-before:not(.fqa-mobile-review *) .fqa-tool-row {
+        flex-wrap: wrap;
+    }
+    .fqa-actions-before:not(.fqa-mobile-review *) .fqa-tool-row .fqa-mini {
+        flex: 1 1 calc(50% - 2px);
+        padding: 0 4px;
+        font-size: 12.5px;
+        gap: 3px;
+    }
+    .fqa-actions-before:not(.fqa-mobile-review *) .fqa-tool-row .fqa-mini svg { display: none; }
 }
 
 /* 完成页「结束」——主色实心，与左侧「← 撤销上一步」拼成一对（左圆右圆、悬停回弹成胶囊） */
@@ -3045,6 +3055,12 @@ span.fqa-cloze-hide::before {
     }
     .fqa-rate-row .fqa-rate-1 { border-radius: 28px 8px 8px 28px; }
     .fqa-rate-row .fqa-rate-4 { border-radius: 8px 28px 28px 8px; }
+}
+
+/* 超窄手机（< 360px）：揭晓后工具行 6 枚再收紧一档，一行仍放得下「明天再学」「本轮跳过」 */
+@media (max-width: 359px) {
+    .fqa-mobile-review .fqa-tool-row { gap: 2px; }
+    .fqa-mobile-review .fqa-tool-row .fqa-mini { padding: 0 2px; font-size: 12px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
