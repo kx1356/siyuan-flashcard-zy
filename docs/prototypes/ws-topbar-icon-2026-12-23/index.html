@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>工作空间切换入口 · 顶栏图标方案</title>
+<style>
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: #F3F5FB; color: #1c1b1f;
+  font-family: "Segoe UI", "Microsoft YaHei", -apple-system, sans-serif;
+  padding: 28px 24px 48px;
+}
+.page { width: 1180px; margin: 0 auto; }
+.head { margin: 0 0 22px 4px; }
+.head h1 { margin: 0 0 6px; font-size: 21px; font-weight: 700; }
+.head p { margin: 0; font-size: 13px; line-height: 1.7; color: #5a5f6b; }
+.head b { color: #375590; }
+
+.grid { display: flex; flex-wrap: wrap; gap: 22px; }
+
+.card {
+  width: 364px;
+  background: #fff; border-radius: 16px;
+  box-shadow: 0 1px 2px rgba(28,27,31,.08), 0 2px 10px rgba(28,27,31,.06);
+  padding: 14px 16px 16px;
+}
+.card.now { outline: 2px solid #C9CDD8; }
+.card.pick { outline: 2px solid #426BBC; }
+
+.ctitle { display: flex; align-items: baseline; gap: 8px; margin-bottom: 2px; }
+.ctitle h2 { margin: 0; font-size: 14.5px; font-weight: 700; }
+.ctitle .tag { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #D5DEF0; color: #375590; }
+.ctitle .tag.gray { background: #E7E9EE; color: #5a5f6b; }
+.cdesc { margin: 0 0 12px; font-size: 12px; line-height: 1.6; color: #6b7180; min-height: 38px; }
+
+/* ---- 顶栏片段（模拟思源左上角） ---- */
+.bar {
+  display: flex; align-items: center;
+  height: 40px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: #F1F2F6;
+  font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+}
+.bar .ws-name {
+  font-size: 15px; font-weight: 500; color: #1c1b1f;
+  padding: 0 4px 0 6px;
+  letter-spacing: .1px;
+}
+.bar .tbtn {
+  position: relative;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 30px; height: 30px;
+  border-radius: 6px;
+  color: color-mix(in srgb, #1c1b1f 66%, transparent);
+  margin-left: 2px;
+}
+.bar .tbtn svg { width: 16px; height: 16px; }
+.bar .tbtn.ghost svg { width: 15px; height: 15px; opacity: .85; }
+.bar .tbtn.target { color: var(--tint, color-mix(in srgb, #1c1b1f 66%, transparent)); }
+.bar .tbtn .dot {
+  position: absolute; right: 4px; top: 4px;
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--ws-color, #2f9e44);
+  box-shadow: 0 0 0 1.5px #F1F2F6;
+}
+
+/* ---- 放大展示 ---- */
+.zoom {
+  margin-top: 12px;
+  display: flex; align-items: center; gap: 14px;
+}
+.big {
+  flex: 0 0 72px; height: 72px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 14px;
+  background: #F7F8FB;
+  border: 1px solid #ECEEF4;
+  color: var(--tint, #5d5c63);
+}
+.big svg { width: 40px; height: 40px; }
+.meta { font-size: 11.5px; line-height: 1.8; color: #6b7180; }
+.meta b { color: #375590; }
+.meta code { font-family: Consolas, monospace; font-size: 11px; background: #E9EEF8; border-radius: 4px; padding: 1px 5px; color: #375590; }
+
+.notes { margin: 22px 4px 0; font-size: 12.5px; line-height: 1.8; color: #5a5f6b; }
+.notes b { color: #375590; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="head">
+    <h1>顶栏「工作空间切换」图标 · 方案对比</h1>
+    <p>现状是 <b>⇄ + 右上角一个当前空间色圆点</b>（像未读提示点）。下面每张卡：上半是顶栏 1:1 实际大小（16px 图标），下半是放大 2.5 倍的图标本体。<br>
+    圆点的本意是「用颜色区分当前在哪个空间」，去掉后会丢这层信息，所以也给了保留颜色信息的替代法。</p>
+  </div>
+  <div class="grid" id="grid"></div>
+  <div class="notes" id="notes"></div>
+</div>
+
+<script>
+  /* —— 现有 ⇄ —— */
+  var SVG_SWAP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h13M14 5l3 3-3 3M20 16H7M10 13l-3 3 3 3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  /* —— 叠放窗口（多工作空间） —— */
+  var SVG_STACK = '<svg viewBox="0 0 24 24" aria-hidden="true">' +
+    '<path d="M8.6 7V5.9a2.2 2.2 0 0 1 2.2-2.2h7.4a2.2 2.2 0 0 1 2.2 2.2v8.1a2.2 2.2 0 0 1-2.2 2.2h-1.3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>' +
+    '<rect x="3.4" y="7" width="12.8" height="13.2" rx="2.4" fill="none" stroke="currentColor" stroke-width="1.9"/>' +
+    '</svg>';
+  /* —— 收纳盒 / 仓库（工作空间=装东西的盒子） —— */
+  var SVG_BOX = '<svg viewBox="0 0 24 24" aria-hidden="true">' +
+    '<path d="M3.2 8.4 4.9 4.6h14.2l1.7 3.8v9.2a1.6 1.6 0 0 1-1.6 1.6H4.8a1.6 1.6 0 0 1-1.6-1.6V8.4z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>' +
+    '<path d="M3.2 8.4h17.6M9.4 12.6a2.6 2.6 0 0 0 5.2 0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>' +
+    '</svg>';
+  /* —— 文件夹 + 箭头（切去另一个目录） —— */
+  var SVG_FOLDER = '<svg viewBox="0 0 24 24" aria-hidden="true">' +
+    '<path d="M3.4 7.2A1.7 1.7 0 0 1 5.1 5.5h4.2l2 2h7.6a1.7 1.7 0 0 1 1.7 1.7v8.6a1.7 1.7 0 0 1-1.7 1.7H5.1a1.7 1.7 0 0 1-1.7-1.7V7.2z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>' +
+    '<path d="M9.2 14.2h5.6M12.6 11.8l2.4 2.4-2.4 2.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>' +
+    '</svg>';
+  /* —— 切换窗口：前后两扇 + 双向箭头（更贴"切换"动作） —— */
+  var SVG_SWITCH2 = '<svg viewBox="0 0 24 24" aria-hidden="true">' +
+    '<rect x="3.2" y="4.6" width="11.4" height="8.6" rx="2" fill="none" stroke="currentColor" stroke-width="1.9"/>' +
+    '<rect x="9.4" y="10.8" width="11.4" height="8.6" rx="2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-dasharray="0"/>' +
+    '</svg>';
+
+  /* 顶栏里其它占位图标（云雾 / 闪电 / 时钟），仅营造上下文 */
+  var G_CLOUD = '<svg viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6 9.6 4.2 4.2 0 0 0 7 18z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>';
+  var G_BOLT = '<svg viewBox="0 0 24 24"><path d="M13.5 3 5.8 13.2h5.1L9.8 21l7.9-10.4h-5.2L13.5 3z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>';
+  var G_CLOCK = '<svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.34-5.66M4 5v3.2h3.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 8.2V12l2.6 1.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>';
+
+  var WS_COLOR = '#2f9e44';
+
+  var OPTIONS = [
+    { key: 'now', cls: 'now', tag: '现状', tagCls: 'gray', title: '现状：⇄ + 右上圆点',
+      desc: '圆点跟着当前空间变色，但单独看像个「有更新 / 未读」的提示点，容易被误读。',
+      svg: SVG_SWAP, dot: true, tint: null },
+    { key: 'A', tag: '方案 A', title: '⇄ 保持不变 · 去掉圆点',
+      desc: '改动最小：只删 dot，图标灰显与思源顶栏其它图标一致。代价：失去用颜色提示当前空间的线索。',
+      svg: SVG_SWAP, dot: false, tint: null },
+    { key: 'B', tag: '方案 B', title: '⇄ 染成当前空间色 · 去掉圆点',
+      desc: '用图标本身的颜色替代圆点（悬停仍变主色），颜色线索保留，也不再多一个点。',
+      svg: SVG_SWAP, dot: false, tint: WS_COLOR },
+    { key: 'C', tag: '方案 C · 推荐', tagCls: 'pick', title: '叠放窗口（多工作空间）',
+      desc: '两扇错开的窗口：一眼看出是「多个空间 / 窗口」而不是切换方向；不带圆点。',
+      svg: SVG_STACK, dot: false, tint: null },
+    { key: 'D', tag: '方案 D', title: '收纳盒 / 仓库',
+      desc: '把工作空间画成「装资料的盒子」，语义贴近「空间 / 库」；不带圆点。',
+      svg: SVG_BOX, dot: false, tint: null },
+    { key: 'E', tag: '方案 E', title: '文件夹 + 箭头',
+      desc: '「换到另一个目录」的直觉；和思源自身的文件/目录图标风格接近。',
+      svg: SVG_FOLDER, dot: false, tint: null }
+  ];
+
+  function barHTML(o) {
+    var tint = o.tint ? ('style="--tint:' + o.tint + '"') : '';
+    return '<div class="bar">' +
+      '<span class="ws-name">One</span>' +
+      '<span class="tbtn ghost">' + G_CLOUD + '</span>' +
+      '<span class="tbtn ghost">' + G_BOLT + '</span>' +
+      '<span class="tbtn target" ' + tint + '>' + o.svg + (o.dot ? '<i class="dot" style="--ws-color:' + WS_COLOR + '"></i>' : '') + '</span>' +
+      '<span class="tbtn ghost">' + G_CLOCK + '</span>' +
+      '</div>';
+  }
+
+  function cardHTML(o) {
+    var tint = o.tint ? ('style="--tint:' + o.tint + '"') : '';
+    return '<div class="card ' + (o.cls || '') + '">' +
+      '<div class="ctitle"><h2>' + o.title + '</h2><span class="tag ' + (o.tagCls || '') + '">' + o.tag + '</span></div>' +
+      '<p class="cdesc">' + o.desc + '</p>' +
+      barHTML(o) +
+      '<div class="zoom">' +
+        '<div class="big" ' + tint + '>' + o.svg + '</div>' +
+        '<div class="meta">图标本体 40px（顶栏里 16px）<br>' +
+          (o.dot ? '带圆点 <code>.fqa-ws-top-dot</code>' : '无圆点') +
+          (o.tint ? ' · <b>颜色 = 当前空间色</b>' : '') +
+        '</div>' +
+      '</div>' +
+      '</div>';
+  }
+
+  document.getElementById('grid').innerHTML = OPTIONS.map(cardHTML).join('');
+  document.getElementById('notes').innerHTML =
+    '<b>说明：</b>现有实现在 <code>src/workspace.js</code>（顶栏按钮 svg <code>ICON_SWAP</code> + 追加 <code>i.fqa-ws-top-dot</code>，颜色由 <code>_wsPaintTopbar()</code> 写 <code>_wsColorFor(dir)</code>）与 <code>index.css</code> 的 <code>#toolbar .fqa-ws-top-dot</code>。<br>' +
+    '选定后：换图标只改 <code>ICON_SWAP</code> 常量；去圆点删 <code>_wsMountTopbar</code> 里创建 dot 的三行 + CSS 的 dot 规则（以及 <code>_wsPaintTopbar</code> 里的 dot 着色）。';
+</script>
+</body>
+</html>

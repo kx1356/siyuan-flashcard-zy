@@ -3603,11 +3603,10 @@ html[data-theme-mode="dark"] .fqa-manage,
 .fqa-cf-rev input { margin: 0; }
 .fqa-cf-rev-time { flex: 1; color: var(--b3-theme-on-surface, #5f6368); }
 
-/* ============ 工作空间切换（v24：顶栏 ⇄ 入口 / 弹出列表 / Alt+W 命令面板） ============ */
+/* ============ 工作空间切换（v24：顶栏入口 / 弹出列表 / Alt+W 命令面板） ============ */
 
-/* ---------- 顶栏 ⇄ 入口（B 形态：原生空间名右侧） ---------- */
+/* ---------- 顶栏入口（B 形态：原生空间名右侧；图标=两扇错开的窗口，v30.5.0 起不再带色点） ---------- */
 #toolbar .fqa-ws-top {
-    position: relative;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -3619,17 +3618,6 @@ html[data-theme-mode="dark"] .fqa-manage,
     transition: color 0.16s ease;
 }
 #toolbar .fqa-ws-top:hover svg { color: var(--b3-theme-primary, #4c6ef5); }
-#toolbar .fqa-ws-top-dot {
-    position: absolute;
-    right: 3px;
-    top: 3px;
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--b3-theme-primary, #4c6ef5);
-    box-shadow: 0 0 0 1.5px var(--b3-theme-background, #fff);
-    pointer-events: none;
-}
 
 .fqa-ws-pill {
     display: flex;

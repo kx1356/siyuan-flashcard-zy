@@ -1,7 +1,7 @@
 /**
  * 工作空间切换（PC 桌面端）：顶栏 ⇄ 入口 + 弹出列表 + Alt+W 命令面板
  *
- * 入口：思源顶栏（原生空间名右侧）的 ⇄ 按钮，走插件 addTopBar；挂不上时退回面板/Dock 头栏胶囊。
+ * 入口：思源顶栏（原生空间名右侧）的「叠放窗口」按钮，走插件 addTopBar；挂不上时退回面板/Dock 头栏胶囊。
  * 行为：已打开的空间 → 聚焦该窗口（秒切，不重启）；未打开 → 新窗口打开；
  *       行尾 ⇄ 才是在当前窗口重启式切换。
  *
@@ -45,9 +45,10 @@ function esc(s) {
 
 var WS_COLORS = ["#4c6ef5", "#12b886", "#f76707", "#9c36b5", "#0b7285", "#e8590c", "#2f9e44", "#4263eb"];
 
-/** 顶栏 ⇄ 图标（addTopBar 支持内联 svg） */
-var ICON_SWAP = '<svg viewBox="0 0 24 24" aria-hidden="true">' +
-    '<path d="M4 8h13M14 5l3 3-3 3M20 16H7M10 13l-3 3 3 3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>' +
+/** 顶栏图标：两扇错开的窗口 = 多工作空间（addTopBar 支持内联 svg；与思源顶栏图标同粗 1.9） */
+var ICON_WS_WINDOWS = '<svg viewBox="0 0 24 24" aria-hidden="true">' +
+    '<path d="M8.6 7V5.9a2.2 2.2 0 0 1 2.2-2.2h7.4a2.2 2.2 0 0 1 2.2 2.2v8.1a2.2 2.2 0 0 1-2.2 2.2h-1.3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>' +
+    '<rect x="3.4" y="7" width="12.8" height="13.2" rx="2.4" fill="none" stroke="currentColor" stroke-width="1.9"/>' +
     '</svg>';
 
 function hashColor(dir) {
@@ -319,7 +320,7 @@ module.exports = {
         try {
             el = this.addTopBar({
                 id: "fqa-ws",
-                icon: ICON_SWAP,
+                icon: ICON_WS_WINDOWS,
                 title: "工作空间",
                 position: "left",
                 callback: function () { self._wsToggleMenu(el); }
@@ -328,9 +329,6 @@ module.exports = {
         if (!el) return false;
         el.classList.add("fqa-ws-top");
         el.setAttribute("aria-haspopup", "menu");
-        var dot = document.createElement("i");
-        dot.className = "fqa-ws-top-dot";
-        el.appendChild(dot);
         this._wsTopbarEl = el;
         this._wsPaintTopbar();
         this._wsPlaceTopbar();
@@ -361,7 +359,7 @@ module.exports = {
         if (anchor) anchor.insertAdjacentElement("afterend", el);
     },
 
-    /** 顶栏按钮：提示文案 + 空间色点 */
+    /** 顶栏按钮：只刷提示文案（原空间色圆点已去掉，图标换为「叠放窗口」） */
     _wsPaintTopbar: function () {
         var el = this._wsTopbarEl;
         if (!el) return;
@@ -370,8 +368,6 @@ module.exports = {
         var label = "工作空间：" + name + "（Alt+W）";
         el.setAttribute("aria-label", label);
         el.setAttribute("title", label);
-        var dot = el.querySelector(".fqa-ws-top-dot");
-        if (dot) dot.style.background = this._wsColorFor(dir);
     },
 
     /** 头栏标题：顶栏入口已就位（或当前环境没有工作空间功能）时用普通标题，否则退回胶囊 */
