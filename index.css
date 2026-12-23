@@ -1971,6 +1971,7 @@ html[data-theme-mode="dark"] .fqa-review-tags .fqa-tag-chip--note,
 }
 .fqa-review-progress .fqa-prog-grp { display: inline-flex; align-items: baseline; gap: 4px; }
 .fqa-review-progress .fqa-prog-grp.fqa-prog-rem b { font-size: 16.5px; }   /* 剩余张数加大一档 */
+.fqa-review-progress .fqa-prog-extra { display: inline-flex; align-items: center; gap: 8px; }
 .fqa-review-progress .fqa-prog-dv {
     width: 1px; height: 14px;
     background: rgba(255, 255, 255, 0.28);
@@ -1986,6 +1987,17 @@ html[data-theme-mode="dark"] .fqa-review-progress b,
 .b3-theme-dark .fqa-review-progress b { color: var(--fqa-on-primary); }
 html[data-theme-mode="dark"] .fqa-review-progress .fqa-prog-dv,
 .b3-theme-dark .fqa-review-progress .fqa-prog-dv { background: color-mix(in srgb, var(--fqa-on-primary) 26%, transparent); }
+/* 极窄头栏（< 200px，只有窗口本身被压到极小时才会出现；正常分屏已被最小宽度挡在 300px）：
+   先收起「新 / 遗忘」额外计数并收紧胶囊，保住「已复习 ｜ 剩余」主进度，不让头栏溢出 */
+@container (max-width: 199px) {
+    .fqa-review-head .fqa-review-progress {
+        height: 30px; padding: 0 8px; gap: 6px; font-size: 10.5px;
+    }
+    .fqa-review-head .fqa-review-progress b { font-size: 12.5px; }
+    .fqa-review-head .fqa-review-progress .fqa-prog-grp.fqa-prog-rem b { font-size: 14px; }
+    .fqa-review-head .fqa-review-progress .fqa-prog-dv { height: 12px; }
+    .fqa-review-head .fqa-review-progress .fqa-prog-extra { display: none; }
+}
 
 .fqa-review-outline-wrap {
     display: flex; align-items: center; flex-shrink: 0;
@@ -2645,6 +2657,16 @@ span.fqa-cloze-hide::before {
 .fqa-reveal-row .fqa-btn-prev { min-width: 140px; }
 .fqa-reveal-row .fqa-btn-skip { min-width: 84px; }
 .fqa-actions-before .fqa-tool-row { width: auto; margin-left: 143px; margin-right: 87px; }
+/* ============ 复习面板分屏最小宽度（v30.6.2） ============
+   实测（见宽度矩阵）：< 190px 头栏进度胶囊开始溢出；300px 是舒适下限——
+   顶栏进度宽松、操作条 2 行、统计条 2 行、未揭晓底栏三键一行、已揭晓评分 2×2 网格。
+   开着复习页签的分屏列（.layout__center 里含 .fqa-tab-container）不再允许拖到 300px 以下。
+   窗口本身不够宽时按「所在布局宽 - 156px」退让（留相邻文档列思源自带的 148px 下限），
+   最低保留思源自带的 148px，不制造横向溢出。:has 在关闭页签后自动失效，无需清理。 */
+.layout__center:has(.fqa-tab-container) {
+    min-width: clamp(148px, calc(100% - 156px), 300px);
+}
+
 /* 面板被挤窄时自动退让（容器 = 工具/答案区实际宽度，跟分屏宽度实时联动）：
    ① < 520px：顶部三枚每枚不足 95px、很快放不下「图标 + 文字」→ 取消左右让位，三等分撑满整行、与下方对齐；
    ② < 440px：上一步 / 跳过 同步收窄（140→112 / 84→72），别把「显示答案」挤坏；
@@ -2729,6 +2751,22 @@ span.fqa-cloze-hide::before {
         font-size: 12.5px;
         gap: 3px;
     }
+    .fqa-actions-after:not(.fqa-mobile-review *) .fqa-tool-row .fqa-mini svg { display: none; }
+}
+/* 极窄操作区（< 180px，仅极小窗口兜底）：工具行改 2×2 并收起图标，4 枚文字不再互相挤 */
+@container fqa-actions (max-width: 179px) {
+    .fqa-actions-before:not(.fqa-mobile-review *) .fqa-tool-row,
+    .fqa-actions-after:not(.fqa-mobile-review *) .fqa-tool-row {
+        flex-wrap: wrap;
+    }
+    .fqa-actions-before:not(.fqa-mobile-review *) .fqa-tool-row .fqa-mini,
+    .fqa-actions-after:not(.fqa-mobile-review *) .fqa-tool-row .fqa-mini {
+        flex: 1 1 calc(50% - 2px);
+        padding: 0 4px;
+        font-size: 12.5px;
+        gap: 3px;
+    }
+    .fqa-actions-before:not(.fqa-mobile-review *) .fqa-tool-row .fqa-mini svg,
     .fqa-actions-after:not(.fqa-mobile-review *) .fqa-tool-row .fqa-mini svg { display: none; }
 }
 

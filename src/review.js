@@ -1597,10 +1597,11 @@ module.exports = {
             '<span class="fqa-prog-grp">' + (mob ? "已 " : "已复习 ") + '<b>' + rated + '</b></span>' + dv +
             '<span class="fqa-prog-grp fqa-prog-rem">' + (mob ? "剩 " : "剩余 ") + '<b>' + remain + '</b></span>';
         if (nNew) {
-            html += dv + '<span class="fqa-prog-grp">新 <b>' + nNew + '</b></span>';
+            // 额外计数（新 / 遗忘）包一层 .fqa-prog-extra：极窄头栏（≤199px）会先收起它们，保住主进度
+            html += '<span class="fqa-prog-extra">' + dv + '<span class="fqa-prog-grp">新 <b>' + nNew + '</b></span></span>';
         }
         if (forgot) {
-            html += dv + '<span class="fqa-prog-grp">' + (mob ? "忘 " : "遗忘 ") + '<b>' + forgot + '</b></span>';
+            html += '<span class="fqa-prog-extra">' + dv + '<span class="fqa-prog-grp">' + (mob ? "忘 " : "遗忘 ") + '<b>' + forgot + '</b></span></span>';
         }
         return html;
     },
