@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>复习面板顶栏改版 · 效果图方案对比</title>
+<style>
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: #edf0f6;
+  color: #1c1b1f;
+  font-family: "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  padding: 26px 22px 48px;
+  -webkit-font-smoothing: antialiased;
+}
+.page { width: 1480px; margin: 0 auto; }
+
+/* ---------- 页面头部 ---------- */
+.top { margin: 0 4px 20px; }
+.top h1 { margin: 0 0 8px; font-size: 22px; letter-spacing: .2px; color: #16233d; }
+.top p { margin: 0; font-size: 13px; line-height: 1.85; color: #5a6377; }
+.top b { color: #3b62b2; }
+
+/* ---------- 对比网格 ---------- */
+.grid { display: grid; grid-template-columns: repeat(2, 728px); gap: 24px 24px; }
+.scard {
+  background: #fff; border-radius: 22px; padding: 16px 14px 14px;
+  box-shadow: 0 2px 4px rgba(30,45,80,.05), 0 14px 34px rgba(30,45,80,.07);
+}
+.chead { display: flex; align-items: center; gap: 9px; padding: 0 4px; }
+.chead h2 { margin: 0; font-size: 16px; font-weight: 800; color: #1a2538; letter-spacing: .2px; }
+.badge {
+  display: inline-flex; align-items: center; height: 22px; padding: 0 9px;
+  border-radius: 999px; font-size: 11.5px; font-weight: 800; letter-spacing: .2px;
+}
+.badge.plan { background: #e7eefb; color: #35599f; }
+.badge.now  { background: #eceff4; color: #5d6678; }
+.badge.pick { background: #426bbc; color: #fff; }
+.hint { margin-left: auto; font-size: 11.5px; color: #7a8499; }
+.cdesc { margin: 7px 4px 12px; font-size: 12.5px; line-height: 1.7; color: #616b80; min-height: 43px; }
+.pts { margin: 12px 4px 2px; padding: 0; list-style: none; font-size: 12px; line-height: 1.78; color: #5b6578; }
+.pts li { position: relative; padding-left: 14px; }
+.pts li::before { content: ""; position: absolute; left: 2px; top: 8px; width: 5px; height: 5px; border-radius: 50%; background: #9db4de; }
+.pts b { color: #2f4f8f; }
+.legend { display: flex; gap: 16px; margin: 0 4px 10px; font-size: 11.5px; color: #6b7589; }
+.legend i { display: inline-block; width: 16px; height: 9px; border-radius: 6px; margin-right: 5px; vertical-align: -1px; }
+.legend i.r { border: 1.5px dashed #e5484d; }
+.legend i.g { border: 1.5px dashed #2f9e6a; }
+
+/* ---------- 缩放预览容器（700px = 截图里的实际宽度） ---------- */
+.panel {
+  width: 700px; margin: 0 auto; border-radius: 16px; overflow: hidden; background: #fff;
+  box-shadow: 0 1px 2px rgba(20,40,90,.10), 0 10px 28px rgba(24,46,100,.14);
+  font-family: "Roboto", "Noto Sans SC", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+}
+
+/* 顶栏公用 */
+.hd { display: flex; align-items: center; gap: 9px; padding: 0 14px; color: #fff; white-space: nowrap; }
+.ttl { font-size: 18px; font-weight: 700; line-height: 1.3; letter-spacing: .2px; flex: none; }
+.st {
+  display: inline-flex; align-items: center; gap: 5px; height: 23px; padding: 0 9px;
+  border-radius: 999px; font-size: 11.5px; font-weight: 700; line-height: 1; flex: none;
+}
+.st i { width: 6px; height: 6px; border-radius: 50%; flex: none; }
+.tag {
+  display: inline-flex; align-items: center; gap: 4px; height: 25px; padding: 0 9px;
+  border-radius: 999px; font-size: 12.5px; font-weight: 600; line-height: 1; flex: none;
+}
+.tag svg { width: 12px; height: 12px; flex: none; }
+.prog {
+  margin-left: auto; display: inline-flex; align-items: center; gap: 5px;
+  border-radius: 999px; flex: none; font-variant-numeric: tabular-nums; line-height: 1;
+}
+.prog b { font-weight: 800; }
+.dotsep { opacity: .5; margin: 0 1px; }
+
+/* 第二行操作条公用 */
+.ops { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 9px; }
+.op {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  height: 30px; padding: 0 11px; border-radius: 999px; border: 1px solid transparent;
+  background: #fff; font-size: 12px; font-weight: 600; line-height: 1; white-space: nowrap;
+}
+.op svg { width: 13px; height: 13px; flex: none; }
+.op.end {
+  padding: 0 17px; color: #fff; font-weight: 700; border-color: transparent;
+  background: linear-gradient(180deg, #4f7ed3, #3c63b1);
+  box-shadow: 0 2px 6px rgba(60,99,177,.32);
+}
+
+/* 统计条 + 正文卡 + 底栏 */
+.body { background: #f3f5fb; padding: 0 0 10px; }
+.stats {
+  margin: 10px 4px 0; padding: 12px 10px 11px; background: #fff; border-radius: 16px; text-align: center;
+  box-shadow: 0 1px 2px rgba(28,27,31,.06), 0 2px 10px rgba(28,27,31,.04);
+}
+.s1 {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  font-size: 16.5px; font-weight: 500; color: #2b3242; line-height: 1.45;
+}
+.s1 .it { display: inline-flex; align-items: baseline; gap: 3px; white-space: nowrap; }
+.s1 b { color: #3f6ec8; font-weight: 800; font-size: 17px; }
+.s1 .sep { opacity: .35; font-size: 15px; }
+.s2 { margin-top: 5px; font-size: 14px; color: #707a8f; line-height: 1.5; letter-spacing: .1px; }
+.card {
+  margin: 8px 4px 0; background: #fff; border-radius: 16px; padding: 19px 22px 17px;
+  box-shadow: 0 1px 2px rgba(28,27,31,.06), 0 2px 10px rgba(28,27,31,.04);
+}
+.card p { margin: 0; font-size: 17px; line-height: 1.75; color: #242b39; }
+.card p + p { margin-top: 6px; }
+.cloze {
+  display: inline-block; min-width: 76px; text-align: center; padding: 0 10px;
+  height: 26px; line-height: 26px; border-radius: 7px; background: #e9effa;
+  color: #4268b3; font-weight: 700; font-size: 15.5px; letter-spacing: 1px; vertical-align: 1px;
+}
+.foot { display: flex; align-items: center; gap: 8px; margin: 10px 4px 0; }
+.fbtn {
+  display: inline-flex; align-items: center; justify-content: center;
+  height: 40px; border-radius: 999px; font-size: 13.5px; font-weight: 600; white-space: nowrap;
+}
+.fbtn.mini { flex: 0 0 108px; background: #fff; border: 1px solid #dfe6f2; color: #48556e; }
+.fbtn.pri {
+  flex: 1; color: #fff; font-weight: 700; font-size: 14.5px; letter-spacing: .3px;
+  background: linear-gradient(180deg, #4f7ed3, #3c63b1);
+  box-shadow: 0 4px 12px rgba(60,99,177,.30);
+}
+
+/* ============================================================
+   现状（对照）
+   ============================================================ */
+.sc-now .hd { height: 46px; background: linear-gradient(180deg, #4773c5, #3f68b6); box-shadow: inset 0 1px 0 rgba(255,255,255,.14); }
+.sc-now .st { background: #fff; color: #bf6d09; }
+.sc-now .st i { background: #f59e0b; }
+.sc-now .prog { margin-left: 0; height: 31px; padding: 0 12px; background: rgba(255,255,255,.18); font-size: 14px; font-weight: 700; color: #fff; }
+.sc-now .prog b { color: #fff; font-size: 14.5px; }
+.act-group { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border-radius: 999px; background: rgba(255,255,255,.18); flex: none; }
+.ibtn { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; color: #fff; }
+.ibtn svg { width: 14px; height: 14px; }
+.outline-wrap { display: inline-flex; align-items: center; margin-left: auto; padding: 2px; border-radius: 999px; background: rgba(255,255,255,.18); flex: none; }
+.outline-btn { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 10px 0 8px; font-size: 13px; font-weight: 700; color: #fff; }
+.outline-btn svg { width: 14px; height: 14px; }
+.sc-now .act-group, .sc-now .outline-wrap { outline: 1.5px dashed #e5484d; outline-offset: 2px; }
+.sc-now .tagrow { display: flex; justify-content: center; gap: 7px; margin-top: 7px; }
+.sc-now .nowtag {
+  display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 10px;
+  border-radius: 999px; background: #e8edf7; border: 1px solid #c5d6f3;
+  color: #3f66b6; font-size: 13px; font-weight: 600;
+  outline: 1.5px dashed #2f9e6a; outline-offset: 3px;
+}
+.sc-now .nowtag svg { width: 12px; height: 12px; }
+.sc-now .ops { background: #e9eef7; }
+.sc-now .op { border-color: #d7e0f0; color: #28344b; }
+.sc-now .op.danger { color: #df4141; border-color: #f0c7c7; }
+.sc-now .op.end { color: #fff; border-color: transparent; }
+
+/* ============================================================
+   方案 A ｜ 轻量整理 · 蓝底直排
+   ============================================================ */
+.sc-a .hd { height: 46px; background: linear-gradient(180deg, #4a76c8, #416ab9); box-shadow: inset 0 1px 0 rgba(255,255,255,.16); }
+.sc-a .st { background: #fff; color: #bf6d09; box-shadow: 0 1px 2px rgba(10,30,80,.16); }
+.sc-a .st i { background: #f59e0b; }
+.sc-a .tag { background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.36); color: #fff; }
+.sc-a .prog { height: 30px; padding: 0 12px; background: rgba(255,255,255,.17); font-size: 12.5px; font-weight: 600; color: rgba(255,255,255,.93); }
+.sc-a .prog b { color: #fff; font-size: 13.5px; }
+.sc-a .ops { background: #e9eef7; border-bottom: 1px solid rgba(66,107,188,.08); }
+.sc-a .op { border-color: #d7e0f0; color: #28344b; }
+.sc-a .op.danger { color: #df4141; border-color: #f0c7c7; }
+.sc-a .op.end { color: #fff; border-color: transparent; }
+
+/* ============================================================
+   方案 B ｜ 蓝色精修 · 标签白贴纸 + 分段进度（推荐）
+   ============================================================ */
+.sc-b .hd {
+  height: 54px; gap: 10px; padding: 0 15px 0 16px;
+  background:
+    radial-gradient(130% 190% at 102% -80%, rgba(255,255,255,.34), rgba(255,255,255,0) 58%),
+    linear-gradient(135deg, #4c7bd3 0%, #3a5faa 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 2px 8px rgba(40,70,140,.20);
+}
+.sc-b .ttl { font-size: 18.5px; letter-spacing: .35px; text-shadow: 0 1px 1px rgba(10,30,80,.15); }
+.sc-b .st { background: rgba(255,255,255,.15); border: 1px solid rgba(255,255,255,.16); color: #fff; font-weight: 600; padding: 0 9px 0 8px; }
+.sc-b .st i { background: #ffd07a; box-shadow: 0 0 0 2px rgba(255,208,122,.28); }
+.sc-b .tag { background: #fff; color: #3861b2; font-weight: 700; height: 26px; padding: 0 10px; box-shadow: 0 2px 7px rgba(10,30,80,.24); }
+.sc-b .prog {
+  height: 34px; padding: 0 12px; gap: 8px;
+  background: rgba(12,32,82,.18); border: 1px solid rgba(255,255,255,.20);
+  color: rgba(255,255,255,.82); font-size: 11.5px; font-weight: 600;
+}
+.sc-b .prog .grp { display: inline-flex; align-items: baseline; gap: 4px; }
+.sc-b .prog b { color: #fff; font-size: 14.5px; }
+.sc-b .prog .grp.rem b { font-size: 16.5px; }
+.sc-b .prog .dv { width: 1px; height: 14px; background: rgba(255,255,255,.28); margin: 0 1px; }
+.sc-b .ops { background: linear-gradient(180deg, #f4f7fc, #eaf0fa); border-bottom: 1px solid rgba(66,107,188,.10); padding: 8px 9px; }
+.sc-b .op { border-color: rgba(70,105,175,.16); background: #fff; color: #2a3750; box-shadow: 0 1px 2px rgba(30,55,110,.07); }
+.sc-b .op.danger { color: #dd4040; border-color: rgba(221,64,64,.26); }
+.sc-b .op.end { color: #fff; border-color: transparent; background: linear-gradient(180deg, #4f7ed3, #3c63b1); box-shadow: 0 2px 6px rgba(60,99,177,.32); }
+
+/* ============================================================
+   方案 C ｜ 浅色轻盈 · 纸感淡蓝头栏
+   ============================================================ */
+.sc-c .hd {
+  height: 50px; position: relative; color: #1b2a47;
+  background: linear-gradient(180deg, #fbfdff 0%, #edf3fc 100%);
+  border-bottom: 1px solid #d9e4f6;
+}
+.sc-c .hd::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px;
+  background: linear-gradient(90deg, #5e8de8, #3f66b6 52%, #79a4ef);
+}
+.sc-c .ttl { color: #1a2945; }
+.sc-c .st { background: #fff5e6; border: 1px solid #f5dfbf; color: #b35c06; }
+.sc-c .st i { background: #f59e0b; }
+.sc-c .tag { background: #fff; border: 1px solid #c7d8f6; color: #33589e; font-weight: 700; box-shadow: 0 1px 2px rgba(40,70,140,.09); }
+.sc-c .prog { height: 30px; padding: 0 12px; background: #fff; border: 1px solid #d6e2f4; color: #5b6880; font-size: 12.5px; font-weight: 600; box-shadow: 0 1px 2px rgba(40,70,140,.06); }
+.sc-c .prog b { color: #2f5ab0; font-size: 13.5px; }
+.sc-c .ops { background: #f7f9fd; border-bottom: 1px solid #e4ebf7; padding: 8px 9px; }
+.sc-c .op { border-color: #dfe7f4; color: #2d3a52; }
+.sc-c .op.danger { color: #d94343; border-color: #f1cdcd; }
+.sc-c .op.end { color: #fff; border-color: transparent; box-shadow: 0 2px 6px rgba(60,99,177,.30); }
+.sc-c .stats, .sc-c .card { border: 1px solid #e8eef9; box-shadow: 0 1px 2px rgba(30,50,90,.04); }
+
+/* ---------- 页尾说明 ---------- */
+.notes {
+  margin: 26px 4px 0; padding: 18px 22px 16px; background: #fff; border-radius: 18px;
+  box-shadow: 0 2px 4px rgba(30,45,80,.05), 0 10px 24px rgba(30,45,80,.05);
+  font-size: 12.5px; line-height: 1.9; color: #5b6578;
+}
+.notes h3 { margin: 0 0 6px; font-size: 13.5px; color: #1a2538; font-weight: 800; }
+.notes b { color: #2f4f8f; }
+.notes code { font-family: Consolas, "Courier New", monospace; font-size: 11.5px; background: #eef2fb; border-radius: 4px; padding: 1px 5px; color: #35599f; }
+.notes ul { margin: 0; padding-left: 18px; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="top">
+    <h1>复习面板顶栏改版 · 效果图方案对比</h1>
+    <p>
+      按截图标记：右上角的图标组（<b>筛选 / 加入复习集 / 刷新</b>）和<b>「大纲」</b>不再显示；统计条第三行的<b>闪卡标签「成功之道」</b>移到顶栏。<br>
+      下面每张卡片 = 按你截图里的实际宽度（约 700px）1:1 渲染的复习面板顶部：顶栏 + 操作条 + 统计条 + 卡片 + 底栏。请从 A / B / C 中挑一套（或混搭细节）。
+    </p>
+  </div>
+
+  <div class="grid">
+
+    <!-- ==================== 现状 ==================== -->
+    <div class="scard">
+      <div class="chead">
+        <span class="badge now">现状</span>
+        <h2>按标记要改的三处</h2>
+        <span class="hint">对照参考，不是方案</span>
+      </div>
+      <p class="cdesc">蓝色头栏右侧挤着「筛选 / 加入复习集 / 刷新」三枚玻璃图标和「大纲」按钮；标签「成功之道」压在统计条第三行，信息层级偏低。</p>
+      <div class="legend"><span><i class="r"></i>移除</span><span><i class="g"></i>移到顶栏</span></div>
+      <div class="panel sc-now" data-scheme="now">
+        <div class="hd">
+          <span class="ttl">成功之道</span>
+          <span class="st"><i></i>学习中</span>
+          <span class="prog">已复习 <b>0</b><span class="dotsep">·</span>剩余 <b>4</b></span>
+          <span class="act-group">
+            <span class="ibtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6.2 7.4v5.4l-3.6 1.6v-7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></span>
+            <span class="ibtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13.5 6.3 6h11.4L20 13.5v4.8H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M4 13.5h4.4l1.2 2h4.8l1.2-2H20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></span>
+            <span class="ibtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M19.6 4.4v3.4h-3.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          </span>
+          <span class="outline-wrap">
+            <span class="outline-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.2h16v1.8H4zM4 11.1h10.5v1.8H4zM4 16h16v1.8H4z" fill="currentColor"/></svg>大纲</span>
+          </span>
+        </div>
+        <div class="ops">
+          <span class="op"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19.2 8.8a2.1 2.1 0 0 0-3-3L5 17v3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M14.5 7.5l3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>稍后编辑</span>
+          <span class="op"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="5" width="3.2" height="14" rx="1.2" fill="currentColor"/><rect x="13.8" y="5" width="3.2" height="14" rx="1.2" fill="currentColor"/></svg>暂停</span>
+          <span class="op"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 9.5h9a4.5 4.5 0 0 1 0 9H9.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M8.6 5.6 4.7 9.5l3.9 3.9" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>重置</span>
+          <span class="op"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 4.5h11v15l-5.5-3.6-5.5 3.6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>旗标</span>
+          <span class="op danger"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.8 7h14.4M9.5 7V5.2h5V7M6.8 7l.9 12.2h8.6L17.2 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>删除</span>
+          <span class="op end">结束</span>
+        </div>
+        <div class="body">
+          <div class="stats">
+            <div class="s1">
+              <span class="it">复习 <b>2</b> 次</span><span class="sep">·</span>
+              <span class="it">遗忘 <b>0</b> 次</span><span class="sep">·</span>
+              <span class="it">上次 <b>2026-12-23</b></span>
+            </div>
+            <div class="s2">闪卡/成功之道</div>
+            <div class="tagrow">
+              <span class="nowtag"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.4" y="6" width="17.2" height="12" rx="2.6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3.4 10.2h17.2" fill="none" stroke="currentColor" stroke-width="2"/></svg>成功之道</span>
+            </div>
+          </div>
+          <div class="card">
+            <p>一个人真正的成长，来自把注意力放在自己可控的事情上，并在反馈里持续修正。</p>
+            <p>而真正拉开差距的，是<span class="cloze">[...]</span>的能力。</p>
+          </div>
+          <div class="foot">
+            <span class="fbtn mini">← 上一步</span>
+            <span class="fbtn pri">显示答案</span>
+            <span class="fbtn mini">跳过</span>
+          </div>
+        </div>
+      </div>
+      <ul class="pts">
+        <li>红虚线两处：按你的标记整体移除，顶栏右侧只留进度。</li>
+        <li>绿虚线：标签胶囊整行搬到顶栏，统计条从 3 行收成 2 行（数据 + 路径）。</li>
+        <li>面板、操作条、卡片区其余部分维持原样。</li>
+      </ul>
+    </div>
+
+    <!-- ==================== 方案 A ==================== -->
+    <div class="scard">
+      <div class="chead">
+        <span class="badge plan">方案 A</span>
+        <h2>轻量整理 · 蓝底直排</h2>
+        <span class="hint">改动最小</span>
+      </div>
+      <p class="cdesc">保留原来的蓝底头栏与所有布局习惯，只做「减、并、排」：删掉右侧两组按钮；标签做成半透玻璃胶囊，紧跟在状态徽章之后；进度留在最右。</p>
+      <div class="panel sc-a" data-scheme="A">
+        <div class="hd">
+          <span class="ttl">成功之道</span>
+          <span class="st"><i></i>学习中</span>
+          <span class="tag"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.4" y="6" width="17.2" height="12" rx="2.6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3.4 10.2h17.2" fill="none" stroke="currentColor" stroke-width="2"/></svg>成功之道</span>
+          <span class="prog">已复习 <b>0</b><span class="dotsep">·</span>剩余 <b>4</b></span>
+        </div>
+        <div class="ops">
+          <span class="op"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19.2 8.8a2.1 2.1 0 0 0-3-3L5 17v3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M14.5 7.5l3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>稍后编辑</span>
+          <span class="op"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="5" width="3.2" height="14" rx="1.2" fill="currentColor"/><rect x="13.8" y="5" width="3.2" height="14" rx="1.2" fill="currentColor"/></svg>暂停</span>
+          <span class="op"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 9.5h9a4.5 4.5 0 0 1 0 9H9.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M8.6 5.6 4.7 9.5l3.9 3.9" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>重置</span>
+          <span class="op"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 4.5h11v15l-5.5-3.6-5.5 3.6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>旗标</span>
+          <span class="op danger"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.8 7h14.4M9.5 7V5.2h5V7M6.8 7l.9 12.2h8.6L17.2 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>删除</span>
+          <span class="op end">结束</span>
+        </div>
+        <div class="body">
+          <div class="stats">
+            <div class="s1">
+              <span class="it">复习 <b>2</b> 次</span><span class="sep">·</span>
+              <span class="it">遗忘 <b>0</b> 次</span><span class="sep">·</span>
+              <span class="it">上次 <b>2026-12-23</b></span>
+            </div>
+            <div class="s2">闪卡/成功之道</div>
+          </div>
+          <div class="card">
+            <p>一个人真正的成长，来自把注意力放在自己可控的事情上，并在反馈里持续修正。</p>
+            <p>而真正拉开差距的，是<span class="cloze">[...]</span>的能力。</p>
+          </div>
+          <div class="foot">
+            <span class="fbtn mini">← 上一步</span>
+            <span class="fbtn pri">显示答案</span>
+            <span class="fbtn mini">跳过</span>
+          </div>
+        </div>
+      </div>
+      <ul class="pts">
+        <li>顶栏一行读完：<b>标题 → 学习中 → ▭ 成功之道 →（右）已复习 0 · 剩余 4</b>；高度仍 46px，几乎零学习成本。</li>
+        <li>标签用「半透底 + 白描边」呈现，和白底实心的状态徽章区分开，不抢标题。</li>
+        <li>统计条去掉第三行后卡片上移；操作条、统计、底栏维持原样。</li>
+      </ul>
+    </div>
+
+    <!-- ==================== 方案 B ==================== -->
+    <div class="scard">
+      <div class="chead">
+        <span class="badge pick">方案 B · 推荐</span>
+        <h2>蓝色精修 · 标签白贴纸 + 分段进度</h2>
+        <span class="hint">质感与层级最好</span>
+      </div>
+      <p class="cdesc">同样是蓝底，但更讲究：斜向渐变 + 右上角柔光；状态变成带小圆点的轻胶囊，标签换成白色实心「贴纸」，右侧进度做成两段式玻璃胶囊并把剩余数加大。</p>
+      <div class="panel sc-b" data-scheme="B">
+        <div class="hd">
+          <span class="ttl">成功之道</span>
+          <span class="st"><i></i>学习中</span>
+          <span class="tag"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.4" y="6" width="17.2" height="12" rx="2.6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3.4 10.2h17.2" fill="none" stroke="currentColor" stroke-width="2"/></svg>成功之道</span>
+          <span class="prog"><span class="grp">已复习 <b>0</b></span><span class="dv"></span><span class="grp rem">剩余 <b>4</b></span></span>
+        </div>
+        <div class="ops">
+          <span class="op"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19.2 8.8a2.1 2.1 0 0 0-3-3L5 17v3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M14.5 7.5l3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>稍后编辑</span>
+          <span class="op"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="5" width="3.2" height="14" rx="1.2" fill="currentColor"/><rect x="13.8" y="5" width="3.2" height="14" rx="1.2" fill="currentColor"/></svg>暂停</span>
+          <span class="op"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 9.5h9a4.5 4.5 0 0 1 0 9H9.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M8.6 5.6 4.7 9.5l3.9 3.9" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>重置</span>
+          <span class="op"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 4.5h11v15l-5.5-3.6-5.5 3.6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>旗标</span>
+          <span class="op danger"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.8 7h14.4M9.5 7V5.2h5V7M6.8 7l.9 12.2h8.6L17.2 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>删除</span>
+          <span class="op end">结束</span>
+        </div>
+        <div class="body">
+          <div class="stats">
+            <div class="s1">
+              <span class="it">复习 <b>2</b> 次</span><span class="sep">·</span>
+              <span class="it">遗忘 <b>0</b> 次</span><span class="sep">·</span>
+              <span class="it">上次 <b>2026-12-23</b></span>
+            </div>
+            <div class="s2">闪卡/成功之道</div>
+          </div>
+          <div class="card">
+            <p>一个人真正的成长，来自把注意力放在自己可控的事情上，并在反馈里持续修正。</p>
+            <p>而真正拉开差距的，是<span class="cloze">[...]</span>的能力。</p>
+          </div>
+          <div class="foot">
+            <span class="fbtn mini">← 上一步</span>
+            <span class="fbtn pri">显示答案</span>
+            <span class="fbtn mini">跳过</span>
+          </div>
+        </div>
+      </div>
+      <ul class="pts">
+        <li>四层主次各用不同形态：<b>白色大标题 &gt; 白色标签贴纸 &gt; 带点状态胶囊 &gt; 右侧分段进度</b>，互不打架。</li>
+        <li>头栏 54px，呼吸感更足；进度胶囊中间一道细分隔线，<b>剩余数加大</b>，一眼看到还剩几张。</li>
+        <li>操作条与统计卡只做同风格的轻度提亮（细边 + 柔影），结构不动。</li>
+      </ul>
+    </div>
+
+    <!-- ==================== 方案 C ==================== -->
+    <div class="scard">
+      <div class="chead">
+        <span class="badge plan">方案 C</span>
+        <h2>浅色轻盈 · 纸感淡蓝头栏</h2>
+        <span class="hint">换种气质</span>
+      </div>
+      <p class="cdesc">头栏不再整条深蓝，改成「顶部 3px 蓝线 + 淡蓝渐变纸面」：深色标题、琥珀状态、白底蓝字标签、白底进度胶囊，与下面的统计卡、正文卡连成一体，整体更清爽。</p>
+      <div class="panel sc-c" data-scheme="C">
+        <div class="hd">
+          <span class="ttl">成功之道</span>
+          <span class="st"><i></i>学习中</span>
+          <span class="tag"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.4" y="6" width="17.2" height="12" rx="2.6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3.4 10.2h17.2" fill="none" stroke="currentColor" stroke-width="2"/></svg>成功之道</span>
+          <span class="prog">已复习 <b>0</b><span class="dotsep">·</span>剩余 <b>4</b></span>
+        </div>
+        <div class="ops">
+          <span class="op"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19.2 8.8a2.1 2.1 0 0 0-3-3L5 17v3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M14.5 7.5l3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>稍后编辑</span>
+          <span class="op"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="5" width="3.2" height="14" rx="1.2" fill="currentColor"/><rect x="13.8" y="5" width="3.2" height="14" rx="1.2" fill="currentColor"/></svg>暂停</span>
+          <span class="op"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 9.5h9a4.5 4.5 0 0 1 0 9H9.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M8.6 5.6 4.7 9.5l3.9 3.9" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>重置</span>
+          <span class="op"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 4.5h11v15l-5.5-3.6-5.5 3.6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>旗标</span>
+          <span class="op danger"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.8 7h14.4M9.5 7V5.2h5V7M6.8 7l.9 12.2h8.6L17.2 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>删除</span>
+          <span class="op end">结束</span>
+        </div>
+        <div class="body">
+          <div class="stats">
+            <div class="s1">
+              <span class="it">复习 <b>2</b> 次</span><span class="sep">·</span>
+              <span class="it">遗忘 <b>0</b> 次</span><span class="sep">·</span>
+              <span class="it">上次 <b>2026-12-23</b></span>
+            </div>
+            <div class="s2">闪卡/成功之道</div>
+          </div>
+          <div class="card">
+            <p>一个人真正的成长，来自把注意力放在自己可控的事情上，并在反馈里持续修正。</p>
+            <p>而真正拉开差距的，是<span class="cloze">[...]</span>的能力。</p>
+          </div>
+          <div class="foot">
+            <span class="fbtn mini">← 上一步</span>
+            <span class="fbtn pri">显示答案</span>
+            <span class="fbtn mini">跳过</span>
+          </div>
+        </div>
+      </div>
+      <ul class="pts">
+        <li>更接近笔记 / 纸张的感觉，长时间看不累；品牌蓝只保留在顶部细线、标签文字与主按钮上。</li>
+        <li>头栏 50px；标签和进度都变成白底细边胶囊，靠蓝色文字 + 图标保持识别度。</li>
+        <li>配套把操作条改成中性浅灰蓝、卡片加 1px 浅边，整屏更干净、更统一。</li>
+      </ul>
+    </div>
+
+  </div>
+
+  <div class="notes">
+    <h3>说明与共同约定</h3>
+    <ul>
+      <li><b>三套方案共同点：</b>都不显示右上角图标组（筛选 / 加入复习集 / 刷新）与「大纲」按钮；闪卡标签从统计条第三行移到顶栏，与标题、状态、进度同一行；统计条保留「数据 + 路径」两行。</li>
+      <li><b>功能提醒：</b>上述四个入口按标记在方案里都去掉了。如果其中某个仍想保留（例如「刷新」或「加入复习集」），选型时说一声，我再给它安排位置（并进第二行操作条或收进标题悬停菜单）。</li>
+      <li><b>标签规则：</b>顶栏最多放 2 枚标签，超出收成 <code>+N</code>（悬停看全部）；名字过长省略号收尾。闪卡标签用主色 + 卡片图标，笔记标签沿用琥珀色，色弱也分得开。</li>
+      <li><b>主题适配：</b>三套都沿用插件现有 <code>--fqa-*</code> 变量；方案 C 的浅色头栏在暗色主题下会切成深色半透明头栏，不会出现一条白带。</li>
+      <li><b>范围：</b>本页只示意 PC 页签 / 弹窗版顶栏；手机端全屏复习是另一排图标按钮，本次不动（若要一起改另说）。选定后我再改 <code>src/review.js</code> + <code>index.css</code>，构建并同步 One / Memo 两处。</li>
+    </ul>
+  </div>
+
+</div>
+</body>
+</html>

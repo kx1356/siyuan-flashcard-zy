@@ -1723,30 +1723,46 @@ html[data-theme-mode="dark"] .fqa-card.is-frame.is-pinned,
 .fqa-tab-container .fqa-review-close {
     display: none;
 }
+/* 页签 / 分屏里整组操作区一并隐藏（✕ 已由页签栏承担），避免空容器多出一段间距；
+   弹窗走 .b3-dialog，不在这里，右上角仍显示玻璃圆钮 ✕ */
+.fqa-tab-container .fqa-review-head-actions {
+    display: none;
+}
 .fqa-tab-container .fqa-review-refresh {
     border-radius: 8px 18px 18px 8px;
 }
 
 .fqa-review-head {
     display: flex; align-items: center;
-    padding: 6px 12px 6px 16px;   /* 原 12px，头栏高度缩小 1/3（66px → 44px） */
-    background: var(--fqa-primary);
+    box-sizing: border-box;
+    min-height: 54px;   /* v30.6.0 精修头栏（手机端由 .fqa-mobile-review 规则改回 min-height:0） */
+    padding: 0 15px 0 16px;
+    /* 斜向渐变 + 右上角柔光：全部用主题变量混色，深浅色主题都跟着 --fqa-primary / --fqa-on-primary 走 */
+    background:
+        radial-gradient(130% 190% at 102% -80%, color-mix(in srgb, var(--fqa-on-primary) 26%, transparent), transparent 58%),
+        linear-gradient(135deg, color-mix(in srgb, var(--fqa-primary) 90%, #fff) 0%, color-mix(in srgb, var(--fqa-primary) 84%, #000) 100%);
     color: var(--fqa-on-primary);
-    flex-shrink: 0; gap: 12px;
+    flex-shrink: 0; gap: 10px;
     border-bottom: none;
-    box-shadow: var(--fqa-elev-2);
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--fqa-on-primary) 20%, transparent), var(--fqa-elev-2);
 }
 .fqa-review-head-main {
-    display: flex; align-items: center; gap: 8px;
+    display: flex; align-items: center; gap: 10px;
     min-width: 0; flex: 1;
 }
 .fqa-review-head-actions {
-    display: flex; align-items: center; gap: 2px;
+    display: flex; align-items: center; gap: 4px;
     flex-shrink: 0;
-    padding: 2px;   /* 原 3px，配合按钮缩小压低头栏高度 */
-    background: rgba(255, 255, 255, 0.18);
+    padding: 0;
+    background: transparent;
     border-radius: var(--fqa-radius-lg);
 }
+/* v30.6.0：电脑端顶栏不再显示 筛选 / 加入复习集 / 刷新 三枚图标（手机端全屏复习仍由 .fqa-mobile-review 规则展开） */
+.fqa-review-head-actions > .fqa-review-nb,
+.fqa-review-head-actions > .fqa-review-collect,
+.fqa-review-head-actions > .fqa-review-refresh { display: none; }
+/* 「大纲」按钮不再显示（pc 页签 / 分屏 / 新窗口 / 弹窗全部隐藏；DOM 与大纲逻辑保留，便于日后恢复） */
+.fqa-review-outline-wrap { display: none !important; }
 
 /* 顶部第二行：卡片操作条（原 ⋯ 菜单摊开，2026-12 v27.0.0）
    整行居中；窄面板自动折行，行尾是主色实心的「结束」。 */
@@ -1800,7 +1816,8 @@ html[data-theme-mode="dark"] .fqa-card.is-frame.is-pinned,
 @container (max-width: 420px) {
     .fqa-review-head-main .fqa-review-title,
     .fqa-review-head-main .fqa-review-new,
-    .fqa-review-head-main .fqa-review-flag { display: none; }
+    .fqa-review-head-main .fqa-review-flag,
+    .fqa-review-head-main .fqa-review-tags { display: none; }
     .fqa-review-head-actions > button { width: 24px; height: 24px; }
     .fqa-review-outline { height: 24px; padding: 0 7px; }
     .fqa-review-outline span { display: none; }
@@ -1811,13 +1828,14 @@ html[data-theme-mode="dark"] .fqa-card.is-frame.is-pinned,
 .fqa-review-title {
     display: flex; align-items: center; gap: 6px;
     font-weight: 700;
-    font-size: 18px;
-    letter-spacing: 0;
+    font-size: 18.5px;
+    letter-spacing: 0.3px;
     overflow: visible;
     min-width: 0;
-    flex: 1 1 0;
-    line-height: 1.4;
+    flex: 0 1 auto;   /* v30.6.0：不再撑满剩余空间，让徽章 / 标签紧跟标题；过长时自身省略 */
+    line-height: 1.3;
     color: var(--fqa-on-primary);
+    text-shadow: 0 1px 1px color-mix(in srgb, #000 22%, transparent);
 }
 .fqa-review-title-icon {
     flex-shrink: 0;
@@ -1832,25 +1850,86 @@ html[data-theme-mode="dark"] .fqa-card.is-frame.is-pinned,
 .fqa-review-title-name {
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     min-width: 0;
-    flex: 1 1 0;
+    flex: 0 1 auto;
 }
 
 .fqa-review-new {
     flex-shrink: 0;
-    font-size: 11px;
-    font-weight: 700;
+    display: inline-flex; align-items: center; gap: 5px;
+    box-sizing: border-box;
+    height: 23px;
+    font-size: 11.5px;
+    font-weight: 600;
     line-height: 1;
-    padding: 5px 10px;
+    padding: 0 9px 0 8px;
     border-radius: var(--fqa-radius-full);
-    background: #fff;
-    color: var(--fqa-primary);
-    letter-spacing: 0.4px;
+    background: color-mix(in srgb, var(--fqa-on-primary) 15%, transparent);
+    border: 1px solid color-mix(in srgb, var(--fqa-on-primary) 16%, transparent);
+    color: var(--fqa-on-primary);
+    letter-spacing: 0.2px;
 }
-/* 卡片状态：背景统一白底，只用文字色区分，避免和头栏底色打架 */
-.fqa-review-new.is-new { color: var(--fqa-primary); }
-.fqa-review-new.is-learning { color: var(--fqa-tertiary); }
-.fqa-review-new.is-relearning { color: var(--fqa-error); }
-.fqa-review-new.is-review { color: var(--fqa-success); }
+/* 状态圆点：颜色区分状态（新卡=前景色 / 学习中=琥珀 / 重学=红 / 复习=绿），文字统一用顶栏前景色 */
+.fqa-review-new::before {
+    content: "";
+    flex: none;
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--fqa-on-primary);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--fqa-on-primary) 24%, transparent);
+}
+.fqa-review-new.is-new { color: var(--fqa-on-primary); }
+.fqa-review-new.is-new::before {
+    background: var(--fqa-on-primary);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--fqa-on-primary) 24%, transparent);
+}
+.fqa-review-new.is-learning { color: var(--fqa-on-primary); }
+.fqa-review-new.is-learning::before {
+    background: #ffd07a;
+    box-shadow: 0 0 0 2px rgba(255, 208, 122, 0.28);
+}
+.fqa-review-new.is-relearning { color: var(--fqa-on-primary); }
+.fqa-review-new.is-relearning::before {
+    background: var(--fqa-error);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--fqa-error) 28%, transparent);
+}
+.fqa-review-new.is-review { color: var(--fqa-on-primary); }
+.fqa-review-new.is-review::before {
+    background: var(--fqa-success);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--fqa-success) 28%, transparent);
+}
+
+/* ============ 顶栏标签组（v30.6.0：闪卡标签从统计条第三行搬到标题区） ============
+   电脑端画在 .fqa-review-tags；手机端仍走统计条 .fqa-stats__tags（见下方 .fqa-mobile-review 规则）。
+   白色实心「贴纸」= --fqa-on-primary 底 + --fqa-primary 字；暗色主题自动变成深底浅蓝字。 */
+.fqa-review-tags {
+    display: inline-flex; align-items: center; gap: 6px;
+    flex: 0 1 auto; min-width: 0; max-width: 42%;
+    overflow: hidden; white-space: nowrap;
+}
+.fqa-review-tags:empty { display: none; }
+.fqa-review-tags .fqa-tag-chip {
+    min-width: 0;
+    height: 26px; padding: 0 10px; gap: 5px;
+    font-size: 12.5px; font-weight: 700;
+    background: var(--fqa-on-primary);
+    border-color: transparent;
+    color: var(--fqa-primary);
+    box-shadow: 0 2px 7px color-mix(in srgb, #000 22%, transparent);
+}
+.fqa-review-tags .fqa-tag-chip svg { width: 12px; height: 12px; }
+.fqa-review-tags .fqa-tag-chip-nm { min-width: 0; }
+/* 笔记标签仍是琥珀语义（暗色底上换亮琥珀，保证可读） */
+.fqa-review-tags .fqa-tag-chip--note { color: #b8620a; }
+html[data-theme-mode="dark"] .fqa-review-tags .fqa-tag-chip--note,
+.b3-theme-dark .fqa-review-tags .fqa-tag-chip--note { color: #ffcf8a; }
+/* 超出 +N：半透描边胶囊，没有点击展开（悬停 title 看全部） */
+.fqa-review-tags .fqa-tag-chip--more {
+    background: color-mix(in srgb, var(--fqa-on-primary) 16%, transparent);
+    border-color: color-mix(in srgb, var(--fqa-on-primary) 26%, transparent);
+    color: var(--fqa-on-primary);
+    box-shadow: none;
+    cursor: default;
+}
 
 /* 旗标色点：只有设置过旗标才显示 */
 .fqa-review-flag {
@@ -1871,20 +1950,42 @@ html[data-theme-mode="dark"] .fqa-card.is-frame.is-pinned,
 }
 
 .fqa-review-progress {
-    font-size: 14px;   /* 原 12px，加大两号 */
-    line-height: 1.2;
+    margin-left: auto;   /* v30.6.0：标题不再撑满剩余空间，进度用自动左距贴住最右 */
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: 0.1px;
     font-variant-numeric: tabular-nums;
-    font-weight: 700;
     flex-shrink: 0;
-    display: inline-flex; align-items: center;
-    height: 32px; box-sizing: border-box;   /* 与右侧按钮组同高（28px 按钮 + 2px×2 内边距） */
+    display: inline-flex; align-items: center; gap: 8px;
+    height: 34px; box-sizing: border-box;
     padding: 0 12px;
-    border-radius: var(--fqa-radius-lg);
-    background: rgba(255, 255, 255, 0.18);  /* 同右侧按钮组的半透明底 */
-    color: var(--fqa-on-primary);           /* 原白底蓝字 → 同款白字 */
-    letter-spacing: 0.2px;
+    border-radius: var(--fqa-radius-full);
+    background: color-mix(in srgb, #0a1c44 20%, transparent);   /* 比头栏深一档的玻璃底，数字更跳 */
+    border: 1px solid color-mix(in srgb, #fff 22%, transparent);
+    color: rgba(255, 255, 255, 0.84);
     white-space: nowrap;
 }
+.fqa-review-progress b {
+    color: #fff; font-weight: 800; font-size: 14.5px;
+}
+.fqa-review-progress .fqa-prog-grp { display: inline-flex; align-items: baseline; gap: 4px; }
+.fqa-review-progress .fqa-prog-grp.fqa-prog-rem b { font-size: 16.5px; }   /* 剩余张数加大一档 */
+.fqa-review-progress .fqa-prog-dv {
+    width: 1px; height: 14px;
+    background: rgba(255, 255, 255, 0.28);
+}
+/* 暗色主题：顶栏底色是浅主色（--fqa-on-primary 变深），进度胶囊换成前景混色，保证对比度 */
+html[data-theme-mode="dark"] .fqa-review-progress,
+.b3-theme-dark .fqa-review-progress {
+    background: color-mix(in srgb, var(--fqa-on-primary) 14%, transparent);
+    border-color: color-mix(in srgb, var(--fqa-on-primary) 20%, transparent);
+    color: color-mix(in srgb, var(--fqa-on-primary) 80%, transparent);
+}
+html[data-theme-mode="dark"] .fqa-review-progress b,
+.b3-theme-dark .fqa-review-progress b { color: var(--fqa-on-primary); }
+html[data-theme-mode="dark"] .fqa-review-progress .fqa-prog-dv,
+.b3-theme-dark .fqa-review-progress .fqa-prog-dv { background: color-mix(in srgb, var(--fqa-on-primary) 26%, transparent); }
 
 .fqa-review-outline-wrap {
     display: flex; align-items: center; flex-shrink: 0;
@@ -1917,10 +2018,20 @@ html[data-theme-mode="dark"] .fqa-card.is-frame.is-pinned,
 }
 /* 按钮 36→28px 后，两端圆角按比例同步收敛（14+14=28，正好不被裁切）。 */
 .fqa-review-head-actions > .fqa-review-nb { border-radius: 14px 8px 8px 14px; }
-.fqa-review-head-actions > .fqa-review-close { border-radius: 8px 14px 14px 8px; }
+/* 弹窗右上角关闭键（页签 / 分屏已隐藏它）：单独一枚玻璃圆形按钮 */
+.fqa-review-head-actions > .fqa-review-close {
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--fqa-on-primary) 15%, transparent);
+    font-size: 13px;
+}
 .fqa-review-nb:hover, .fqa-review-collect:hover, .fqa-review-refresh:hover, .fqa-review-close:hover {
     background: rgba(255, 255, 255, 0.28);
     border-radius: 18px;
+}
+.fqa-review-head-actions > .fqa-review-close:hover {
+    background: color-mix(in srgb, var(--fqa-on-primary) 28%, transparent);
+    border-radius: 50%;
 }
 .fqa-review-nb:active, .fqa-review-collect:active, .fqa-review-refresh:active, .fqa-review-close:active {
     transform: scale(0.88);
@@ -2029,7 +2140,7 @@ html[data-theme-mode="dark"] .fqa-card.is-frame.is-pinned,
    左侧再叠「卡片图标 / #」做第二通道，色弱也能分开。
    空列表时 DOM 为空 → :empty 整行隐藏，不留「暂无标签」占位。 */
 .fqa-stats__tags {
-    display: flex;
+    display: none;   /* v30.6.0：电脑端标签搬到顶栏（.fqa-review-tags），统计条不再有第三行 */
     align-items: center;
     justify-content: center;
     flex-wrap: wrap;
@@ -2037,6 +2148,8 @@ html[data-theme-mode="dark"] .fqa-card.is-frame.is-pinned,
     max-width: 100%;
     margin-top: 4px;
 }
+/* 手机端保持原样：标签仍画在统计条第三行 */
+.fqa-mobile-review .fqa-stats__tags { display: flex; }
 .fqa-stats__tags:empty { display: none !important; }
 .fqa-tag-chip {
     display: inline-flex;

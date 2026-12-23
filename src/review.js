@@ -430,6 +430,7 @@ module.exports = {
                     '<div class="fqa-review-head-main">' +
                         '<span class="fqa-review-title"></span>' +
                         '<span class="fqa-review-new fn__none">新卡</span>' +
+                        '<span class="fqa-review-tags"></span>' +
                         '<span class="fqa-review-flag fn__none"></span>' +
                         '<span class="fqa-review-meta fn__none"></span>' +
                         '<span class="fqa-review-progress"></span>' +
@@ -1482,7 +1483,7 @@ module.exports = {
         }
         var p = el.querySelector(".fqa-review-progress");
         if (p && this._idx < (this._cards ? this._cards.length : 0)) {
-            p.textContent = this._progressText();
+            this._paintProgress(p);
         }
         this._syncOpsRow(el);
         this._syncMobileActs(el);
@@ -1579,6 +1580,35 @@ module.exports = {
             if (forgot) { bits.push("遗忘 " + forgot); }
         }
         return bits.join(" · ");
+    },
+
+    /**
+     * 顶栏进度胶囊的结构化版本（v30.6.0）：数字加粗、剩余数加大，
+     * 已复习 / 剩余 之间用一道细分隔线。手机端该胶囊在隐藏的 head-main 里，行列无影响。
+     */
+    _progressHTML: function () {
+        var rated = (this._session && this._session.rated) || 0;
+        var remain = this._remainingCount();
+        var nNew = this._newRemainingCount();
+        var forgot = (this._session && this._session.forgot) || 0;
+        var mob = isMobile();
+        var dv = '<span class="fqa-prog-dv" aria-hidden="true"></span>';
+        var html =
+            '<span class="fqa-prog-grp">' + (mob ? "已 " : "已复习 ") + '<b>' + rated + '</b></span>' + dv +
+            '<span class="fqa-prog-grp fqa-prog-rem">' + (mob ? "剩 " : "剩余 ") + '<b>' + remain + '</b></span>';
+        if (nNew) {
+            html += dv + '<span class="fqa-prog-grp">新 <b>' + nNew + '</b></span>';
+        }
+        if (forgot) {
+            html += dv + '<span class="fqa-prog-grp">' + (mob ? "忘 " : "遗忘 ") + '<b>' + forgot + '</b></span>';
+        }
+        return html;
+    },
+
+    /** 把进度胶囊画成结构化胶囊（等待重学 / 完成这类纯文字状态仍可直接写 textContent） */
+    _paintProgress: function (el) {
+        if (!el) return;
+        el.innerHTML = this._progressHTML();
     },
 
     _remainingCount: function () {
@@ -3772,6 +3802,8 @@ module.exports = {
         if (s.buriedSiblings) { chips.push('<div class="fqa-done-chip"><b>' + s.buriedSiblings + '</b><span>同源埋藏</span></div>'); }
         dlg.querySelector(".fqa-review-progress").textContent = "完成";
         this._syncCardBadges(dlg, null);
+        // 完成页没有当前卡：顶栏标签一并清空，不留上一张卡的标签
+        this._paintTagRow(dlg.querySelector(".fqa-review-tags"), null);
         var doneEl = dlg.querySelector(".card__block");
         doneEl.innerHTML =
             '<div class="fqa-done">' +
@@ -4087,15 +4119,22 @@ module.exports = {
     },
 
     /**
-     * 统计条第三行：本卡所属标签（手机端与桌面端复习界面都显示；v30.3.0 起 PC 端不再隐藏）。
+     * 本卡所属标签（v30.6.0 起电脑端搬到顶栏）：
+     *   · 电脑端画在顶栏 .fqa-review-tags（标题 + 状态徽章之后、进度胶囊之前）；
+     *   · 手机端保持不变，仍画在统计条第三行 .fqa-stats__tags（CSS 只在手机端显示）。
      * 闪卡标签=主色、笔记标签=琥珀，与 Dock 的「闪卡蓝 / 笔记橙」同一套语义。
      * 异步 + 按 blockID 缓存 60 秒；切卡时先清空再填，避免上一张卡的标签闪留。
      */
     _renderStatsTags: function (card) {
         var el = this._review && (this._review.element || this._review);
-        var host = el ? el.querySelector(".fqa-stats__tags") : null;
-        if (!host || !card) return;
+        if (!el || !card) return;
         var self = this;
+        var hosts = [];
+        var headHost = el.querySelector(".fqa-review-tags");
+        var statsHost = el.querySelector(".fqa-stats__tags");
+        if (headHost) hosts.push(headHost);
+        if (statsHost) hosts.push(statsHost);
+        if (!hosts.length) return;
         var now = Date.now();
         if (now - (this._tagRowAt || 0) > 60000) {
             this._tagRowCache = {};
@@ -4106,23 +4145,27 @@ module.exports = {
         }
         var key = card.blockID || card.cardID || "";
         if (this._tagRowCache[key]) {
-            this._paintTagRow(host, this._tagRowCache[key]);
+            hosts.forEach(function (h) { self._paintTagRow(h, self._tagRowCache[key]); });
             return;
         }
-        this._paintTagRow(host, null);
+        hosts.forEach(function (h) { self._paintTagRow(h, null); });
         this._cardTags(card).then(function (list) {
             self._tagRowCache[key] = list;
             var cur = self._cards && self._cards[self._idx];
             if (!cur || (cur.blockID || cur.cardID || "") !== key) return;
             var box = self._review && (self._review.element || self._review);
-            box = box ? box.querySelector(".fqa-stats__tags") : null;
-            if (box) { self._paintTagRow(box, list); }
+            if (!box) return;
+            [".fqa-review-tags", ".fqa-stats__tags"].forEach(function (sel) {
+                var h = box.querySelector(sel);
+                if (h) { self._paintTagRow(h, list); }
+            });
         }).catch(function () { /* 失败就空着，不挡复习 */ });
     },
 
     /**
-     * 画标签行。超过 3 枚收成 +N（实测 267 张卡最多 3 枚，纯兜底），点 +N 展开。
-     * 空列表 → innerHTML 清空，CSS :empty 直接隐藏整行，不留占位。
+     * 画标签胶囊：顶栏最多 2 枚（超出收成 +N，悬停看全部，不展开）；
+     * 手机端统计条最多 3 枚，点 +N 展开。
+     * 空列表 → innerHTML 清空，CSS :empty 直接隐藏，不留占位。
      */
     _paintTagRow: function (host, list, showAll) {
         if (!host) return;
@@ -4131,7 +4174,8 @@ module.exports = {
             host.removeAttribute("title");
             return;
         }
-        var LIMIT = 3;
+        var isHead = !!(host.classList && host.classList.contains("fqa-review-tags"));
+        var LIMIT = isHead ? 2 : 3;
         var shown = (showAll || list.length <= LIMIT) ? list : list.slice(0, LIMIT);
         var rest = list.length - shown.length;
         var cardIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.4" y="6" width="17.2" height="12" rx="2.6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3.4 10.2h17.2" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
@@ -4147,9 +4191,9 @@ module.exports = {
             html += '<span class="fqa-tag-chip fqa-tag-chip--more">+' + rest + '</span>';
         }
         host.innerHTML = html;
-        // 悬停看全部（名字多的卡不至于只能看到前 3 个）
+        // 悬停看全部（名字多的卡不至于只能看到前 2 / 3 个）
         host.title = list.map(function (t) { return t.name; }).join(" · ");
-        if (rest > 0) {
+        if (rest > 0 && !isHead) {
             var more = host.querySelector(".fqa-tag-chip--more");
             if (more) {
                 var self = this;
@@ -4454,7 +4498,7 @@ module.exports = {
             this._showCardLoading();
         }
 
-        dlg.querySelector(".fqa-review-progress").textContent = this._progressText();
+        this._paintProgress(dlg.querySelector(".fqa-review-progress"));
         this._syncCardBadges(dlg, card);
         var statsBar = dlg.querySelector(".fqa-stats");
         if (statsBar) { statsBar.classList.remove("fn__none"); }
@@ -4535,7 +4579,7 @@ module.exports = {
         var self = this;
         if (!card || !dlg) return;
 
-        dlg.querySelector(".fqa-review-progress").textContent = this._progressText();
+        this._paintProgress(dlg.querySelector(".fqa-review-progress"));
         this._syncCardBadges(dlg, card);
         var statsBar = dlg.querySelector(".fqa-stats");
         if (statsBar) { statsBar.classList.remove("fn__none"); }
