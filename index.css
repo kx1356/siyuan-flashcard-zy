@@ -2657,14 +2657,13 @@ span.fqa-cloze-hide::before {
 .fqa-reveal-row .fqa-btn-prev { min-width: 140px; }
 .fqa-reveal-row .fqa-btn-skip { min-width: 84px; }
 .fqa-actions-before .fqa-tool-row { width: auto; margin-left: 143px; margin-right: 87px; }
-/* ============ 复习面板分屏最小宽度（v30.6.2） ============
-   实测（见宽度矩阵）：< 190px 头栏进度胶囊开始溢出；300px 是舒适下限——
-   顶栏进度宽松、操作条 2 行、统计条 2 行、未揭晓底栏三键一行、已揭晓评分 2×2 网格。
-   开着复习页签的分屏列（.layout__center 里含 .fqa-tab-container）不再允许拖到 300px 以下。
+/* ============ 复习面板分屏最小宽度（v30.6.3，试用 800px） ============
+   开着复习页签的分屏列（.layout__center 里含 .fqa-tab-container）最小宽度抬高到 800px：
+   顶栏标题 / 标签 / 进度、操作条、统计条、底栏全部保持舒展的完整桌面布局。
    窗口本身不够宽时按「所在布局宽 - 156px」退让（留相邻文档列思源自带的 148px 下限），
    最低保留思源自带的 148px，不制造横向溢出。:has 在关闭页签后自动失效，无需清理。 */
 .layout__center:has(.fqa-tab-container) {
-    min-width: clamp(148px, calc(100% - 156px), 300px);
+    min-width: clamp(148px, calc(100% - 156px), 800px);
 }
 
 /* 面板被挤窄时自动退让（容器 = 工具/答案区实际宽度，跟分屏宽度实时联动）：
