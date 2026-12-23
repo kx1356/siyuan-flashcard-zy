@@ -2337,8 +2337,9 @@ span.fqa-cloze-hide::before {
 .fqa-actions-after {
     display: flex; flex-direction: column; align-items: stretch; gap: 8px;
 }
-/* 答案未显示区作容器：面板被分屏挤窄时（见文件下方 @container fqa-actions）按它自己的实际宽度切换 */
-.fqa-actions-before {
+/* 答案未显示区 / 已显示区都作容器：面板被分屏挤窄时（见文件下方 @container fqa-actions）按它自己的实际宽度切换 */
+.fqa-actions-before,
+.fqa-actions-after {
     container-type: inline-size;
     container-name: fqa-actions;
 }
@@ -2646,7 +2647,11 @@ span.fqa-cloze-hide::before {
 .fqa-actions-before .fqa-tool-row { width: auto; margin-left: 143px; margin-right: 87px; }
 /* 面板被挤窄时自动退让（容器 = 工具/答案区实际宽度，跟分屏宽度实时联动）：
    ① < 520px：顶部三枚每枚不足 95px、很快放不下「图标 + 文字」→ 取消左右让位，三等分撑满整行、与下方对齐；
-   ② < 440px：上一步 / 跳过 同步收窄（140→112 / 84→72），别把「显示答案」挤坏。 */
+   ② < 440px：上一步 / 跳过 同步收窄（140→112 / 84→72），别把「显示答案」挤坏；
+   ③ < 360px（v30.6.1）：三键改为按比例伸缩——上一步 / 跳过放弃固定最小宽、可继续缩，
+      左右内边距与字号降一档，「显示答案」拿最大份额（避免硬最小宽把「跳过」顶出右边界）；
+   ④ < 260px（v30.6.1）：一行再也排不下时改两行——「显示答案」满宽独占第一行（主操作），
+      「← 上一步」「跳过」各占一半排第二行，文字不再被压扁、按钮不会被裁切。 */
 @container fqa-actions (max-width: 519px) {
     .fqa-actions-before .fqa-tool-row { width: 100%; margin-left: 0; margin-right: 0; }
 }
@@ -2662,6 +2667,70 @@ span.fqa-cloze-hide::before {
 }
 .fqa-actions-before .fqa-btn-reveal { width: 100%; border-radius: var(--fqa-radius-md); }
 .fqa-actions-before .fqa-btn-reveal:hover { border-radius: 24px; }
+@container fqa-actions (max-width: 359px) {
+    .fqa-reveal-row .fqa-btn-prev,
+    .fqa-reveal-row .fqa-btn-skip {
+        flex: 0.86 1 0;
+        min-width: 0;
+        padding: 0 6px;
+        font-size: 12.5px;
+    }
+    .fqa-reveal-row .fqa-btn-skip { flex-grow: 0.64; }
+    .fqa-actions-before .fqa-reveal-row .fqa-btn-reveal {
+        flex: 1.5 1 0;
+        padding: 8px 8px;
+        font-size: 14px;
+    }
+}
+@container fqa-actions (max-width: 259px) {
+    .fqa-actions-before .fqa-reveal-row {
+        flex-wrap: wrap;
+        gap: 3px;
+    }
+    .fqa-actions-before .fqa-reveal-row .fqa-btn-reveal {
+        order: -1;
+        flex: 1 1 100%;
+        width: 100%;
+    }
+    .fqa-reveal-row .fqa-btn-prev,
+    .fqa-reveal-row .fqa-btn-skip {
+        flex: 1 1 0;
+        min-width: 0;
+    }
+}
+/* 已提示答案后同样退让（v30.6.1）：
+   ① < 360px：评分行 6 枚挤一行会把四档压成竖条 → 四档改 2×2 网格（每格半宽、两行文字舒展），
+      「← 上一步」「跳过」挪到网格下方并排、各占半宽；
+   ② < 260px：工具行 4 枚收起图标、内边距与字号降一档，文字不被压扁。 */
+@container fqa-actions (max-width: 359px) {
+    /* :not(.fqa-mobile-review *) —— 手机全屏复习的评分排法另有规则（.fqa-mobile-review 下），这里只改电脑分屏 / 页签 */
+    .fqa-actions-after:not(.fqa-mobile-review *) .fqa-rate-row {
+        flex-wrap: wrap;
+        gap: 3px;
+    }
+    .fqa-actions-after:not(.fqa-mobile-review *) .fqa-rate-row .fqa-rate {
+        flex: 1 1 calc(50% - 2px);
+        min-height: 46px;
+        border-radius: 12px;
+    }
+    .fqa-actions-after:not(.fqa-mobile-review *) .fqa-rate-row .fqa-btn-prev,
+    .fqa-actions-after:not(.fqa-mobile-review *) .fqa-rate-row .fqa-btn-skip {
+        flex: 1 1 calc(50% - 2px);
+        order: 9;
+        height: 34px;
+        justify-content: center;
+        font-size: 12.5px;
+        border-radius: 999px;
+    }
+}
+@container fqa-actions (max-width: 259px) {
+    .fqa-actions-after:not(.fqa-mobile-review *) .fqa-tool-row .fqa-mini {
+        padding: 0 4px;
+        font-size: 12.5px;
+        gap: 3px;
+    }
+    .fqa-actions-after:not(.fqa-mobile-review *) .fqa-tool-row .fqa-mini svg { display: none; }
+}
 
 /* 完成页「结束」——主色实心，与左侧「← 撤销上一步」拼成一对（左圆右圆、悬停回弹成胶囊） */
 .fqa-actions-before .fqa-btn-finish {
