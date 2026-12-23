@@ -2657,13 +2657,19 @@ span.fqa-cloze-hide::before {
 .fqa-reveal-row .fqa-btn-prev { min-width: 140px; }
 .fqa-reveal-row .fqa-btn-skip { min-width: 84px; }
 .fqa-actions-before .fqa-tool-row { width: auto; margin-left: 143px; margin-right: 87px; }
-/* ============ 复习面板分屏最小宽度（v30.6.3，试用 800px） ============
-   开着复习页签的分屏列（.layout__center 里含 .fqa-tab-container）最小宽度抬高到 800px：
-   顶栏标题 / 标签 / 进度、操作条、统计条、底栏全部保持舒展的完整桌面布局。
-   窗口本身不够宽时按「所在布局宽 - 156px」退让（留相邻文档列思源自带的 148px 下限），
-   最低保留思源自带的 148px，不制造横向溢出。:has 在关闭页签后自动失效，无需清理。 */
-.layout__center:has(.fqa-tab-container) {
-    min-width: clamp(148px, calc(100% - 156px), 800px);
+/* ============ 复习面板分屏最小宽度（v30.6.4） ============
+   思源的分屏列是 .layout__center（整块中间区，type=center 的 Layout）的直接子元素 Wnd：
+   `<div class="fn__flex-1 fn__flex">`（列），里面才是 `[data-type=wnd]` 与页签内容。
+   （v30.6.3 错写成 .layout__center 本身，导致只约束了整块中间区，列照样能拖窄。）
+   开着复习页签的列（:has(.fqa-tab-container)）最小宽 800px（试用）：拖到 800px 止步，
+   顶栏标题 / 标签 / 进度、操作条、统计条、底栏全程单行完整桌面布局。
+   窗口本身不够宽时按「所在中间区宽 - 156px」退让（给相邻文档列留思源自带的 148px 下限），
+   最低保留思源自带的 148px，不制造横向溢出。:has 在关闭页签后自动失效，无需清理。
+   ⚠️ 必须带 !important：思源拖拽 / 调整布局结束时会调 Ht()，给每列写内联 `style.minWidth="8px"`
+   （源码 main.js：`oe.element.style.minWidth="8px"`），内联样式会压过普通 CSS 规则；
+   只有 `!important` 能压回内联的 8px，否则拖一下又被打回原形。 */
+.layout__center > div:has(.fqa-tab-container) {
+    min-width: clamp(148px, calc(100% - 156px), 800px) !important;
 }
 
 /* 面板被挤窄时自动退让（容器 = 工具/答案区实际宽度，跟分屏宽度实时联动）：
