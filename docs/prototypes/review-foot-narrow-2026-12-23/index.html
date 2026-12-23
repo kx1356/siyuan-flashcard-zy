@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>窄面板时顶部三枚自动撑满 · 效果图</title>
+<style>
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: #F3F5FB; color: #1c1b1f;
+  font-family: "Segoe UI", "Microsoft YaHei", -apple-system, sans-serif;
+  padding: 28px 24px 48px;
+}
+.page { width: 1180px; margin: 0 auto; }
+.page-head { margin: 0 0 18px 4px; }
+.page-head h1 { margin: 0 0 6px; font-size: 21px; font-weight: 700; letter-spacing: .2px; }
+.page-head p { margin: 0; font-size: 13px; line-height: 1.7; color: #5a5f6b; }
+.page-head b { color: #375590; }
+.page-head code { font-family: Consolas, monospace; font-size: 12px; background: #E9EEF8; border-radius: 4px; padding: 1px 5px; color: #375590; }
+
+.panel-cap { margin: 0 0 6px 2px; font-size: 12px; font-weight: 600; color: #5a5f6b; }
+.panel-cap span { font-weight: 400; color: #8a8f9b; }
+
+/* ====== 模拟思源复习页底部（与插件同样的 DOM 结构与样式） ====== */
+.dialog {
+  background: #fff; border-radius: 18px;
+  padding: 12px 4px 1px;
+  box-shadow: 0 1px 2px rgba(28,27,31,.08), 0 2px 10px rgba(28,27,31,.06);
+  width: calc(var(--w, 752px) + 26px);   /* 两侧 4 + 9 */
+}
+.foot {
+  margin: 0 4px 12px;
+  padding: 12px 9px 14px;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(28,27,31,.08), 0 1px 3px rgba(28,27,31,.06);
+}
+/* 容器 = 工具/答案区实际宽度（= 内容宽 W） */
+.actions {
+  container-type: inline-size;
+  container-name: fqa-actions;
+  display: flex; flex-direction: column; align-items: stretch; gap: 8px;
+}
+
+.row { display: flex; gap: 3px; width: 100%; }
+
+.mini {
+  flex: 0 0 auto;
+  height: 38px;
+  display: inline-flex; align-items: center; justify-content: center;
+  gap: 5px;
+  padding: 0 8px;
+  border: none; border-radius: 8px;
+  background: #D5DEF0; color: #1c1b1f;
+  font-family: inherit; font-size: 13px; font-weight: 600; line-height: 1;
+  white-space: nowrap;
+}
+.mini.nav { background: #BBCAE7; color: #375590; }
+.mini svg { flex: 0 0 auto; }
+.row > .mini:first-child { border-radius: 19px 8px 8px 19px; }
+.row > .mini:last-child  { border-radius: 8px 19px 19px 8px; }
+
+/* ---- 顶部三枚：默认与「显示答案」等长、左右对齐 ---- */
+.row.tools { width: auto; margin-left: 143px; margin-right: 87px; }
+.row.tools > .mini { flex: 1 1 0; min-width: 0; }
+
+/* ---- 答案行：上一步 / 跳过 与显示答案同高（52），各加宽一倍 ---- */
+.row.reveal-row .mini { height: 52px; }
+.row.reveal-row .btn-prev { min-width: 140px; }
+.row.reveal-row .btn-skip { min-width: 84px; }
+
+.reveal {
+  flex: 1 1 auto; min-width: 0;
+  height: 52px;
+  display: flex; align-items: center; justify-content: center;
+  padding: 8px 32px;
+  border: none; border-radius: 16px;
+  background: #426BBC; color: #fff;
+  font-family: inherit; font-size: 14px; font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(28,27,31,.1), 0 1px 2px rgba(28,27,31,.08);
+}
+
+/* ---- 两档自动退让（容器查询，随分屏宽度实时切换）---- */
+/* ① < 520：取消左右让位，顶部三枚三等分撑满整行、与下方对齐 */
+@container fqa-actions (max-width: 519px) {
+  .row.tools { width: 100%; margin-left: 0; margin-right: 0; }
+}
+/* ② < 440：上一步 / 跳过 同步收窄，免得把「显示答案」挤坏 */
+@container fqa-actions (max-width: 439px) {
+  .row.reveal-row .btn-prev { min-width: 112px; }
+  .row.reveal-row .btn-skip { min-width: 72px; }
+}
+
+/* ---- 改前（复现你截图里的挤压）---- */
+.old .actions { container-type: normal; container-name: none; }
+.old .row.tools { width: auto; margin-left: 143px; margin-right: 87px; }
+
+/* ====== 交互区 ====== */
+.stage {
+  display: flex; gap: 26px; align-items: flex-end;
+  padding: 14px 16px 18px;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(28,27,31,.08), 0 2px 10px rgba(28,27,31,.06);
+  margin-bottom: 26px;
+}
+.controls { flex: 0 0 300px; }
+.controls h3 { margin: 0 0 4px; font-size: 14px; font-weight: 700; }
+.controls p { margin: 0 0 12px; font-size: 12px; line-height: 1.6; color: #6b7180; }
+.controls input[type="range"] { width: 100%; }
+.readout { margin-top: 12px; font-size: 12.5px; line-height: 1.9; color: #3c4250; }
+.readout b { font-variant-numeric: tabular-nums; }
+.badge { display: inline-block; font-size: 11.5px; font-weight: 700; padding: 2px 9px; border-radius: 999px; }
+.badge.aligned { background: #D5DEF0; color: #375590; }
+.badge.full { background: #426BBC; color: #fff; }
+.badge.tight { background: #2E7D4F; color: #fff; }
+
+.presets { display: flex; gap: 30px; align-items: flex-start; flex-wrap: wrap; }
+
+.notes { margin: 14px 4px 0; font-size: 12.5px; line-height: 1.75; color: #5a5f6b; }
+.notes b { color: #375590; }
+.notes code { font-family: Consolas, monospace; font-size: 11.5px; background: #E9EEF8; border-radius: 4px; padding: 1px 5px; color: #375590; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="page-head">
+    <h1>面板变窄时，顶部三枚按钮自动撑满对齐下方（两档）</h1>
+    <p>实测最小内容宽：稍后学 <b>55</b> · 埋藏 <b>60</b> · 标签 <b>60</b>（三枚需 181 + 间距 6 = 187px）；上一步 71.6 · 跳过 42 · 显示答案 120。<br>
+    按你的要求分两档：<b>① 内容宽 &lt; 520</b> 顶部三枚就取消左右让位、三等分撑满整行对齐下方；<b>② 内容宽 &lt; 440</b>（原先那档，先留着）再把上一步 / 跳过 收成 112 / 72。</p>
+  </div>
+
+  <!-- ====== 交互拖动 ====== -->
+  <div class="stage">
+    <div class="controls">
+      <h3>拖动试宽度</h3>
+      <p>拖动滑块改面板内容宽（320 ~ 760px），看它自动切换：</p>
+      <input type="range" id="wRange" min="320" max="760" step="1" value="500">
+      <div class="readout">
+        面板内容宽：<b id="rW">500</b> px<br>
+        顶部模式：<span id="rBadge" class="badge full">撑满整行</span><br>
+        顶部每枚：<b id="rTop">—</b> px（需 ≥ 60）<br>
+        上一步 / 显示答案 / 跳过：<b id="rBottom">—</b>
+      </div>
+    </div>
+    <div id="liveHost"></div>
+  </div>
+
+  <!-- ====== 静态对照 ====== -->
+  <div class="presets">
+    <div class="preset">
+      <p class="panel-cap">改前 · 内容宽 349（你截图的情形）<span>顶部每枚只有 40px，文字溢出</span></p>
+      <div class="dialog old" style="--w:349px">
+        <div class="foot">
+          <div class="actions">
+            <div class="row tools">
+              <button class="mini nav">稍后学</button>
+              <button class="mini"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M20.7 14.3A8.6 8.6 0 0 1 9.7 3.3 8.6 8.6 0 1 0 20.7 14.3z"/></svg><span>埋藏</span></button>
+              <button class="mini"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M4 5.5A1.5 1.5 0 0 1 5.5 4h5.1c.4 0 .78.16 1.06.44l8.1 8.1c.6.6.6 1.55 0 2.15l-5.07 5.07a1.52 1.52 0 0 1-2.15 0l-8.1-8.1A1.5 1.5 0 0 1 4 10.6V5.5z"/><circle cx="8.1" cy="8.1" r="1.35" fill="currentColor"/></svg><span>标签</span></button>
+            </div>
+            <div class="row reveal-row">
+              <button class="mini nav btn-prev">← 上一步</button>
+              <button class="reveal">显示答案</button>
+              <button class="mini nav btn-skip">跳过</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="preset">
+      <p class="panel-cap">第②档 · 内容宽 349 <span>顶部每枚 114 撑满；上一步 112 / 显示答案 159 / 跳过 72</span></p>
+      <div class="dialog" style="--w:349px">
+        <div class="foot">
+          <div class="actions">
+            <div class="row tools">
+              <button class="mini nav">稍后学</button>
+              <button class="mini"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M20.7 14.3A8.6 8.6 0 0 1 9.7 3.3 8.6 8.6 0 1 0 20.7 14.3z"/></svg><span>埋藏</span></button>
+              <button class="mini"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M4 5.5A1.5 1.5 0 0 1 5.5 4h5.1c.4 0 .78.16 1.06.44l8.1 8.1c.6.6.6 1.55 0 2.15l-5.07 5.07a1.52 1.52 0 0 1-2.15 0l-8.1-8.1A1.5 1.5 0 0 1 4 10.6V5.5z"/><circle cx="8.1" cy="8.1" r="1.35" fill="currentColor"/></svg><span>标签</span></button>
+            </div>
+            <div class="row reveal-row">
+              <button class="mini nav btn-prev">← 上一步</button>
+              <button class="reveal">显示答案</button>
+              <button class="mini nav btn-skip">跳过</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="preset">
+      <p class="panel-cap">第①档 · 内容宽 500 <span>顶部每枚 165 撑满；上一步 140 / 显示答案 270 / 跳过 84</span></p>
+      <div class="dialog" style="--w:500px">
+        <div class="foot">
+          <div class="actions">
+            <div class="row tools">
+              <button class="mini nav">稍后学</button>
+              <button class="mini"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M20.7 14.3A8.6 8.6 0 0 1 9.7 3.3 8.6 8.6 0 1 0 20.7 14.3z"/></svg><span>埋藏</span></button>
+              <button class="mini"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M4 5.5A1.5 1.5 0 0 1 5.5 4h5.1c.4 0 .78.16 1.06.44l8.1 8.1c.6.6.6 1.55 0 2.15l-5.07 5.07a1.52 1.52 0 0 1-2.15 0l-8.1-8.1A1.5 1.5 0 0 1 4 10.6V5.5z"/><circle cx="8.1" cy="8.1" r="1.35" fill="currentColor"/></svg><span>标签</span></button>
+            </div>
+            <div class="row reveal-row">
+              <button class="mini nav btn-prev">← 上一步</button>
+              <button class="reveal">显示答案</button>
+              <button class="mini nav btn-skip">跳过</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="presets" style="margin-top:26px">
+    <div class="preset">
+      <p class="panel-cap">宽面板 · 内容宽 752（不变）<span>顶部 522 对齐显示答案；上一步 140 / 显示答案 522 / 跳过 84</span></p>
+      <div class="dialog" style="--w:752px">
+        <div class="foot">
+          <div class="actions">
+            <div class="row tools">
+              <button class="mini nav">稍后学</button>
+              <button class="mini"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M20.7 14.3A8.6 8.6 0 0 1 9.7 3.3 8.6 8.6 0 1 0 20.7 14.3z"/></svg><span>埋藏</span></button>
+              <button class="mini"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M4 5.5A1.5 1.5 0 0 1 5.5 4h5.1c.4 0 .78.16 1.06.44l8.1 8.1c.6.6.6 1.55 0 2.15l-5.07 5.07a1.52 1.52 0 0 1-2.15 0l-8.1-8.1A1.5 1.5 0 0 1 4 10.6V5.5z"/><circle cx="8.1" cy="8.1" r="1.35" fill="currentColor"/></svg><span>标签</span></button>
+            </div>
+            <div class="row reveal-row">
+              <button class="mini nav btn-prev">← 上一步</button>
+              <button class="reveal">显示答案</button>
+              <button class="mini nav btn-skip">跳过</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="notes">
+    <b>三档一览</b>：≥520 对齐显示答案（上一步 140 / 跳过 84）→ <b>440~519 顶部撑满</b>（底部不变：140 / 84）→ &lt;440 顶部撑满 + 上一步 112 / 跳过 72。<br>
+    实现：CSS 容器查询 <code>@container fqa-actions (max-width: 519px)</code> 与 <code>(max-width: 439px)</code> 挂在工具/答案区自身宽度上，分屏拖动实时切换，不用 JS；手机全屏复习本来三键等分等高，不受影响。
+  </div>
+
+</div>
+
+<script>
+  var GAP = 3;
+  function footHTML() {
+    return '' +
+      '<div class="foot">' +
+        '<div class="actions">' +
+          '<div class="row tools">' +
+            '<button class="mini nav">稍后学</button>' +
+            '<button class="mini"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M20.7 14.3A8.6 8.6 0 0 1 9.7 3.3 8.6 8.6 0 1 0 20.7 14.3z"/></svg><span>埋藏</span></button>' +
+            '<button class="mini"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M4 5.5A1.5 1.5 0 0 1 5.5 4h5.1c.4 0 .78.16 1.06.44l8.1 8.1c.6.6.6 1.55 0 2.15l-5.07 5.07a1.52 1.52 0 0 1-2.15 0l-8.1-8.1A1.5 1.5 0 0 1 4 10.6V5.5z"/><circle cx="8.1" cy="8.1" r="1.35" fill="currentColor"/></svg><span>标签</span></button>' +
+          '</div>' +
+          '<div class="row reveal-row">' +
+            '<button class="mini nav btn-prev">← 上一步</button>' +
+            '<button class="reveal">显示答案</button>' +
+            '<button class="mini nav btn-skip">跳过</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+  }
+
+  var host = document.getElementById('liveHost');
+  var dlg = document.createElement('div');
+  dlg.className = 'dialog';
+  dlg.innerHTML = footHTML();
+  host.appendChild(dlg);
+
+  var range = document.getElementById('wRange');
+  function apply() {
+    var w = parseInt(range.value, 10);
+    dlg.style.setProperty('--w', w + 'px');
+    var tier = w < 440 ? 2 : (w < 520 ? 1 : 0);
+    var prev = tier === 2 ? 112 : 140;
+    var skip = tier === 2 ? 72 : 84;
+    var topEach = tier === 0 ? (w - 140 - 84 - 2 * GAP) / 3 : (w - 2 * GAP) / 3;
+    var reveal = w - prev - skip - 2 * GAP;
+    document.getElementById('rW').textContent = w;
+    document.getElementById('rTop').textContent = topEach.toFixed(0);
+    document.getElementById('rBottom').textContent = prev + ' / ' + reveal + ' / ' + skip;
+    var b = document.getElementById('rBadge');
+    if (tier === 0) { b.textContent = '与显示答案对齐'; b.className = 'badge aligned'; }
+    else if (tier === 1) { b.textContent = '撑满整行（底部不变）'; b.className = 'badge full'; }
+    else { b.textContent = '撑满整行 + 底部收窄'; b.className = 'badge tight'; }
+  }
+  range.addEventListener('input', apply);
+  apply();
+</script>
+</body>
+</html>

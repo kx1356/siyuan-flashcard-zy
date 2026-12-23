@@ -2224,6 +2224,11 @@ span.fqa-cloze-hide::before {
 .fqa-actions-after {
     display: flex; flex-direction: column; align-items: stretch; gap: 8px;
 }
+/* 答案未显示区作容器：面板被分屏挤窄时（见文件下方 @container fqa-actions）按它自己的实际宽度切换 */
+.fqa-actions-before {
+    container-type: inline-size;
+    container-name: fqa-actions;
+}
 
 /* 底部工具行：与评分行同宽的一行小号「块状」按钮
    （上一步 / 稍后学 / 埋藏 / 标签，答案后追加 点评） */
@@ -2526,6 +2531,16 @@ span.fqa-cloze-hide::before {
 .fqa-reveal-row .fqa-btn-prev { min-width: 140px; }
 .fqa-reveal-row .fqa-btn-skip { min-width: 84px; }
 .fqa-actions-before .fqa-tool-row { width: auto; margin-left: 143px; margin-right: 87px; }
+/* 面板被挤窄时自动退让（容器 = 工具/答案区实际宽度，跟分屏宽度实时联动）：
+   ① < 520px：顶部三枚每枚不足 95px、很快放不下「图标 + 文字」→ 取消左右让位，三等分撑满整行、与下方对齐；
+   ② < 440px：上一步 / 跳过 同步收窄（140→112 / 84→72），别把「显示答案」挤坏。 */
+@container fqa-actions (max-width: 519px) {
+    .fqa-actions-before .fqa-tool-row { width: 100%; margin-left: 0; margin-right: 0; }
+}
+@container fqa-actions (max-width: 439px) {
+    .fqa-reveal-row .fqa-btn-prev { min-width: 112px; }
+    .fqa-reveal-row .fqa-btn-skip { min-width: 72px; }
+}
 .fqa-actions-before .fqa-reveal-row .fqa-btn-reveal {
     flex: 1 1 auto;
     width: auto;
@@ -2746,11 +2761,8 @@ span.fqa-cloze-hide::before {
         height: 56px;
     }
     .fqa-actions-before .fqa-btn-reveal { border-radius: var(--fqa-radius-md); }
-    /* 窄屏（非手机全屏面板）：上一步 / 跳过 与「显示答案」同高（56），宽度放大并等比收窄，顶部三枚仍对齐显示答案 */
+    /* 窄屏时「显示答案」高 56，上一步 / 跳过 跟着同高（宽度收窄交给上方 @container fqa-actions 两档规则） */
     .fqa-reveal-row .fqa-mini { height: 56px; }
-    .fqa-reveal-row .fqa-btn-prev { min-width: 112px; }
-    .fqa-reveal-row .fqa-btn-skip { min-width: 72px; }
-    .fqa-actions-before .fqa-tool-row { margin-left: 115px; margin-right: 75px; }
 
     /* 已显示答案：工具行 + 四档评分，两行同宽 */
     .fqa-rate-row {
