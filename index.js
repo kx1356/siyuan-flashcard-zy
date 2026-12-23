@@ -2638,7 +2638,7 @@ module.exports = {
                                     '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M20.7 14.3A8.6 8.6 0 0 1 9.7 3.3 8.6 8.6 0 1 0 20.7 14.3z"/></svg>' +
                                     '<span>明天再学</span>' +
                                 '</button>' +
-                                '<button class="fqa-mini fqa-mini-nav fqa-btn-later" title="稍后学（把这张卡放到本轮最后）">稍后学</button>' +
+                                '<button class="fqa-mini fqa-mini-nav fqa-btn-later" title="放到最后（把这张卡放到本轮最后）">放到最后</button>' +
                                 '<button class="fqa-mini fqa-tool-tag" title="标签 - 闪卡">' +
                                     '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M4 5.5A1.5 1.5 0 0 1 5.5 4h5.1c.4 0 .78.16 1.06.44l8.1 8.1c.6.6.6 1.55 0 2.15l-5.07 5.07a1.52 1.52 0 0 1-2.15 0l-8.1-8.1A1.5 1.5 0 0 1 4 10.6V5.5z"/><circle cx="8.1" cy="8.1" r="1.35" fill="currentColor"/></svg>' +
                                     '<span>标签</span>' +
@@ -2665,7 +2665,7 @@ module.exports = {
                                     '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M20.7 14.3A8.6 8.6 0 0 1 9.7 3.3 8.6 8.6 0 1 0 20.7 14.3z"/></svg>' +
                                     '<span>明天再学</span>' +
                                 '</button>' +
-                                '<button class="fqa-mini fqa-mini-nav fqa-btn-later" title="稍后学（把这张卡放到本轮最后）">稍后学</button>' +
+                                '<button class="fqa-mini fqa-mini-nav fqa-btn-later" title="放到最后（把这张卡放到本轮最后）">放到最后</button>' +
                                 '<button class="fqa-mini fqa-tool-tag" title="标签 - 闪卡">' +
                                     '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M4 5.5A1.5 1.5 0 0 1 5.5 4h5.1c.4 0 .78.16 1.06.44l8.1 8.1c.6.6.6 1.55 0 2.15l-5.07 5.07a1.52 1.52 0 0 1-2.15 0l-8.1-8.1A1.5 1.5 0 0 1 4 10.6V5.5z"/><circle cx="8.1" cy="8.1" r="1.35" fill="currentColor"/></svg>' +
                                     '<span>标签</span>' +
@@ -3867,7 +3867,7 @@ module.exports = {
 
     /**
      * 底部工具行：与评分行同宽的一行小号「块状」按钮
-     *   ① 答案未显示 → 明天再学 / 稍后学 / 标签；下一行是「上一步 | 显示答案 | 本轮跳过」，三个按钮不换行；
+     *   ① 答案未显示 → 明天再学 / 放到最后 / 标签；下一行是「上一步 | 显示答案 | 本轮跳过」，三个按钮不换行；
      *   ② 答案已显示 → 工具行再追加「点评」；最底下一行左端是「上一步」，右端是「本轮跳过」，中间四档评分。
      * 手机揭晓后「上一步」「本轮跳过」改到工具行两端，评分行只留四档。
      * 明天再学 / 标签 / 点评仅 V2 卡出现；完成页（card = null）工具行与「显示答案」收起，
@@ -4209,7 +4209,7 @@ module.exports = {
         this._renderCard();
     },
 
-    /** 稍后学：只调整本轮出场顺序，不评分、不改排期 */
+    /** 放到最后（原「稍后学」）：只调整本轮出场顺序，不评分、不改排期 */
     _studyLater: function () {
         this._clearAutoRate();
         if (this._rateBusy) return;
@@ -6129,7 +6129,7 @@ module.exports = {
         }
     },
 
-    /** 键盘快捷键（PC）：空格/回车显示答案，已显示时按检查结果或「良好」；1-4 评分；0/x 稍后学；p/q 上一步 */
+    /** 键盘快捷键（PC）：空格/回车显示答案，已显示时按检查结果或「良好」；1-4 评分；0/x 放到最后；p/q 上一步 */
 
     _bindKeys: function () {
         if (isMobile()) return;

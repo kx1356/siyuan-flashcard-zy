@@ -1636,8 +1636,8 @@ html[data-theme-mode="dark"] .fqa-card.is-frame.is-pinned,
 .fqa-mobile-review .fqa-actions-after .fqa-tool-row > .fqa-mini:hover { border-radius: 12px; }
 .fqa-mobile-review .fqa-tool-row .fqa-mini svg { display: none; }
 .fqa-mobile-review .fqa-tool-row .fqa-mini { gap: 0; }
-/* 手机揭晓后的工具行有 6 枚（上一步 / 明天再学 / 稍后学 / 标签 / 点评 / 本轮跳过）：
-   按内容分配宽度，避免「明天再学」「本轮跳过」这种 4 字按钮被压得溢出 */
+/* 手机揭晓后的工具行有 6 枚（上一步 / 明天再学 / 放到最后 / 标签 / 点评 / 本轮跳过）：
+   按内容分配宽度，避免 4 字按钮被压得溢出 */
 .fqa-mobile-review .fqa-actions-after .fqa-tool-row > .fqa-mini:not(.fqa-m-only) { flex: 1 1 auto; }
 .fqa-mobile-review .fqa-reveal-row .fqa-btn-prev,
 .fqa-mobile-review .fqa-reveal-row .fqa-btn-skip {
@@ -2395,7 +2395,7 @@ span.fqa-cloze-hide::before {
 }
 
 /* 底部工具行：与评分行同宽的一行小号「块状」按钮
-   （明天再学 / 稍后学 / 标签，答案后追加 点评） */
+   （明天再学 / 放到最后 / 标签，答案后追加 点评） */
 .fqa-tool-row {
     display: flex;
     width: 100%;
@@ -2689,7 +2689,7 @@ span.fqa-cloze-hide::before {
 .fqa-reveal-row.fn__none { display: none !important; }
 .fqa-reveal-row .fqa-mini { flex: 0 0 auto; }
 /* 答案未显示行：上一步 / 本轮跳过 与「显示答案」同高（52px），宽度各放大一倍（70→140 / 42→84）。
-   顶部三枚（明天再学 / 稍后学 / 标签）整体缩到与「显示答案」等长并左右对齐：
+   顶部三枚（明天再学 / 放到最后 / 标签）整体缩到与「显示答案」等长并左右对齐：
    左缘让出「上一步 140 + gap 3」，右缘让出「跳过 84 + gap 3」（手机全屏版见 .fqa-mobile-review 复位）。 */
 .fqa-reveal-row .fqa-mini { height: 52px; }
 .fqa-reveal-row .fqa-btn-prev { min-width: 140px; }
@@ -2767,7 +2767,7 @@ span.fqa-cloze-hide::before {
    ① < 360px：评分行 6 枚挤一行会把四档压成竖条 → 四档改 2×2 网格（每格半宽、两行文字舒展），
       「← 上一步」「本轮跳过」挪到网格下方并排、各占半宽；
    ② < 360px：工具行收起图标、内边距与字号降一档（「明天再学」4 字 + 图标需要 ~86px，图标收起后 56px 即可）；
-   ③ < 260px：已揭晓工具行 4 枚（明天再学 / 稍后学 / 标签 / 点评）改 2×2，4 字按钮不再互相挤。 */
+   ③ < 260px：已揭晓工具行 4 枚（明天再学 / 放到最后 / 标签 / 点评）改 2×2，4 字按钮不再互相挤。 */
 @container fqa-actions (max-width: 359px) {
     /* :not(.fqa-mobile-review *) —— 手机全屏复习的评分排法另有规则（.fqa-mobile-review 下），这里只改电脑分屏 / 页签 */
     .fqa-actions-after:not(.fqa-mobile-review *) .fqa-rate-row {
