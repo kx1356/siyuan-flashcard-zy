@@ -1652,6 +1652,12 @@ html[data-theme-mode="dark"] .fqa-card.is-frame.is-pinned,
     padding: 8px 10px;
     font-size: 15px;
 }
+/* 桌面端为「顶部三枚对齐显示答案」写死的左右让位不适用于手机全屏版（手机走 flex 比例、三键本就同高） */
+.fqa-mobile-review .fqa-actions-before .fqa-tool-row {
+    width: 100%;
+    margin-left: 0;
+    margin-right: 0;
+}
 .fqa-mobile-review .fqa-review-ops { display: none !important; }
 .fqa-mobile-review .fqa-review-head-actions {
     display: flex;
@@ -2513,6 +2519,13 @@ span.fqa-cloze-hide::before {
 }
 .fqa-reveal-row.fn__none { display: none !important; }
 .fqa-reveal-row .fqa-mini { flex: 0 0 auto; }
+/* 答案未显示行：上一步 / 跳过 与「显示答案」同高（52px），宽度各放大一倍（70→140 / 42→84）。
+   顶部三枚（稍后学 / 埋藏 / 标签）整体缩到与「显示答案」等长并左右对齐：
+   左缘让出「上一步 140 + gap 3」，右缘让出「跳过 84 + gap 3」（手机全屏版见 .fqa-mobile-review 复位）。 */
+.fqa-reveal-row .fqa-mini { height: 52px; }
+.fqa-reveal-row .fqa-btn-prev { min-width: 140px; }
+.fqa-reveal-row .fqa-btn-skip { min-width: 84px; }
+.fqa-actions-before .fqa-tool-row { width: auto; margin-left: 143px; margin-right: 87px; }
 .fqa-actions-before .fqa-reveal-row .fqa-btn-reveal {
     flex: 1 1 auto;
     width: auto;
@@ -2733,6 +2746,11 @@ span.fqa-cloze-hide::before {
         height: 56px;
     }
     .fqa-actions-before .fqa-btn-reveal { border-radius: var(--fqa-radius-md); }
+    /* 窄屏（非手机全屏面板）：上一步 / 跳过 与「显示答案」同高（56），宽度放大并等比收窄，顶部三枚仍对齐显示答案 */
+    .fqa-reveal-row .fqa-mini { height: 56px; }
+    .fqa-reveal-row .fqa-btn-prev { min-width: 112px; }
+    .fqa-reveal-row .fqa-btn-skip { min-width: 72px; }
+    .fqa-actions-before .fqa-tool-row { margin-left: 115px; margin-right: 75px; }
 
     /* 已显示答案：工具行 + 四档评分，两行同宽 */
     .fqa-rate-row {

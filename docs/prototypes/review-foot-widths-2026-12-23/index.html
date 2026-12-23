@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>复习页底部按钮宽度调整 · 效果图</title>
+<style>
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: #F3F5FB;
+  color: #1c1b1f;
+  font-family: "Segoe UI", "Microsoft YaHei", -apple-system, sans-serif;
+  padding: 28px 24px 48px;
+}
+.page { width: 1600px; margin: 0 auto; }
+
+.page-head { margin: 0 0 22px 4px; }
+.page-head h1 { margin: 0 0 6px; font-size: 21px; font-weight: 700; letter-spacing: .2px; }
+.page-head p { margin: 0; font-size: 13px; line-height: 1.7; color: #5a5f6b; }
+.page-head b { color: #375590; }
+
+.variant { margin: 0 0 30px; }
+.vhead { margin: 0 0 12px 4px; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.vhead h2 { margin: 0; font-size: 16px; font-weight: 700; }
+.vhead .tag {
+  font-size: 11px; font-weight: 700; letter-spacing: .3px;
+  padding: 2px 8px; border-radius: 999px;
+  background: #D5DEF0; color: #375590;
+}
+.vhead .tag.rec { background: #426BBC; color: #fff; }
+.vhead p { margin: 0; width: 100%; font-size: 12.5px; line-height: 1.6; color: #5a5f6b; }
+
+.panels { display: flex; gap: 28px; align-items: flex-start; }
+.panel-cap { margin: 0 0 6px 2px; font-size: 12px; font-weight: 600; color: #5a5f6b; }
+.panel-cap span { font-weight: 400; color: #8a8f9b; }
+
+/* 对话框内容区：白底，模拟思源复习页卡片刻度（内容宽 752，与用户截图 1:1） */
+.dialog {
+  width: 770px;
+  background: #ffffff;
+  border-radius: 18px;
+  padding: 0 0 1px;
+  box-shadow: 0 1px 2px rgba(28,27,31,.08), 0 2px 10px rgba(28,27,31,.06);
+}
+.card-stub {
+  height: 58px;
+  margin: 12px 4px 0;
+  border-radius: 16px;
+  background: #ffffff;
+  border: 1px solid #EEF0F6;
+}
+.foot {
+  margin: 10px 4px 12px;
+  padding: 12px 9px 14px;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(28,27,31,.08), 0 1px 3px rgba(28,27,31,.06);
+}
+.rows { display: flex; flex-direction: column; gap: 8px; }
+.row { display: flex; gap: 3px; width: 100%; }
+
+.mini {
+  flex: 0 0 auto;
+  height: 38px;
+  display: inline-flex; align-items: center; justify-content: center;
+  gap: 5px;
+  padding: 0 8px;
+  border: none; border-radius: 8px;
+  background: #D5DEF0; color: #1c1b1f;
+  font-family: inherit; font-size: 13px; font-weight: 600; line-height: 1;
+  white-space: nowrap;
+}
+.mini.nav { background: #BBCAE7; color: #375590; }
+.mini svg { flex: 0 0 auto; }
+.row > .mini:first-child { border-radius: 19px 8px 8px 19px; }
+.row > .mini:last-child  { border-radius: 8px 19px 19px 8px; }
+
+.tools > .mini { flex: 1 1 0; min-width: 0; }
+
+.reveal {
+  flex: 1 1 auto; min-width: 0;
+  height: 52px;
+  display: flex; align-items: center; justify-content: center;
+  padding: 8px 32px;
+  border: none; border-radius: 16px;
+  background: #426BBC; color: #fff;
+  font-family: inherit; font-size: 14px; font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(28,27,31,.1), 0 1px 2px rgba(28,27,31,.08);
+}
+
+/* ---- 方案 B：上一步/跳过 ×2；顶部三枚整体与「显示答案」等长、左右对齐 ---- */
+.w2 .row .mini.nav.btn-prev { min-width: 140px; }
+.w2 .row .mini.nav.btn-skip { min-width: 84px; }
+.w2 .reveal-row .mini, .wa .reveal-row .mini { height: 52px; }
+.w2 .tools {
+  /* 对齐显示答案按钮：左边让出 上一步(140) + gap(3)，右边让出 跳过(84) + gap(3) */
+  margin-left: 143px;
+  margin-right: 87px;
+  width: auto;
+}
+
+/* ---- 方案 A（对照）：只把上一步/跳过放大，顶部三枚仍三等分铺满 ---- */
+.wa .row .mini.nav.btn-prev { min-width: 140px; }
+.wa .row .mini.nav.btn-skip { min-width: 84px; }
+
+/* ---- 答案显示后（评分行）对照：暂不动评分行 ---- */
+.post .rate { flex: 1 1 0; min-width: 0; height: 52px; border-radius: 8px; }
+.post .rate.r1 { border-radius: 28px 8px 8px 28px; background: #CE3B36; }
+.post .rate.r2 { background: #B3742A; }
+.post .rate.r3 { background: #426BBC; }
+.post .rate.r4 { border-radius: 8px 28px 28px 8px; background: #2E7D4F; }
+.post .rate { display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff; font-size: 13px; font-weight: 700; line-height: 1.2; }
+.post .rate small { font-size: 11px; font-weight: 500; opacity: .88; margin-top: 2px; }
+
+/* 对齐参考线（伪元素，不占 flex 位） */
+.guide-box { position: relative; }
+.guide-box::before, .guide-box::after {
+  content: ""; display: none;
+  position: absolute; top: -5px; bottom: -5px; width: 0;
+  border-left: 1px dashed #E0569A;
+  pointer-events: none;
+}
+.guide-box::before { left: 0; }
+.guide-box::after { right: 0; }
+.show-guides .guide-box::before, .show-guides .guide-box::after { display: block; }
+
+.toolbar { display: flex; align-items: center; gap: 16px; margin: 0 0 18px 4px; font-size: 12.5px; color: #5a5f6b; }
+.toolbar label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; user-select: none; }
+
+.legend { margin: 8px 0 0 2px; font-size: 12px; color: #6b7180; line-height: 1.6; }
+.legend code { font-family: Consolas, monospace; font-size: 11.5px; background: #E9EEF8; border-radius: 4px; padding: 1px 5px; color: #375590; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="page-head">
+    <h1>复习页底部按钮 · 宽度调整效果图</h1>
+    <p>面板内容宽 <b>752px</b>，与你截图 1:1（截图是 2× 缩放）。现状实测：上一步 <b>70</b> · 显示答案 <b>634</b> · 跳过 <b>42</b>；顶部三枚各 <b>249</b>。<br>
+    你提的两条：① 上一步 / 跳过 长度再大 1 倍（→ 140 / 84）；② 顶部三枚缩短到跟「显示答案」一样长。</p>
+  </div>
+
+  <div class="toolbar">
+    <label><input type="checkbox" id="guideToggle"> 显示对齐参考线（粉色虚线 = 顶部行与显示答案按钮的左右边界）</label>
+  </div>
+
+  <!-- ===================== 现状 ===================== -->
+  <section class="variant" data-v="now">
+    <div class="vhead">
+      <h2>现状</h2>
+      <span class="tag">对照</span>
+      <p>上一步 70 / 跳过 42 很小；顶部三枚铺满整行、各 249，比中间蓝色按钮（634）窄但字很小、两侧留白多。</p>
+    </div>
+    <div class="panels">
+      <div>
+        <p class="panel-cap">答案未显示 <span>上一步 70 · 显示答案 634 · 跳过 42 ｜ 顶部各 249</span></p>
+        <div class="dialog">
+          <div class="card-stub"></div>
+          <div class="foot">
+            <div class="rows">
+              <div class="row tools">
+                <button class="mini nav">稍后学</button>
+                <button class="mini"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M20.7 14.3A8.6 8.6 0 0 1 9.7 3.3 8.6 8.6 0 1 0 20.7 14.3z"/></svg><span>埋藏</span></button>
+                <button class="mini"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M4 5.5A1.5 1.5 0 0 1 5.5 4h5.1c.4 0 .78.16 1.06.44l8.1 8.1c.6.6.6 1.55 0 2.15l-5.07 5.07a1.52 1.52 0 0 1-2.15 0l-8.1-8.1A1.5 1.5 0 0 1 4 10.6V5.5z"/><circle cx="8.1" cy="8.1" r="1.35" fill="currentColor"/></svg><span>标签</span></button>
+              </div>
+              <div class="row reveal-row">
+                <button class="mini nav btn-prev">← 上一步</button>
+                <button class="reveal">显示答案</button>
+                <button class="mini nav btn-skip">跳过</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== 方案 B ===================== -->
+  <section class="variant" data-v="B">
+    <div class="vhead">
+      <h2>方案 B · 上下两行对齐（推荐）</h2>
+      <span class="tag rec">推荐</span>
+      <p>上一步 70→140、跳过 42→84（各 ×2），高度与「显示答案」同为 52px；显示答案自动收窄到 522。<br>
+      顶部三枚整体缩到 <b>522</b>（各 172）并贴齐「显示答案」按钮：左缘与右缘都和蓝色按钮对齐。</p>
+    </div>
+    <div class="panels">
+      <div>
+        <p class="panel-cap">答案未显示 <span>上一步 140 · 显示答案 522 · 跳过 84 ｜ 顶部各 172</span></p>
+        <div class="dialog">
+          <div class="card-stub"></div>
+          <div class="foot">
+            <div class="rows w2">
+              <div class="row tools guide-box">
+                                <button class="mini nav">稍后学</button>
+                <button class="mini"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M20.7 14.3A8.6 8.6 0 0 1 9.7 3.3 8.6 8.6 0 1 0 20.7 14.3z"/></svg><span>埋藏</span></button>
+                <button class="mini"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M4 5.5A1.5 1.5 0 0 1 5.5 4h5.1c.4 0 .78.16 1.06.44l8.1 8.1c.6.6.6 1.55 0 2.15l-5.07 5.07a1.52 1.52 0 0 1-2.15 0l-8.1-8.1A1.5 1.5 0 0 1 4 10.6V5.5z"/><circle cx="8.1" cy="8.1" r="1.35" fill="currentColor"/></svg><span>标签</span></button>
+              </div>
+              <div class="row reveal-row guide-box">
+                                <button class="mini nav btn-prev">← 上一步</button>
+                <button class="reveal">显示答案</button>
+                <button class="mini nav btn-skip">跳过</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="legend">参考线打开后：顶部行左右边界 = 蓝色按钮左右边界（<code>margin-left: 143px; margin-right: 87px</code>）。</p>
+      </div>
+
+      <div>
+        <p class="panel-cap">答案显示后（评分行，本次先不动）<span>顶部三枚仍铺满 / 评分行保持原样</span></p>
+        <div class="dialog">
+          <div class="card-stub"></div>
+          <div class="foot">
+            <div class="rows post">
+              <div class="row tools">
+                <button class="mini nav">稍后学</button>
+                <button class="mini"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M20.7 14.3A8.6 8.6 0 0 1 9.7 3.3 8.6 8.6 0 1 0 20.7 14.3z"/></svg><span>埋藏</span></button>
+                <button class="mini"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M4 5.5A1.5 1.5 0 0 1 5.5 4h5.1c.4 0 .78.16 1.06.44l8.1 8.1c.6.6.6 1.55 0 2.15l-5.07 5.07a1.52 1.52 0 0 1-2.15 0l-8.1-8.1A1.5 1.5 0 0 1 4 10.6V5.5z"/><circle cx="8.1" cy="8.1" r="1.35" fill="currentColor"/></svg><span>标签</span></button>
+                <button class="mini"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M4.5 19.5h4L19 9a2.12 2.12 0 0 0-3-3L5.5 16.5v3z"/><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" d="M14.6 6.4l3 3"/></svg><span>点评</span></button>
+              </div>
+              <div class="row rate-row">
+                <button class="mini nav btn-prev">← 上一步</button>
+                <button class="reveal rate r1"><b>遗忘</b><small>5 分钟</small></button>
+                <button class="reveal rate r2"><b>困难</b><small>10 分钟</small></button>
+                <button class="reveal rate r3"><b>良好</b><small>1 天</small></button>
+                <button class="reveal rate r4"><b>简单</b><small>2 天</small></button>
+                <button class="mini nav btn-skip">跳过</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="legend">这一行要不要跟着改（顶部四枚是否也缩窄、上一步/跳过是否也 ×2），等你确认。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== 方案 A ===================== -->
+  <section class="variant" data-v="A">
+    <div class="vhead">
+      <h2>方案 A · 只放大上一步 / 跳过</h2>
+      <span class="tag">对照</span>
+      <p>只把上一步 140、跳过 84，显示答案 522；顶部三枚保持三等分铺满（各 249）。</p>
+    </div>
+    <div class="panels">
+      <div>
+        <p class="panel-cap">答案未显示 <span>上一步 140 · 显示答案 522 · 跳过 84 ｜ 顶部各 249</span></p>
+        <div class="dialog">
+          <div class="card-stub"></div>
+          <div class="foot">
+            <div class="rows wa">
+              <div class="row tools">
+                <button class="mini nav">稍后学</button>
+                <button class="mini"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M20.7 14.3A8.6 8.6 0 0 1 9.7 3.3 8.6 8.6 0 1 0 20.7 14.3z"/></svg><span>埋藏</span></button>
+                <button class="mini"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M4 5.5A1.5 1.5 0 0 1 5.5 4h5.1c.4 0 .78.16 1.06.44l8.1 8.1c.6.6.6 1.55 0 2.15l-5.07 5.07a1.52 1.52 0 0 1-2.15 0l-8.1-8.1A1.5 1.5 0 0 1 4 10.6V5.5z"/><circle cx="8.1" cy="8.1" r="1.35" fill="currentColor"/></svg><span>标签</span></button>
+              </div>
+              <div class="row reveal-row">
+                <button class="mini nav btn-prev">← 上一步</button>
+                <button class="reveal">显示答案</button>
+                <button class="mini nav btn-skip">跳过</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="legend">对比：顶部每枚（249）仍约是显示答案（522）的一半宽，且与蓝色按钮左右边缘不齐。</p>
+      </div>
+    </div>
+  </section>
+
+</div>
+<script>
+  document.getElementById("guideToggle").addEventListener("change", function (e) {
+    document.body.classList.toggle("show-guides", e.target.checked);
+  });
+</script>
+</body>
+</html>

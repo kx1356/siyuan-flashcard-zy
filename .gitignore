@@ -12,3 +12,6 @@ package.zip
 # Python 运行缓存
 __pycache__/
 *.pyc
+
+# 预览产物附带的 .miora 边车文件
+*.miora
