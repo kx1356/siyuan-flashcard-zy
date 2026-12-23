@@ -446,12 +446,6 @@ module.exports = {
                         '<button class="fqa-review-end fn__none" title="结束本次复习（关闭复习面板 / 页签）"><span>结束</span></button>' +
                         '<button class="fqa-review-close" title="关闭">✕</button>' +
                     '</div>' +
-                    '<div class="fqa-review-outline-wrap fn__none">' +
-                        '<button class="fqa-review-outline" type="button" title="大纲" aria-pressed="false">' +
-                            '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M4 6.2h16v1.8H4V6.2zm0 4.9h10.5v1.8H4v-1.8zm0 4.9h16v1.8H4v-1.8z"/></svg>' +
-                            '<span>大纲</span>' +
-                        '</button>' +
-                    '</div>' +
                 '</div>' +
                 // 第二行：卡片操作条（原 ⋯ 菜单摊开）。随当前卡同步显隐，完成页整行收起
                 '<div class="fqa-review-ops fn__none">' +
@@ -474,10 +468,14 @@ module.exports = {
                     '<div class="fqa-review-foot-inner">' +
                         '<div class="fqa-actions-before">' +
                             '<div class="fqa-tool-row">' +
-                                '<button class="fqa-mini fqa-mini-nav fqa-btn-later" title="稍后学（把这张卡放到本轮最后）">稍后学</button>' +
-                                '<button class="fqa-mini fqa-tool-bury" title="埋藏卡片（到明天）">' +
+                                '<button class="fqa-mini fqa-tool-bury" title="明天再学（把这张卡埋藏到明天）">' +
                                     '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M20.7 14.3A8.6 8.6 0 0 1 9.7 3.3 8.6 8.6 0 1 0 20.7 14.3z"/></svg>' +
-                                    '<span>埋藏</span>' +
+                                    '<span>明天再学</span>' +
+                                '</button>' +
+                                '<button class="fqa-mini fqa-mini-nav fqa-btn-later" title="放到最后（把这张卡放到本轮最后）">放到最后</button>' +
+                                '<button class="fqa-mini fqa-mini-nav fqa-review-outline" type="button" title="大纲" aria-pressed="false">' +
+                                    '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M4 6.2h16v1.8H4V6.2zm0 4.9h10.5v1.8H4v-1.8zm0 4.9h16v1.8H4v-1.8z"/></svg>' +
+                                    '<span>大纲</span>' +
                                 '</button>' +
                                 '<button class="fqa-mini fqa-tool-tag" title="标签 - 闪卡">' +
                                     '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M4 5.5A1.5 1.5 0 0 1 5.5 4h5.1c.4 0 .78.16 1.06.44l8.1 8.1c.6.6.6 1.55 0 2.15l-5.07 5.07a1.52 1.52 0 0 1-2.15 0l-8.1-8.1A1.5 1.5 0 0 1 4 10.6V5.5z"/><circle cx="8.1" cy="8.1" r="1.35" fill="currentColor"/></svg>' +
@@ -487,7 +485,7 @@ module.exports = {
                             '<div class="fqa-reveal-row">' +
                                 '<button class="fqa-mini fqa-mini-nav fqa-btn-prev" data-type="-2" title="' + (isMobile() ? "撤销上一步" : "撤销上一步 (p/q)") + '">← 上一步</button>' +
                                 '<button class="fqa-btn fqa-btn-reveal">显示答案</button>' +
-                                '<button class="fqa-mini fqa-mini-nav fqa-btn-skip" title="本轮不再出现，不评分">跳过</button>' +
+                                '<button class="fqa-mini fqa-mini-nav fqa-btn-skip" title="本轮不再出现，不评分">本轮跳过</button>' +
                             '</div>' +
                             '<div class="fqa-done-row fn__none">' +
                                 '<button class="fqa-btn fqa-btn-prev" data-type="-2" title="撤销上一步">← 上一步</button>' +
@@ -501,17 +499,21 @@ module.exports = {
                         '</div>' +
                         '<div class="fqa-actions-after fn__none">' +
                             '<div class="fqa-tool-row">' +
-                                '<button class="fqa-mini fqa-mini-nav fqa-btn-later" title="稍后学（把这张卡放到本轮最后）">稍后学</button>' +
-                                '<button class="fqa-mini fqa-tool-bury" title="埋藏卡片（到明天）">' +
+                                '<button class="fqa-mini fqa-tool-bury" title="明天再学（把这张卡埋藏到明天）">' +
                                     '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M20.7 14.3A8.6 8.6 0 0 1 9.7 3.3 8.6 8.6 0 1 0 20.7 14.3z"/></svg>' +
-                                    '<span>埋藏</span>' +
+                                    '<span>明天再学</span>' +
+                                '</button>' +
+                                '<button class="fqa-mini fqa-mini-nav fqa-btn-later" title="放到最后（把这张卡放到本轮最后）">放到最后</button>' +
+                                '<button class="fqa-mini fqa-mini-nav fqa-review-outline" type="button" title="大纲" aria-pressed="false">' +
+                                    '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M4 6.2h16v1.8H4V6.2zm0 4.9h10.5v1.8H4v-1.8zm0 4.9h16v1.8H4v-1.8z"/></svg>' +
+                                    '<span>大纲</span>' +
                                 '</button>' +
                                 '<button class="fqa-mini fqa-tool-tag" title="标签 - 闪卡">' +
                                     '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M4 5.5A1.5 1.5 0 0 1 5.5 4h5.1c.4 0 .78.16 1.06.44l8.1 8.1c.6.6.6 1.55 0 2.15l-5.07 5.07a1.52 1.52 0 0 1-2.15 0l-8.1-8.1A1.5 1.5 0 0 1 4 10.6V5.5z"/><circle cx="8.1" cy="8.1" r="1.35" fill="currentColor"/></svg>' +
                                     '<span>标签</span>' +
                                 '</button>' +
                                 '<button class="fqa-mini fqa-mini-nav fqa-btn-prev fqa-m-only" data-type="-2" title="撤销上一步">← 上一步</button>' +
-                                '<button class="fqa-mini fqa-mini-nav fqa-btn-skip fqa-m-only" title="本轮不再出现，不评分">跳过</button>' +
+                                '<button class="fqa-mini fqa-mini-nav fqa-btn-skip fqa-m-only" title="本轮不再出现，不评分">本轮跳过</button>' +
                                 '<button class="fqa-mini fqa-tool-note" title="记下你对这张卡的想法">' +
                                     '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M4.5 19.5h4L19 9a2.12 2.12 0 0 0-3-3L5.5 16.5v3z"/><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" d="M14.6 6.4l3 3"/></svg>' +
                                     '<span>点评</span>' +
@@ -523,7 +525,7 @@ module.exports = {
                                 '<button class="fqa-btn fqa-rate fqa-rate-2" data-type="2"></button>' +
                                 '<button class="fqa-btn fqa-rate fqa-rate-3" data-type="3"></button>' +
                                 '<button class="fqa-btn fqa-rate fqa-rate-4" data-type="4"></button>' +
-                                '<button class="fqa-mini fqa-mini-nav fqa-btn-skip" title="本轮不再出现，不评分">跳过</button>' +
+                                '<button class="fqa-mini fqa-mini-nav fqa-btn-skip" title="本轮不再出现，不评分">本轮跳过</button>' +
                             '</div>' +
                         '</div>' +
                     '</div>' +
@@ -544,13 +546,12 @@ module.exports = {
             e.stopPropagation();
             self._closeReview();
         });
-        var outlineBtn = reviewEl.querySelector(".fqa-review-outline");
-        if (outlineBtn) {
+        reviewEl.querySelectorAll(".fqa-review-outline").forEach(function (outlineBtn) {
             outlineBtn.addEventListener("click", function (e) {
                 e.stopPropagation();
                 self._toggleOutline(reviewEl);
             });
-        }
+        });
         reviewEl.querySelector(".fqa-review-nb").addEventListener("click", function(e) {
             e.stopPropagation();
             self._openFilterMenu();
@@ -559,7 +560,7 @@ module.exports = {
             e.stopPropagation();
             self._openCollectMenu();
         });
-        // 工具行（答案前 / 后各一套）：埋藏 / 标签（V2 卡专属）
+        // 工具行（答案前 / 后各一套）：明天再学（埋藏）/ 标签（V2 卡专属）
         reviewEl.querySelectorAll(".fqa-tool-bury").forEach(function(btn) {
             btn.addEventListener("click", function(e) {
                 e.stopPropagation();
@@ -860,15 +861,13 @@ module.exports = {
         }
     },
 
-    /** 页签 / 分屏 / 新窗口才有大纲按钮；默认收起，点顶栏按钮再展开。弹窗和手机没有。 */
+    /** 页签 / 分屏 / 新窗口才有大纲按钮（底部工具行上排中间，显隐由 .fqa-review.is-outline 控制）；默认收起，点按钮再展开。弹窗和手机没有。 */
     _markReviewHost: function (root, kind) {
         var review = root && root.classList && root.classList.contains("fqa-review") ? root : (root && root.querySelector ? root.querySelector(".fqa-review") : null);
         if (!review) return;
         var canOutline = kind === "tab" || kind === "split" || kind === "window";
         review.classList.toggle("is-outline", canOutline);
         if (!canOutline) review.classList.remove("is-outline-open");
-        var wrap = review.querySelector(".fqa-review-outline-wrap");
-        if (wrap) wrap.classList.toggle("fn__none", !canOutline);
         this._applyOutlineOpen(review);
     },
 
@@ -876,13 +875,12 @@ module.exports = {
         if (!review) return;
         var open = review.classList.contains("is-outline") && review.classList.contains("is-outline-open");
         var aside = review.querySelector(".fqa-outline");
-        var btn = review.querySelector(".fqa-review-outline");
         if (aside) aside.classList.toggle("fn__none", !open);
-        if (btn) {
+        review.querySelectorAll(".fqa-review-outline").forEach(function (btn) {
             btn.classList.toggle("is-on", open);
             btn.setAttribute("aria-pressed", open ? "true" : "false");
             btn.title = open ? "收起大纲" : "大纲";
-        }
+        });
     },
 
     _toggleOutline: function (review) {
@@ -1707,10 +1705,10 @@ module.exports = {
 
     /**
      * 底部工具行：与评分行同宽的一行小号「块状」按钮
-     *   ① 答案未显示 → 稍后学 / 埋藏 / 标签；下一行是「上一步 | 显示答案 | 跳过」，三个按钮不换行；
-     *   ② 答案已显示 → 工具行再追加「点评」；最底下一行左端是「上一步」，右端是「跳过」，中间四档评分。
-     * 手机揭晓后「上一步」「跳过」改到工具行两端，评分行只留四档。
-     * 埋藏 / 标签 / 点评仅 V2 卡出现；完成页（card = null）工具行与「显示答案」收起，
+     *   ① 答案未显示 → 明天再学 / 放到最后 / 大纲 / 标签；下一行是「上一步 | 显示答案 | 本轮跳过」，三个按钮不换行；
+     *   ② 答案已显示 → 工具行再追加「点评」；最底下一行左端是「上一步」，右端是「本轮跳过」，中间四档评分。
+     * 手机揭晓后「上一步」「本轮跳过」改到工具行两端，评分行只留四档；「大纲」仅页签 / 分屏 / 新窗口显示（夹在上排正中）。
+     * 明天再学 / 标签 / 点评仅 V2 卡出现；完成页（card = null）工具行与「显示答案」收起，
      * 换成「← 撤销上一步 / 结束」一组。
      */
     _syncToolButtons: function (card, dlg) {
@@ -1729,7 +1727,7 @@ module.exports = {
 
         dlg.querySelectorAll(".fqa-tool-bury").forEach(function (b) {
             b.classList.toggle("fn__none", !isV2);
-            b.title = (card && card.buriedUntil || 0) > Date.now() ? "取消埋藏" : "埋藏卡片（到明天）";
+            b.title = (card && card.buriedUntil || 0) > Date.now() ? "取消埋藏" : "明天再学（把这张卡埋藏到明天）";
         });
         dlg.querySelectorAll(".fqa-tool-tag").forEach(function (b) {
             b.classList.toggle("fn__none", !isV2);
@@ -2049,7 +2047,7 @@ module.exports = {
         this._renderCard();
     },
 
-    /** 稍后学：只调整本轮出场顺序，不评分、不改排期 */
+    /** 放到最后（原「稍后学」）：只调整本轮出场顺序，不评分、不改排期 */
     _studyLater: function () {
         this._clearAutoRate();
         if (this._rateBusy) return;
@@ -3969,7 +3967,7 @@ module.exports = {
         }
     },
 
-    /** 键盘快捷键（PC）：空格/回车显示答案，已显示时按检查结果或「良好」；1-4 评分；0/x 稍后学；p/q 上一步 */
+    /** 键盘快捷键（PC）：空格/回车显示答案，已显示时按检查结果或「良好」；1-4 评分；0/x 放到最后；p/q 上一步 */
 
     _bindKeys: function () {
         if (isMobile()) return;
