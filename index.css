@@ -1723,13 +1723,21 @@ html[data-theme-mode="dark"] .fqa-card.is-frame.is-pinned,
 .fqa-tab-container .fqa-review-close {
     display: none;
 }
-/* 页签 / 分屏里整组操作区一并隐藏（✕ 已由页签栏承担），避免空容器多出一段间距；
-   弹窗走 .b3-dialog，不在这里，右上角仍显示玻璃圆钮 ✕ */
+/* v30.6.8：页签 / 分屏右上角恢复「刷新」按钮（v30.6.0 起曾整组隐藏），
+   并把「结束」挪到它旁边同组：半透明玻璃胶囊底，左刷新图标、右白色实心「结束」胶囊 */
 .fqa-tab-container .fqa-review-head-actions {
-    display: none;
+    display: flex;
+    align-items: center;
+    padding: 2px;
+    gap: 2px;
+    background: rgba(255, 255, 255, 0.18);
+    border-radius: var(--fqa-radius-lg);
 }
 .fqa-tab-container .fqa-review-refresh {
-    border-radius: 8px 18px 18px 8px;
+    border-radius: 26px;
+}
+.fqa-tab-container .fqa-review-refresh:hover {
+    border-radius: 26px;
 }
 
 .fqa-review-head {
@@ -1757,10 +1765,9 @@ html[data-theme-mode="dark"] .fqa-card.is-frame.is-pinned,
     background: transparent;
     border-radius: var(--fqa-radius-lg);
 }
-/* v30.6.0：电脑端顶栏不再显示 筛选 / 加入复习集 / 刷新 三枚图标（手机端全屏复习仍由 .fqa-mobile-review 规则展开） */
+/* v30.6.0：电脑端顶栏不再显示 筛选 / 加入复习集 两枚图标（v30.6.8 起「刷新」恢复显示） */
 .fqa-review-head-actions > .fqa-review-nb,
-.fqa-review-head-actions > .fqa-review-collect,
-.fqa-review-head-actions > .fqa-review-refresh { display: none; }
+.fqa-review-head-actions > .fqa-review-collect { display: none; }
 /* 「大纲」按钮不再显示（pc 页签 / 分屏 / 新窗口 / 弹窗全部隐藏；DOM 与大纲逻辑保留，便于日后恢复） */
 .fqa-review-outline-wrap { display: none !important; }
 
@@ -2054,6 +2061,29 @@ html[data-theme-mode="dark"] .fqa-review-progress .fqa-prog-dv,
     transform: scale(0.88);
 }
 .fqa-review-nb svg, .fqa-review-collect svg, .fqa-review-refresh svg { fill: currentColor; pointer-events: none; }
+/* 顶栏「结束」按钮（v30.6.8：从第二行操作条挪到右上角，与刷新同组）
+   白色实心胶囊 + 主色文字，与顶栏标签贴纸同一套配色；暗色主题自动变深底浅蓝字 */
+.fqa-review-head-actions > .fqa-review-end {
+    display: inline-flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+    box-sizing: border-box;
+    width: auto; height: 28px;
+    padding: 0 12px;
+    border: none;
+    border-radius: var(--fqa-radius-full);
+    background: var(--fqa-on-primary);
+    color: var(--fqa-primary);
+    font-family: inherit; font-size: 12.5px; font-weight: 700; line-height: 1;
+    letter-spacing: 0.2px;
+    cursor: default;
+    transition: background 0.28s var(--fqa-ease), transform 0.4s var(--fqa-spring);
+}
+.fqa-review-head-actions > .fqa-review-end span { white-space: nowrap; }
+.fqa-review-head-actions > .fqa-review-end:hover { background: var(--fqa-on-primary); filter: brightness(0.94); }
+.fqa-review-head-actions > .fqa-review-end:active { transform: scale(0.94); }
+.fqa-review-head-actions > .fqa-review-end.fn__none { display: none !important; }
+/* 手机全屏复习头栏是自带按钮组（含 ✕），不显示这枚「结束」 */
+.fqa-mobile-review .fqa-review-end { display: none !important; }
 
 /* 移动端专属的头栏管理按钮：PC 走第二行操作条，这里整体不显示（移动端由 .fqa-mobile-review 规则展开） */
 .fqa-review-act { display: none; }

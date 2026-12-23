@@ -2603,6 +2603,7 @@ module.exports = {
                         '<button class="fqa-review-nb" title="筛选"><svg viewBox="0 0 24 24" width="14" height="14"><use xlink:href="#iconFilter"></use></svg></button>' +
                         '<button class="fqa-review-collect fn__none" title="加入复习集"><svg viewBox="0 0 24 24" width="14" height="14"><use xlink:href="#iconInbox"></use></svg></button>' +
                         '<button class="fqa-review-refresh" title="刷新（重新拉取当前范围）"><svg viewBox="0 0 24 24" width="14" height="14"><use xlink:href="#iconRefresh"></use></svg></button>' +
+                        '<button class="fqa-review-end fn__none" title="结束本次复习（关闭复习面板 / 页签）"><span>结束</span></button>' +
                         '<button class="fqa-review-close" title="关闭">✕</button>' +
                     '</div>' +
                     '<div class="fqa-review-outline-wrap fn__none">' +
@@ -2619,7 +2620,6 @@ module.exports = {
                     '<button class="fqa-op" data-op="reset" title="重置（不可撤销）"><svg viewBox="0 0 24 24" width="13" height="13"><use xlink:href="#iconUndo"></use></svg><span>重置</span></button>' +
                     '<button class="fqa-op" data-op="flag" title="旗标"><svg viewBox="0 0 24 24" width="13" height="13"><use xlink:href="#iconBookmark"></use></svg><span>旗标</span></button>' +
                     '<button class="fqa-op fqa-op--danger" data-op="del" title="删除闪卡"><svg viewBox="0 0 24 24" width="13" height="13"><use xlink:href="#iconTrashcan"></use></svg><span>删除</span></button>' +
-                    '<button class="fqa-op fqa-op--end" data-op="end" title="结束本次复习（关闭复习面板 / 页签）"><span>结束</span></button>' +
                 '</div>' +
                 '<div class="fqa-review-body fn__flex-1">' +
                 '<div class="card__main fn__flex-1 fqa-card-main">' +
@@ -2750,6 +2750,14 @@ module.exports = {
             e.stopPropagation();
             self._refreshReview();
         });
+        // 顶栏「结束」（v30.6.9：从第二行操作条挪来，与刷新同组）：直接关掉复习面板 / 页签
+        var headEnd = reviewEl.querySelector(".fqa-review-end");
+        if (headEnd) {
+            headEnd.addEventListener("click", function(e) {
+                e.stopPropagation();
+                self._closeReview();
+            });
+        }
         reviewEl.querySelector(".fqa-btn-reveal").addEventListener("click", function() {
             self._reveal();
         });
@@ -2841,8 +2849,6 @@ module.exports = {
                     });
                 } else if (op === "reset") {
                     self._resetCard(c);
-                } else if (op === "end") {
-                    self._closeReview();
                 } else if (op === "edit") {
                     self._v2EditLater(c);
                 } else if (op === "suspend") {
@@ -3662,6 +3668,9 @@ module.exports = {
             card = (this._cards && this._idx < this._cards.length) ? this._cards[this._idx] : null;
         }
         ops.classList.toggle("fn__none", !card);
+        // 顶栏的「结束」跟当前卡同显隐（v30.6.9：完成页 / 等待页收起，下方已有自己的结束按钮）
+        var headEnd = el.querySelector(".fqa-review-end");
+        if (headEnd) { headEnd.classList.toggle("fn__none", !card); }
         if (!card) return;
 
         var v2 = !!card._v2;
