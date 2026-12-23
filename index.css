@@ -1825,11 +1825,10 @@ html[data-theme-mode="dark"] .fqa-card.is-frame.is-pinned,
     .fqa-review-progress { height: 28px; padding: 0 9px; font-size: 12px; }
 }
 
-/* v30.6.6：头栏不再显示复习范围标题与顶栏标签（v30.6.0 搬上来的那组）
-   —— 只保留状态徽章里的「新卡」（显隐由 src/review.js _syncCardBadges 控制）。
-   DOM 与 _setReviewTitle / _renderStatsTags 逻辑保留，便于日后恢复。 */
-.fqa-review-head .fqa-review-title,
-.fqa-review-head .fqa-review-tags { display: none !important; }
+/* v30.6.6 / v30.6.7：头栏不再显示复习范围标题（标签胶囊照常显示在标题位右侧）
+   —— 状态徽章只保留「新卡」（显隐由 src/review.js _syncCardBadges 控制）。
+   DOM 与 _setReviewTitle 逻辑保留，便于日后恢复。 */
+.fqa-review-head .fqa-review-title { display: none !important; }
 
 .fqa-review-title {
     display: flex; align-items: center; gap: 6px;
