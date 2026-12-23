@@ -1768,11 +1768,10 @@ html[data-theme-mode="dark"] .fqa-card.is-frame.is-pinned,
     background: transparent;
     border-radius: var(--fqa-radius-lg);
 }
-/* v30.6.0：电脑端顶栏不再显示 筛选 / 加入复习集 两枚图标（v30.6.8 起「刷新」恢复显示） */
+/* v30.6.0：电脑端顶栏不再显示 筛选 / 加入复习集 两枚图标（v30.6.8 起「刷新」恢复显示）
+   v30.6.11：「大纲」按钮从顶栏搬回底部工具行上排中间（页签 / 分屏 / 新窗口显示，弹窗和手机隐藏） */
 .fqa-review-head-actions > .fqa-review-nb,
 .fqa-review-head-actions > .fqa-review-collect { display: none; }
-/* 「大纲」按钮不再显示（pc 页签 / 分屏 / 新窗口 / 弹窗全部隐藏；DOM 与大纲逻辑保留，便于日后恢复） */
-.fqa-review-outline-wrap { display: none !important; }
 
 /* 顶部第二行：卡片操作条（原 ⋯ 菜单摊开，2026-12 v27.0.0）
    整行居中；窄面板自动折行，行尾是主色实心的「结束」。 */
@@ -1829,8 +1828,6 @@ html[data-theme-mode="dark"] .fqa-card.is-frame.is-pinned,
     .fqa-review-head-main .fqa-review-flag,
     .fqa-review-head-main .fqa-review-tags { display: none; }
     .fqa-review-head-actions > button { width: 24px; height: 24px; }
-    .fqa-review-outline { height: 24px; padding: 0 7px; }
-    .fqa-review-outline span { display: none; }
     .fqa-review-head-actions svg { width: 13px; height: 13px; }
     .fqa-review-progress { height: 28px; padding: 0 9px; font-size: 12px; }
 }
@@ -2014,26 +2011,6 @@ html[data-theme-mode="dark"] .fqa-review-progress .fqa-prog-dv,
     .fqa-review-head .fqa-review-progress .fqa-prog-extra { display: none; }
 }
 
-.fqa-review-outline-wrap {
-    display: flex; align-items: center; flex-shrink: 0;
-    padding: 2px;
-    background: rgba(255, 255, 255, 0.18);
-    border-radius: var(--fqa-radius-lg);
-}
-.fqa-review-outline-wrap.fn__none,
-.fqa-mobile-review .fqa-review-outline-wrap { display: none !important; }
-.fqa-review-outline {
-    display: inline-flex; align-items: center; justify-content: center; gap: 4px;
-    height: 28px; padding: 0 10px 0 8px; flex-shrink: 0;
-    background: transparent; border: none;
-    border-radius: 14px;
-    color: var(--fqa-on-primary);
-    cursor: default; font-family: inherit; font-size: 13px; font-weight: 700; line-height: 1;
-}
-.fqa-review-outline span { white-space: nowrap; }
-.fqa-review-outline svg { flex: none; pointer-events: none; }
-.fqa-review-outline:hover { background: rgba(255, 255, 255, 0.28); }
-.fqa-review-outline.is-on { background: #fff; color: var(--fqa-primary); }
 .fqa-review-nb, .fqa-review-collect, .fqa-review-refresh, .fqa-review-close {
     display: flex; align-items: center; justify-content: center;
     width: 28px; height: 28px; flex-shrink: 0;   /* 原 36px，压低头栏高度 */
@@ -2395,7 +2372,7 @@ span.fqa-cloze-hide::before {
 }
 
 /* 底部工具行：与评分行同宽的一行小号「块状」按钮
-   （明天再学 / 放到最后 / 标签，答案后追加 点评） */
+   （明天再学 / 放到最后 / 大纲 / 标签，答案后追加 点评；大纲仅页签 / 分屏 / 新窗口显示） */
 .fqa-tool-row {
     display: flex;
     width: 100%;
@@ -2437,6 +2414,14 @@ span.fqa-cloze-hide::before {
 .fqa-mini-nav {
     background: var(--fqa-container-high);
     color: color-mix(in srgb, var(--fqa-primary) 72%, var(--b3-theme-on-background, #1c1b1f));
+}
+/* 大纲按钮（v30.6.11：放到上排工具行中间）：仅页签 / 分屏 / 新窗口显示（.fqa-review.is-outline），
+   弹窗与手机（无 is-outline）自动隐藏；展开时主色实心，收起时与「放到最后」同款浅主色底 */
+.fqa-review .fqa-review-outline { display: none; }
+.fqa-review.is-outline .fqa-review-outline { display: inline-flex; }
+.fqa-mini.fqa-review-outline.is-on {
+    background: var(--fqa-primary);
+    color: var(--fqa-on-primary);
 }
 
 /* 完成页：工具行收起后换成「← 撤销上一步 / 结束」一组 */
@@ -2695,6 +2680,9 @@ span.fqa-cloze-hide::before {
 .fqa-reveal-row .fqa-btn-prev { min-width: 140px; }
 .fqa-reveal-row .fqa-btn-skip { min-width: 84px; }
 .fqa-actions-before .fqa-tool-row { width: auto; margin-left: 143px; margin-right: 87px; }
+/* 有「大纲」按钮时上排变 4 枚（揭晓后 5 枚）：不再向「显示答案」左右让位，直接撑满整行，
+   避免 520px 分屏时每枚只剩 ~70px 把「明天再学」挤溢出 */
+.fqa-review.is-outline .fqa-actions-before .fqa-tool-row { width: 100%; margin-left: 0; margin-right: 0; }
 /* ============ 复习面板分屏最小宽度（v30.6.5，定为 500px） ============
    思源的分屏列是 .layout__center（整块中间区，type=center 的 Layout）的直接子元素 Wnd：
    `<div class="fn__flex-1 fn__flex">`（列），里面才是 `[data-type=wnd]` 与页签内容。
@@ -2805,7 +2793,7 @@ span.fqa-cloze-hide::before {
         flex: 1 1 calc(50% - 2px);
     }
 }
-/* 极窄操作区（< 200px，仅极小窗口兜底）：未揭晓工具行 3 枚改 2 列排布并收起图标，文字不再互相挤 */
+/* 极窄操作区（< 200px，仅极小窗口兜底）：未揭晓工具行（弹窗 3 枚）改 2 列排布并收起图标，文字不再互相挤 */
 @container fqa-actions (max-width: 199px) {
     .fqa-actions-before:not(.fqa-mobile-review *) .fqa-tool-row {
         flex-wrap: wrap;
@@ -2817,6 +2805,30 @@ span.fqa-cloze-hide::before {
         gap: 3px;
     }
     .fqa-actions-before:not(.fqa-mobile-review *) .fqa-tool-row .fqa-mini svg { display: none; }
+}
+/* 有「大纲」按钮时（页签 / 分屏 / 新窗口）：上排 4 枚、揭晓后 5 枚，更早一档退让：
+   ① < 480px：已揭晓 5 枚收起图标、内边距与字号降一档（「明天再学」需 ~86px，收起图标后 ~59px）；
+   ② < 320px：已揭晓 5 枚改 2 列折行；
+   ③ < 250px：未揭晓 4 枚改 2 列折行。 */
+@container fqa-actions (max-width: 479px) {
+    .fqa-review.is-outline .fqa-actions-after:not(.fqa-mobile-review *) .fqa-tool-row .fqa-mini {
+        padding: 0 3px;
+        font-size: 12.5px;
+        gap: 3px;
+    }
+    .fqa-review.is-outline .fqa-actions-after:not(.fqa-mobile-review *) .fqa-tool-row .fqa-mini svg { display: none; }
+}
+@container fqa-actions (max-width: 319px) {
+    .fqa-review.is-outline .fqa-actions-after:not(.fqa-mobile-review *) .fqa-tool-row { flex-wrap: wrap; }
+    .fqa-review.is-outline .fqa-actions-after:not(.fqa-mobile-review *) .fqa-tool-row .fqa-mini {
+        flex: 1 1 calc(50% - 2px);
+    }
+}
+@container fqa-actions (max-width: 249px) {
+    .fqa-review.is-outline .fqa-actions-before:not(.fqa-mobile-review *) .fqa-tool-row { flex-wrap: wrap; }
+    .fqa-review.is-outline .fqa-actions-before:not(.fqa-mobile-review *) .fqa-tool-row .fqa-mini {
+        flex: 1 1 calc(50% - 2px);
+    }
 }
 
 /* 完成页「结束」——主色实心，与左侧「← 撤销上一步」拼成一对（左圆右圆、悬停回弹成胶囊） */
