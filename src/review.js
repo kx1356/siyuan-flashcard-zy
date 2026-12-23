@@ -1644,7 +1644,7 @@ module.exports = {
 
     /**
      * 头栏的两个状态标记：
-     *   ① 卡片状态徽章——V2 有 new / learning / relearning / review，只显示"新"会漏掉后三种；
+     *   ① 卡片状态徽章——v30.6.6 起只保留「新卡」；学习中 / 重学 / 复习 不再显示；
      *   ② 旗标色点——只有设了旗标才出现，颜色对齐原生 flashcardV2FlagColors。
      * 两者都只影响观感，不影响评分逻辑。
      */
@@ -1663,15 +1663,15 @@ module.exports = {
                     el.classList.add("fn__none");
                 }
             } else {
+                // v30.6.6：状态徽章只保留「新卡」；学习中 / 重学 / 复习 不再显示
                 var nm = card.stateName || "";
-                var text = "新卡";
-                var cls = "is-new";
-                if (nm === "learning") { text = "学习中"; cls = "is-learning"; }
-                else if (nm === "relearning") { text = "重学"; cls = "is-relearning"; }
-                else if (nm === "review") { text = "复习"; cls = "is-review"; }
-                el.textContent = text;
-                el.className = "fqa-review-new " + cls;
-                el.title = "卡片状态：" + text + (card.reps ? "（已复习 " + card.reps + " 次）" : "");
+                if (nm === "new" || (!nm && card.state === 0)) {
+                    el.textContent = "新卡";
+                    el.className = "fqa-review-new is-new";
+                    el.title = "当前是新卡";
+                } else {
+                    el.className = "fqa-review-new fn__none";
+                }
             }
         }
         var flagEl = dlg && dlg.querySelector ? dlg.querySelector(".fqa-review-flag") : null;
