@@ -2194,7 +2194,9 @@ html[data-theme-mode="dark"] .fqa-review-progress .fqa-prog-dv,
     white-space: nowrap;
     overflow: hidden;
 }
-.fqa-tag-chip-nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 行高不能跟着胶囊的 line-height:1 走：emoji（如 ⭐）的字形上下会超出 1em 行盒，被 overflow:hidden 切掉顶部；
+   留足行高 + 上下 1px 内边距，星标 / 表情类标签在顶栏与手机统计条都能完整显示 */
+.fqa-tag-chip-nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.5; padding: 1px 0; }
 .fqa-tag-chip svg { width: 11px; height: 11px; flex-shrink: 0; }
 .fqa-tag-chip-hash { font-weight: 800; opacity: 0.5; margin-right: -1px; }
 .fqa-tag-chip--flash {
