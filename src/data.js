@@ -631,7 +631,7 @@ module.exports = {
      * 到期口径与 _fetchCardsV2 一致（C.isDueCard），避免「浮层说有 N 张、点进去空队列」。
      */
     _docScopeDueCounts: async function (rootID) {
-        var out = { current: 0, tree: 0, childDocs: 0, degraded: false };
+        var out = { current: 0, tree: 0, childDocs: 0, degraded: false, currentNew: 0, treeNew: 0 };
         if (!rootID) return out;
         var ids = await this._docTreeIDs(rootID);
         out.degraded = !!this._docTreeDegraded;
@@ -644,15 +644,22 @@ module.exports = {
             all.forEach(function (c) {
                 if (!c || !c.cardID || !scope[c.sourceRootID]) return;
                 if (!C.isDueCard(c, now)) return;
+                var isNew = c.state === 0 || c.stateName === "new";
                 out.tree++;
-                if (c.sourceRootID === rootID) out.current++;
+                if (isNew) out.treeNew++;
+                if (c.sourceRootID === rootID) {
+                    out.current++;
+                    if (isNew) out.currentNew++;
+                }
             });
             return out;
         }
         var a = await this._fetchCards("doc", rootID);
         var b = await this._fetchCards("docTree", rootID);
         out.current = (a && a.cards) ? a.cards.length : 0;
+        out.currentNew = (a && a.unreviewedNewCardCount) || 0;
         out.tree = (b && b.cards) ? b.cards.length : 0;
+        out.treeNew = (b && b.unreviewedNewCardCount) || 0;
         return out;
     },
 

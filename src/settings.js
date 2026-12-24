@@ -637,6 +637,7 @@ module.exports = {
     _toggleDocScopeMenu: async function (ev, protyle) {
         if (this._scopeMenuEl) { this._closeDocScopeMenu(); return; }
         this._closeDocScopeMenu();
+        this._scopeCounts = null;
         var anchor = this._docScopeAnchor(ev);
         var p = (protyle && protyle.block && protyle.block.rootID) ? protyle : null;
         var rootID = p ? p.block.rootID : "";
@@ -701,6 +702,7 @@ module.exports = {
         try {
             var counts = await this._docScopeDueCounts(rootID);
             if (this._scopeMenuEl !== el) return;
+            this._scopeCounts = counts;
             var cCur = el.querySelector('[data-cnt="current"]');
             var cTree = el.querySelector('[data-cnt="tree"]');
             if (cCur) cCur.textContent = "到期 " + counts.current + " 张";
@@ -723,7 +725,29 @@ module.exports = {
         } catch (e) { /* 统计失败不影响选卡复习 */ }
     },
 
+    /**
+     * 新窗口打开方式走内核 startSession，卡片队列受 newLimit + reviewLimit 截断
+     * （实机 3.9.1-rc.4 验证：传全量 cardIDs 也会按每日额度截取）。
+     * 所选范围超限时明确提示，避免浮层显示「到期 N 张」但实际只复习额度内那部分。
+     */
+    _warnDocScopeWindowLimit: function (scope, counts) {
+        if (!counts || typeof this._reviewOpenKind !== "function" || this._reviewOpenKind() !== "window") return;
+        var cfg = (window.siyuan && window.siyuan.config && window.siyuan.config.flashcard) || {};
+        var ln = cfg.newCardLimit == null ? 20 : Number(cfg.newCardLimit);
+        var rl = cfg.reviewCardLimit == null ? 200 : Number(cfg.reviewCardLimit);
+        var total = scope === "tree" ? counts.tree : counts.current;
+        var nNew = scope === "tree" ? counts.treeNew : counts.currentNew;
+        var nOld = total - nNew;
+        if (nNew > ln || nOld > rl) {
+            showMessage("新窗口模式受每日额度限制（新卡 " + ln + " / 复习 " + rl +
+                "），本次最多复习 " + (ln + rl) + " 张；要复习全部到期卡，可在设置 → 复习打开方式改用「右侧分屏」", 5000);
+        }
+    },
+
     _startDocScopeReview: async function (scope, rootID, docName) {
+        var counts = this._scopeCounts;
+        this._scopeCounts = null;
+        this._warnDocScopeWindowLimit(scope, counts);
         var kind = scope === "tree" ? "docTree" : "doc";
         var title = scope === "tree" ? (docName + " · 含子文档") : docName;
         if (isMobile()) {
