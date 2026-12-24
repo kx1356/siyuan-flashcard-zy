@@ -1628,17 +1628,36 @@ html[data-theme-mode="dark"] .fqa-card.is-frame.is-pinned,
 .fqa-mobile-review .fqa-m-only { display: inline-flex !important; }
 .fqa-mobile-review .fqa-rate-row .fqa-btn-prev,
 .fqa-mobile-review .fqa-rate-row .fqa-btn-skip { display: none !important; }
+/* v30.6.13：手机揭晓后工具行（上排）改版（只作用于揭晓后，揭晓前保持原样）：
+   ① 统一中性灰底 + 深灰字；按钮高 52px，形状与下排四档评分一致（两端 28px 大圆角、中间 8px、悬停 20px）；
+   ② 4 字按钮文字分两行（明天/再学、放到/最后、本轮/跳过），按钮拉长不挤；
+   ③ 上一步按内容宽，其余 5 枚等宽均分。 */
+.fqa-mobile-review .fqa-actions-after .fqa-tool-row { gap: 4px; }
 .fqa-mobile-review .fqa-actions-after .fqa-btn-prev.fqa-m-only { order: -1; flex: 0 0 auto; }
-.fqa-mobile-review .fqa-actions-after .fqa-btn-skip.fqa-m-only { order: 1; flex: 0 0 auto; }
-.fqa-mobile-review .fqa-actions-after .fqa-tool-row > .fqa-mini { border-radius: 8px; }
-.fqa-mobile-review .fqa-actions-after .fqa-tool-row > .fqa-btn-prev.fqa-m-only { border-radius: 20px 8px 8px 20px; }
-.fqa-mobile-review .fqa-actions-after .fqa-tool-row > .fqa-btn-skip.fqa-m-only { border-radius: 8px 20px 20px 8px; }
-.fqa-mobile-review .fqa-actions-after .fqa-tool-row > .fqa-mini:hover { border-radius: 12px; }
+.fqa-mobile-review .fqa-actions-after .fqa-btn-skip.fqa-m-only { order: 1; flex: 1 1 0; min-width: 0; }
+.fqa-mobile-review .fqa-actions-after .fqa-tool-row > .fqa-mini {
+    height: 52px;
+    padding: 0 4px;
+    font-size: 12.5px;
+    line-height: 1.2;
+    background: #E5E7EB;
+    color: #4B5058;
+    border-radius: 8px;
+    white-space: normal;
+}
+.fqa-mobile-review .fqa-actions-after .fqa-tool-row > .fqa-mini .fqa-tl { display: block; line-height: 1.2; }
+.fqa-mobile-review .fqa-actions-after .fqa-tool-row > .fqa-mini .fqa-tl2 { display: block; }
+.fqa-mobile-review .fqa-actions-after .fqa-tool-row > .fqa-btn-prev.fqa-m-only { border-radius: 28px 8px 8px 28px; padding: 0 9px; white-space: nowrap; }
+.fqa-mobile-review .fqa-actions-after .fqa-tool-row > .fqa-btn-skip.fqa-m-only { border-radius: 8px 28px 28px 8px; }
+.fqa-mobile-review .fqa-actions-after .fqa-tool-row > .fqa-mini:hover { border-radius: 20px; }
+.fqa-mobile-review .fqa-actions-after .fqa-tool-row > .fqa-mini:not(.fqa-m-only) { flex: 1 1 0; min-width: 0; }
+html[data-theme-mode="dark"] .fqa-mobile-review .fqa-actions-after .fqa-tool-row > .fqa-mini,
+.b3-theme-dark .fqa-mobile-review .fqa-actions-after .fqa-tool-row > .fqa-mini {
+    background: #3A3D44;
+    color: #E4E6EA;
+}
 .fqa-mobile-review .fqa-tool-row .fqa-mini svg { display: none; }
 .fqa-mobile-review .fqa-tool-row .fqa-mini { gap: 0; }
-/* 手机揭晓后的工具行有 6 枚（上一步 / 明天再学 / 放到最后 / 标签 / 点评 / 本轮跳过）：
-   按内容分配宽度，避免 4 字按钮被压得溢出 */
-.fqa-mobile-review .fqa-actions-after .fqa-tool-row > .fqa-mini:not(.fqa-m-only) { flex: 1 1 auto; }
 .fqa-mobile-review .fqa-reveal-row .fqa-btn-prev,
 .fqa-mobile-review .fqa-reveal-row .fqa-btn-skip {
     flex: 1.2 1 0;
@@ -3075,6 +3094,9 @@ span.fqa-cloze-hide::before {
 @media (max-width: 359px) {
     .fqa-mobile-review .fqa-tool-row { gap: 2px; }
     .fqa-mobile-review .fqa-tool-row .fqa-mini { padding: 0 2px; font-size: 12px; }
+    .fqa-mobile-review .fqa-actions-after .fqa-tool-row { gap: 2px; }
+    .fqa-mobile-review .fqa-actions-after .fqa-tool-row > .fqa-mini { padding: 0 2px; font-size: 12px; }
+    .fqa-mobile-review .fqa-actions-after .fqa-tool-row > .fqa-btn-prev.fqa-m-only { padding: 0 7px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

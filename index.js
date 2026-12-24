@@ -2661,9 +2661,9 @@ module.exports = {
                             '<div class="fqa-tool-row">' +
                                 '<button class="fqa-mini fqa-tool-bury" title="明天再学（把这张卡埋藏到明天）">' +
                                     '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M20.7 14.3A8.6 8.6 0 0 1 9.7 3.3 8.6 8.6 0 1 0 20.7 14.3z"/></svg>' +
-                                    '<span>明天再学</span>' +
+                                    '<span class="fqa-tl">明天<span class="fqa-tl2">再学</span></span>' +
                                 '</button>' +
-                                '<button class="fqa-mini fqa-mini-nav fqa-btn-later" title="放到最后（把这张卡放到本轮最后）">放到最后</button>' +
+                                '<button class="fqa-mini fqa-mini-nav fqa-btn-later" title="放到最后（把这张卡放到本轮最后）"><span class="fqa-tl">放到<span class="fqa-tl2">最后</span></span></button>' +
                                 '<button class="fqa-mini fqa-mini-nav fqa-review-outline" type="button" title="大纲" aria-pressed="false">' +
                                     '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M4 6.2h16v1.8H4V6.2zm0 4.9h10.5v1.8H4v-1.8zm0 4.9h16v1.8H4v-1.8z"/></svg>' +
                                     '<span>大纲</span>' +
@@ -2673,7 +2673,7 @@ module.exports = {
                                     '<span>标签</span>' +
                                 '</button>' +
                                 '<button class="fqa-mini fqa-mini-nav fqa-btn-prev fqa-m-only" data-type="-2" title="撤销上一步">← 上一步</button>' +
-                                '<button class="fqa-mini fqa-mini-nav fqa-btn-skip fqa-m-only" title="本轮不再出现，不评分">本轮跳过</button>' +
+                                '<button class="fqa-mini fqa-mini-nav fqa-btn-skip fqa-m-only" title="本轮不再出现，不评分"><span class="fqa-tl">本轮<span class="fqa-tl2">跳过</span></span></button>' +
                                 '<button class="fqa-mini fqa-tool-note" title="记下你对这张卡的想法">' +
                                     '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M4.5 19.5h4L19 9a2.12 2.12 0 0 0-3-3L5.5 16.5v3z"/><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" d="M14.6 6.4l3 3"/></svg>' +
                                     '<span>点评</span>' +
