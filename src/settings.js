@@ -624,13 +624,14 @@ module.exports = {
     _placeDocScopeMenu: function (el, anchor) {
         if (!el || !anchor) return;
         var r = anchor.getBoundingClientRect();
-        var w = el.offsetWidth || 288;
-        var h = el.offsetHeight || 150;
-        var left = Math.max(8, Math.min(r.left - 8, innerWidth - w - 8));
-        var top = r.bottom + 6;
-        if (top + h > innerHeight - 8) top = Math.max(8, r.top - h - 6);
+        var w = el.offsetWidth || 248;
+        var h = el.offsetHeight || 130;
+        // 右边缘对齐闪电按钮：浮层整体落在闪电左侧，不向右侵入右侧栏
+        var left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8));
+        var menuTop = r.bottom + 6;
+        if (menuTop + h > innerHeight - 8) menuTop = Math.max(8, r.top - h - 6);
         el.style.left = Math.round(left) + "px";
-        el.style.top = Math.round(top) + "px";
+        el.style.top = Math.round(menuTop) + "px";
     },
 
     _toggleDocScopeMenu: async function (ev, protyle) {
@@ -658,7 +659,7 @@ module.exports = {
                 '<span class="fqa-scope-sub" data-sub></span>' +
                 '<span class="fqa-scope-x" title="关闭">✕</span></div>' +
             '<div class="fqa-scope-opts">' +
-                '<div class="fqa-scope-opt is-sel" data-scope="current" role="menuitem">' +
+                '<div class="fqa-scope-opt" data-scope="current" role="menuitem">' +
                     '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' +
                         '<path d="M13 3 5 14h6l-1 7 8-11h-6z"/></svg>' +
                     '<span class="fqa-scope-nm">当前文档</span>' +

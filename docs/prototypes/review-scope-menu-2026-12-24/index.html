@@ -178,20 +178,20 @@ html[data-theme="dark"] .badge.solid { color: #0b1c33; }
 .m-check svg { width: 11px; height: 11px; }
 
 /* 方案 C：分段卡片 Popover */
-.menu.c { width: 288px; padding: 12px; border-radius: 14px; }
-.pop-head { display: flex; align-items: center; margin-bottom: 10px; font-size: 13px; font-weight: 700; }
-.pop-head .pop-sub { margin-left: auto; font-size: 11px; font-weight: 500; color: var(--muted); }
-.pop-head .pop-x { margin-left: 10px; color: var(--muted); font-size: 14px; opacity: .7; }
-.pop-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.menu.c { width: 226px; padding: 10px; border-radius: 12px; }
+.pop-head { display: flex; align-items: center; margin-bottom: 8px; font-size: 12.5px; font-weight: 700; }
+.pop-head .pop-sub { margin-left: auto; font-size: 10.5px; font-weight: 500; color: var(--muted); }
+.pop-head .pop-x { margin-left: 8px; color: var(--muted); font-size: 12px; opacity: .7; }
+.pop-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .pop-opt {
-  border: 1px solid var(--border); border-radius: 10px; padding: 10px 8px;
+  border: 1px solid var(--border); border-radius: 9px; padding: 8px 5px;
   text-align: center; cursor: pointer; display: flex; flex-direction: column;
-  align-items: center; gap: 5px; background: var(--ed-doc);
+  align-items: center; gap: 4px; background: var(--ed-doc);
 }
 .pop-opt:hover, .pop-opt.sel { border-color: var(--primary); background: var(--primary-soft); }
-.pop-opt svg { width: 20px; height: 20px; color: var(--primary); }
-.pop-opt b { font-size: 12.5px; }
-.pop-opt small { font-size: 11px; color: var(--muted); }
+.pop-opt svg { width: 18px; height: 18px; color: var(--primary); }
+.pop-opt b { font-size: 12px; }
+.pop-opt small { font-size: 10.5px; color: var(--muted); }
 .pop-foot { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
 .pop-go {
   flex: 1; border: 0; border-radius: 8px; padding: 7px 10px;
@@ -373,7 +373,7 @@ html[data-theme="dark"] .pop-go { color: #0b1c33; }
       <tr><td>二次确认</td><td>无</td><td>无</td><td>无（已去掉「开始复习」按钮）</td></tr>
       <tr><td>图标下拉提示</td><td>不变</td><td>右下蓝色小箭头</td><td>右下蓝色小箭头</td></tr>
     </table>
-    <p style="margin:12px 0 0"><b>已落地行为：</b>点闪电弹双卡浮层 → 点「当前文档」走原 <code>doc</code> 范围，点「含子文档」走新增 <code>docTree</code> 范围（按 <code>blocks.path</code> 查全部后代文档，V2 全量缓存本地过滤，旧内核逐文档拉取）；当前文档<b>没有子文档</b>时自动只显示「当前文档」一项；点外部 / Esc / ✕ 关闭浮层。</p>
+    <p style="margin:12px 0 0"><b>已落地行为：</b>点闪电弹双卡浮层 → 点「当前文档」走原 <code>doc</code> 范围，点「含子文档」走新增 <code>docTree</code> 范围（按 <code>blocks.path</code> 查全部后代文档，V2 全量缓存本地过滤，旧内核逐文档拉取）；当前文档<b>没有子文档</b>时自动只显示「当前文档」一项；浮层宽 226px、右边缘对齐闪电图标（落在编辑区内，不挡右侧栏）；点外部 / Esc / ✕ 关闭浮层。</p>
   </div>
 </div>
 
@@ -388,7 +388,7 @@ html[data-theme="dark"] .pop-go { color: #0b1c33; }
       if (!stage || !anchor || !menu) return;
       var r = anchor.getBoundingClientRect();
       var s = stage.getBoundingClientRect();
-      var left = Math.min(Math.max(8, r.left - s.left - 8), s.width - menu.offsetWidth - 8);
+      var left = Math.max(8, Math.min(r.right - s.left - menu.offsetWidth, s.width - menu.offsetWidth - 8));
       menu.style.left = Math.round(left) + "px";
       menu.style.top = Math.round(r.bottom - s.top + 6) + "px";
     });

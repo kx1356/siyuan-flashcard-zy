@@ -4355,36 +4355,36 @@ html[data-theme-mode="dark"] .fqa-manage,
 .fqa-scope-menu {
     position: fixed;
     z-index: 1080;
-    width: 288px;
-    padding: 12px;
+    width: 226px;
+    padding: 10px;
     font-family: var(--fqa-font);
-    font-size: 13px;
+    font-size: 12px;
     color: var(--b3-theme-on-background, #1c1b1f);
     background: var(--fqa-surface);
     border: 1px solid var(--fqa-outline);
-    border-radius: 14px;
+    border-radius: 12px;
     box-shadow: var(--fqa-elev-3);
     animation: fqa-ws-pop 0.16s var(--fqa-spring) both;
 }
 .fqa-scope-menu, .fqa-scope-menu * { box-sizing: border-box; }
 .fqa-scope-head {
-    display: flex; align-items: center; margin-bottom: 10px;
-    font-size: 13px; font-weight: 700;
+    display: flex; align-items: center; margin-bottom: 8px;
+    font-size: 12.5px; font-weight: 700;
 }
 .fqa-scope-sub {
-    margin-left: auto; font-size: 11px; font-weight: 500;
+    margin-left: auto; font-size: 10.5px; font-weight: 500;
     color: color-mix(in srgb, var(--b3-theme-on-background, #1c1b1f) 52%, transparent);
 }
 .fqa-scope-x {
-    margin-left: 10px; color: var(--b3-theme-on-background, #1c1b1f);
-    opacity: .5; font-size: 13px; cursor: pointer; padding: 0 2px;
+    margin-left: 8px; color: var(--b3-theme-on-background, #1c1b1f);
+    opacity: .5; font-size: 12px; cursor: pointer; padding: 0 2px;
 }
 .fqa-scope-x:hover { opacity: 1; }
-.fqa-scope-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.fqa-scope-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .fqa-scope-menu.is-single .fqa-scope-opts { grid-template-columns: 1fr; }
 .fqa-scope-opt {
-    display: flex; flex-direction: column; align-items: center; gap: 5px;
-    padding: 10px 8px; border-radius: 10px; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    padding: 8px 5px; border-radius: 9px; cursor: pointer;
     border: 1px solid var(--fqa-outline);
     background: var(--b3-theme-background, #fff);
     transition: border-color .14s var(--fqa-ease), background .14s var(--fqa-ease);
@@ -4393,9 +4393,9 @@ html[data-theme-mode="dark"] .fqa-manage,
     border-color: var(--fqa-primary);
     background: var(--fqa-tonal);
 }
-.fqa-scope-opt svg { width: 20px; height: 20px; color: var(--fqa-primary); }
-.fqa-scope-nm { font-size: 12.5px; font-weight: 700; }
+.fqa-scope-opt svg { width: 18px; height: 18px; color: var(--fqa-primary); }
+.fqa-scope-nm { font-size: 12px; font-weight: 700; }
 .fqa-scope-cnt {
-    font-size: 11px; line-height: 1.35; text-align: center;
+    font-size: 10.5px; line-height: 1.35; text-align: center;
     color: color-mix(in srgb, var(--b3-theme-on-background, #1c1b1f) 58%, transparent);
 }
