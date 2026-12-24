@@ -1636,9 +1636,10 @@ html[data-theme-mode="dark"] .fqa-card.is-frame.is-pinned,
 .fqa-mobile-review .fqa-actions-after .fqa-btn-prev.fqa-m-only { order: -1; flex: 0 0 auto; }
 .fqa-mobile-review .fqa-actions-after .fqa-btn-skip.fqa-m-only { order: 1; flex: 1 1 0; min-width: 0; }
 .fqa-mobile-review .fqa-actions-after .fqa-tool-row > .fqa-mini {
+    --fqa-tl-fs: 12.5px;
     height: 52px;
     padding: 0 4px;
-    font-size: 12.5px;
+    font-size: var(--fqa-tl-fs);
     line-height: 1.2;
     background: #E5E7EB;
     color: #4B5058;
@@ -1647,6 +1648,23 @@ html[data-theme-mode="dark"] .fqa-card.is-frame.is-pinned,
 }
 .fqa-mobile-review .fqa-actions-after .fqa-tool-row > .fqa-mini .fqa-tl { display: block; line-height: 1.2; }
 .fqa-mobile-review .fqa-actions-after .fqa-tool-row > .fqa-mini .fqa-tl2 { display: block; }
+/* 兜底（v30.6.14）：若脚本仍是旧缓存（按钮里没有 .fqa-tl 拆分标记），用伪元素强制 2+2 两行，
+   避免 4 字按宽度自然折成「3+1」 */
+.fqa-mobile-review .fqa-actions-after .fqa-tool-row > .fqa-tool-bury:not(:has(.fqa-tl)),
+.fqa-mobile-review .fqa-actions-after .fqa-tool-row > .fqa-btn-later:not(:has(.fqa-tl)),
+.fqa-mobile-review .fqa-actions-after .fqa-tool-row > .fqa-btn-skip.fqa-m-only:not(:has(.fqa-tl)) { font-size: 0; }
+.fqa-mobile-review .fqa-actions-after .fqa-tool-row > .fqa-tool-bury:not(:has(.fqa-tl))::before,
+.fqa-mobile-review .fqa-actions-after .fqa-tool-row > .fqa-btn-later:not(:has(.fqa-tl))::before,
+.fqa-mobile-review .fqa-actions-after .fqa-tool-row > .fqa-btn-skip.fqa-m-only:not(:has(.fqa-tl))::before {
+    display: block;
+    font-size: var(--fqa-tl-fs, 12.5px);
+    line-height: 1.2;
+    white-space: pre;
+    text-align: center;
+}
+.fqa-mobile-review .fqa-actions-after .fqa-tool-row > .fqa-tool-bury:not(:has(.fqa-tl))::before { content: "明天\A 再学"; }
+.fqa-mobile-review .fqa-actions-after .fqa-tool-row > .fqa-btn-later:not(:has(.fqa-tl))::before { content: "放到\A 最后"; }
+.fqa-mobile-review .fqa-actions-after .fqa-tool-row > .fqa-btn-skip.fqa-m-only:not(:has(.fqa-tl))::before { content: "本轮\A 跳过"; }
 .fqa-mobile-review .fqa-actions-after .fqa-tool-row > .fqa-btn-prev.fqa-m-only { border-radius: 28px 8px 8px 28px; padding: 0 9px; white-space: nowrap; }
 .fqa-mobile-review .fqa-actions-after .fqa-tool-row > .fqa-btn-skip.fqa-m-only { border-radius: 8px 28px 28px 8px; }
 .fqa-mobile-review .fqa-actions-after .fqa-tool-row > .fqa-mini:hover { border-radius: 20px; }
@@ -3095,7 +3113,7 @@ span.fqa-cloze-hide::before {
     .fqa-mobile-review .fqa-tool-row { gap: 2px; }
     .fqa-mobile-review .fqa-tool-row .fqa-mini { padding: 0 2px; font-size: 12px; }
     .fqa-mobile-review .fqa-actions-after .fqa-tool-row { gap: 2px; }
-    .fqa-mobile-review .fqa-actions-after .fqa-tool-row > .fqa-mini { padding: 0 2px; font-size: 12px; }
+    .fqa-mobile-review .fqa-actions-after .fqa-tool-row > .fqa-mini { --fqa-tl-fs: 12px; padding: 0 2px; font-size: var(--fqa-tl-fs); }
     .fqa-mobile-review .fqa-actions-after .fqa-tool-row > .fqa-btn-prev.fqa-m-only { padding: 0 7px; }
 }
 
