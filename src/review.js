@@ -3456,9 +3456,18 @@ module.exports = {
                 // V2：reset 会把复习状态整体回到 new（保留暂停/埋藏标记）
                 res = await api.manage({ action: "reset", cardIDs: [card.cardID] });
                 if (res && res.code === 0) { this._invalidateV2Cards(); }
+            } else if (this._cardType === "docTree") {
+                // 含子文档范围：子文档卡的归属文档不是根文档，不能按 type:"doc" + rootID 重置；
+                // 与逾期重学同一条路径，走 type:"all" + 该卡所在 deckID，不受复习范围限制
+                res = await fetchSyncPost("/api/riff/resetRiffCards", {
+                    type: "all",
+                    id: "",
+                    deckID: (card && card.deckID) || QUICK_DECK_ID,
+                    blockIDs: [card.blockID]
+                });
             } else {
                 res = await fetchSyncPost("/api/riff/resetRiffCards", {
-                    type: this._cardType === "docTree" ? "doc" : (this._cardType === "deck" ? "all" : this._cardType),
+                    type: this._cardType === "deck" ? "all" : this._cardType,
                     id: this._cardID,
                     deckID: QUICK_DECK_ID,
                     blockIDs: [card.blockID]

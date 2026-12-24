@@ -432,6 +432,10 @@ var SQL_IN_CHUNK = C.SQL_IN_CHUNK;
 var V2_TTL_MS = 30 * 1000;
 var v2Cache = { at: 0, key: "", list: null, inflight: null };
 
+// 文档树 ID 缓存（30s TTL，按 rootID 独立）：避免每次点面包屑闪电都全表 path LIKE
+var DOC_TREE_TTL_MS = 30 * 1000;
+var docTreeCache = {};
+
 var V2_STATE = { "new": 0, "learning": 1, "relearning": 1, "review": 2 };
 
 /**
@@ -1003,15 +1007,27 @@ module.exports = {
      * 当前文档 + 全部后代文档的 ID 列表（含自身，首个即 rootID）。
      * 思源 blocks.path 形如 /<boxID>/<ancestorID>/.../<docID>/，因此
      * path LIKE '%/<rootID>/%' 同时命中自身与所有层级子文档。
-     * SQL 异常时降级为仅当前文档，不影响主流程。
+     * 用 _sqlEsc + ESCAPE '\' 避免通配符误匹配；结果缓存 30s。
+     * SQL 失败或结果被截断时置 _docTreeDegraded = true，由浮层明确提示，不静默降级。
      */
     _docTreeIDs: async function (rootID) {
-        if (!rootID || !/^[0-9a-zA-Z_-]{8,64}$/.test(rootID)) return rootID ? [rootID] : [];
+        if (!rootID || !/^[0-9a-zA-Z-]{8,64}$/.test(rootID)) {
+            this._docTreeDegraded = !!rootID;
+            return rootID ? [rootID] : [];
+        }
+        this._docTreeDegraded = false;
+        var cached = docTreeCache[rootID];
+        if (cached && Date.now() - cached.at < DOC_TREE_TTL_MS) return cached.ids.slice();
         try {
+            var esc = this._sqlEsc(rootID);
             var res = await fetchSyncPost("/api/query/sql", {
-                stmt: "SELECT id FROM blocks WHERE type='d' AND path LIKE '%/" + rootID + "/%' LIMIT 5000"
+                stmt: "SELECT id FROM blocks WHERE type='d' AND path LIKE '%/" + esc + "/%' ESCAPE '\\' LIMIT 20000"
             });
-            var rows = (res && res.code === 0 && res.data) ? res.data : [];
+            if (!(res && res.code === 0 && res.data)) {
+                this._docTreeDegraded = true;
+                return [rootID];
+            }
+            var rows = res.data;
             var ids = [rootID];
             var seen = {};
             seen[rootID] = 1;
@@ -1019,8 +1035,11 @@ module.exports = {
                 var id = rows[i] && rows[i].id;
                 if (id && !seen[id]) { seen[id] = 1; ids.push(id); }
             }
+            if (rows.length >= 20000) { this._docTreeDegraded = true; }
+            docTreeCache[rootID] = { at: Date.now(), ids: ids.slice() };
             return ids;
         } catch (e) {
+            this._docTreeDegraded = true;
             return [rootID];
         }
     },
@@ -1030,9 +1049,10 @@ module.exports = {
      * 到期口径与 _fetchCardsV2 一致（C.isDueCard），避免「浮层说有 N 张、点进去空队列」。
      */
     _docScopeDueCounts: async function (rootID) {
-        var out = { current: 0, tree: 0, childDocs: 0 };
+        var out = { current: 0, tree: 0, childDocs: 0, degraded: false };
         if (!rootID) return out;
         var ids = await this._docTreeIDs(rootID);
+        out.degraded = !!this._docTreeDegraded;
         out.childDocs = Math.max(0, ids.length - 1);
         if ((await MODE.get()) === MODE.V2) {
             var all = uniqByCard(await this._v2AllCards());
@@ -5711,9 +5731,18 @@ module.exports = {
                 // V2：reset 会把复习状态整体回到 new（保留暂停/埋藏标记）
                 res = await api.manage({ action: "reset", cardIDs: [card.cardID] });
                 if (res && res.code === 0) { this._invalidateV2Cards(); }
+            } else if (this._cardType === "docTree") {
+                // 含子文档范围：子文档卡的归属文档不是根文档，不能按 type:"doc" + rootID 重置；
+                // 与逾期重学同一条路径，走 type:"all" + 该卡所在 deckID，不受复习范围限制
+                res = await fetchSyncPost("/api/riff/resetRiffCards", {
+                    type: "all",
+                    id: "",
+                    deckID: (card && card.deckID) || QUICK_DECK_ID,
+                    blockIDs: [card.blockID]
+                });
             } else {
                 res = await fetchSyncPost("/api/riff/resetRiffCards", {
-                    type: this._cardType === "docTree" ? "doc" : (this._cardType === "deck" ? "all" : this._cardType),
+                    type: this._cardType === "deck" ? "all" : this._cardType,
                     id: this._cardID,
                     deckID: QUICK_DECK_ID,
                     blockIDs: [card.blockID]
@@ -11091,11 +11120,15 @@ module.exports = {
             if (cTree) cTree.textContent = "到期 " + counts.tree + " 张";
             var sub = el.querySelector("[data-sub]");
             if (sub) sub.textContent = counts.childDocs ? (counts.childDocs + " 个子文档") : "";
-            // 无子文档：隐藏第二项，避免给出无效选项
-            if (!counts.childDocs) {
+            // 无子文档或 SQL 降级：隐藏第二项，避免给出无效/误导选项
+            if (!counts.childDocs || counts.degraded) {
                 var treeOpt = el.querySelector('[data-scope="tree"]');
                 if (treeOpt) treeOpt.remove();
                 el.classList.add("is-single");
+                if (counts.degraded) {
+                    if (sub) sub.textContent = "子文档未加载";
+                    showMessage("子文档查询失败或结果被截断，本次仅显示「当前文档」", 3500);
+                }
             } else if (anchor) {
                 anchor.classList.add("fqa-scope-anchor");
             }

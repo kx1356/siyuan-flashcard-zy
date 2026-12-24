@@ -707,11 +707,15 @@ module.exports = {
             if (cTree) cTree.textContent = "到期 " + counts.tree + " 张";
             var sub = el.querySelector("[data-sub]");
             if (sub) sub.textContent = counts.childDocs ? (counts.childDocs + " 个子文档") : "";
-            // 无子文档：隐藏第二项，避免给出无效选项
-            if (!counts.childDocs) {
+            // 无子文档或 SQL 降级：隐藏第二项，避免给出无效/误导选项
+            if (!counts.childDocs || counts.degraded) {
                 var treeOpt = el.querySelector('[data-scope="tree"]');
                 if (treeOpt) treeOpt.remove();
                 el.classList.add("is-single");
+                if (counts.degraded) {
+                    if (sub) sub.textContent = "子文档未加载";
+                    showMessage("子文档查询失败或结果被截断，本次仅显示「当前文档」", 3500);
+                }
             } else if (anchor) {
                 anchor.classList.add("fqa-scope-anchor");
             }

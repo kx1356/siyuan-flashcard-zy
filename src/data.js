@@ -14,6 +14,10 @@ var SQL_IN_CHUNK = C.SQL_IN_CHUNK;
 var V2_TTL_MS = 30 * 1000;
 var v2Cache = { at: 0, key: "", list: null, inflight: null };
 
+// 文档树 ID 缓存（30s TTL，按 rootID 独立）：避免每次点面包屑闪电都全表 path LIKE
+var DOC_TREE_TTL_MS = 30 * 1000;
+var docTreeCache = {};
+
 var V2_STATE = { "new": 0, "learning": 1, "relearning": 1, "review": 2 };
 
 /**
@@ -585,15 +589,27 @@ module.exports = {
      * 当前文档 + 全部后代文档的 ID 列表（含自身，首个即 rootID）。
      * 思源 blocks.path 形如 /<boxID>/<ancestorID>/.../<docID>/，因此
      * path LIKE '%/<rootID>/%' 同时命中自身与所有层级子文档。
-     * SQL 异常时降级为仅当前文档，不影响主流程。
+     * 用 _sqlEsc + ESCAPE '\' 避免通配符误匹配；结果缓存 30s。
+     * SQL 失败或结果被截断时置 _docTreeDegraded = true，由浮层明确提示，不静默降级。
      */
     _docTreeIDs: async function (rootID) {
-        if (!rootID || !/^[0-9a-zA-Z_-]{8,64}$/.test(rootID)) return rootID ? [rootID] : [];
+        if (!rootID || !/^[0-9a-zA-Z-]{8,64}$/.test(rootID)) {
+            this._docTreeDegraded = !!rootID;
+            return rootID ? [rootID] : [];
+        }
+        this._docTreeDegraded = false;
+        var cached = docTreeCache[rootID];
+        if (cached && Date.now() - cached.at < DOC_TREE_TTL_MS) return cached.ids.slice();
         try {
+            var esc = this._sqlEsc(rootID);
             var res = await fetchSyncPost("/api/query/sql", {
-                stmt: "SELECT id FROM blocks WHERE type='d' AND path LIKE '%/" + rootID + "/%' LIMIT 5000"
+                stmt: "SELECT id FROM blocks WHERE type='d' AND path LIKE '%/" + esc + "/%' ESCAPE '\\' LIMIT 20000"
             });
-            var rows = (res && res.code === 0 && res.data) ? res.data : [];
+            if (!(res && res.code === 0 && res.data)) {
+                this._docTreeDegraded = true;
+                return [rootID];
+            }
+            var rows = res.data;
             var ids = [rootID];
             var seen = {};
             seen[rootID] = 1;
@@ -601,8 +617,11 @@ module.exports = {
                 var id = rows[i] && rows[i].id;
                 if (id && !seen[id]) { seen[id] = 1; ids.push(id); }
             }
+            if (rows.length >= 20000) { this._docTreeDegraded = true; }
+            docTreeCache[rootID] = { at: Date.now(), ids: ids.slice() };
             return ids;
         } catch (e) {
+            this._docTreeDegraded = true;
             return [rootID];
         }
     },
@@ -612,9 +631,10 @@ module.exports = {
      * 到期口径与 _fetchCardsV2 一致（C.isDueCard），避免「浮层说有 N 张、点进去空队列」。
      */
     _docScopeDueCounts: async function (rootID) {
-        var out = { current: 0, tree: 0, childDocs: 0 };
+        var out = { current: 0, tree: 0, childDocs: 0, degraded: false };
         if (!rootID) return out;
         var ids = await this._docTreeIDs(rootID);
+        out.degraded = !!this._docTreeDegraded;
         out.childDocs = Math.max(0, ids.length - 1);
         if ((await MODE.get()) === MODE.V2) {
             var all = uniqByCard(await this._v2AllCards());
