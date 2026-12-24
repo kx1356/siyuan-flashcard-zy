@@ -20,7 +20,7 @@ class FlashcardPc extends Plugin {
         this._review = null;     // 复习界面：页签 Custom 实例 / Dialog 实例 / 自研 div（极端兜底）
         this._cards = [];
         this._cardsData = null;  // 最近一次拉取的 cardsData（计数显示/更多操作更新用）
-        this._cardType = "all";  // 当前复习范围类型：all / doc / notebook / deck
+        this._cardType = "all";  // 当前复习范围类型：all / doc / docTree / notebook / deck
         this._cardID = "";
         this._idx = 0;
         this._dragActive = false;
@@ -191,6 +191,7 @@ class FlashcardPc extends Plugin {
         }
         this._wsCloseMenu();
         this._wsClosePalette();
+        this._closeDocScopeMenu();
         this._wsHideBoot();
         if (this._review) { this._closeReview(); }
         if (this._panel) { this._panel.remove(); this._panel = null; }

@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<title>面包屑闪电图标 · 复习范围菜单方案对比</title>
+<style>
+/* 令牌：对齐思源 3.9 浅色 / 暗色与插件 M3 弹层（index.css 顶部） */
+:root, html[data-theme="light"] {
+  --page-bg: #f2f4f8;
+  --card-bg: #ffffff;
+  --ed-bar: #f5f6f7;
+  --ed-doc: #ffffff;
+  --text: #1c1b1f;
+  --muted: #6b707c;
+  --icon: #5f6368;
+  --border: #e4e6eb;
+  --hover: #eaecf0;
+  --surface: #ffffff;
+  --primary: #4c6ef5;
+  --primary-soft: #eaf0ff;
+  --shadow: 0 8px 24px rgba(28, 27, 31, .14), 0 2px 6px rgba(28, 27, 31, .08);
+  --tag-bg: #e7ecf8;
+  --tag-fg: #38569c;
+  --divider: #edeff3;
+}
+html[data-theme="dark"] {
+  --page-bg: #141418;
+  --card-bg: #232227;
+  --ed-bar: #26262b;
+  --ed-doc: #1e1d22;
+  --text: #e6e1e5;
+  --muted: #a09aa6;
+  --icon: #b8b3bd;
+  --border: #36353c;
+  --hover: #34333a;
+  --surface: #2b2a30;
+  --primary: #8ab4f8;
+  --primary-soft: rgba(138, 180, 248, .16);
+  --shadow: 0 8px 28px rgba(0, 0, 0, .55), 0 2px 6px rgba(0, 0, 0, .4);
+  --tag-bg: rgba(138, 180, 248, .18);
+  --tag-fg: #a9c9fb;
+  --divider: #35343b;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--page-bg);
+  color: var(--text);
+  font-family: "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", -apple-system, sans-serif;
+  padding: 26px 28px 48px;
+  -webkit-font-smoothing: antialiased;
+}
+.page { max-width: 1360px; margin: 0 auto; }
+.head { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; margin-bottom: 20px; }
+.head h1 { margin: 0 0 7px; font-size: 21px; font-weight: 700; letter-spacing: .2px; }
+.head p { margin: 0; font-size: 13px; line-height: 1.75; color: var(--muted); max-width: 880px; }
+.head b { color: var(--primary); }
+.theme-btn {
+  flex: 0 0 auto; cursor: pointer; border: 1px solid var(--border);
+  background: var(--card-bg); color: var(--text); border-radius: 8px;
+  padding: 7px 13px; font-size: 12.5px; font-weight: 600;
+}
+.theme-btn:hover { background: var(--hover); }
+
+.grid { display: flex; flex-wrap: wrap; gap: 20px; align-items: stretch; }
+.scard {
+  flex: 1 1 400px; min-width: 380px; max-width: 445px;
+  background: var(--card-bg); border: 1px solid var(--border);
+  border-radius: 14px; padding: 16px 16px 14px;
+  box-shadow: 0 1px 3px rgba(28, 27, 31, .05);
+  position: relative;
+}
+.scard.recommend { border: 2px solid var(--primary); padding: 15px 15px 13px; }
+.ctitle { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 5px; }
+.ctitle h2 { margin: 0; font-size: 15px; font-weight: 700; }
+.badge { font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--tag-bg); color: var(--tag-fg); }
+.badge.solid { background: var(--primary); color: #fff; }
+html[data-theme="dark"] .badge.solid { color: #0b1c33; }
+.cdesc { margin: 0 0 12px; font-size: 12px; line-height: 1.6; color: var(--muted); min-height: 38px; }
+
+/* ---------- 模拟思源编辑器局部（1:1 尺寸） ---------- */
+.stage {
+  position: relative; border-radius: 10px; overflow: visible;
+  border: 1px solid var(--border); background: var(--ed-doc);
+  height: 340px;
+}
+.ed-top {
+  height: 34px; background: var(--ed-bar); border-bottom: 1px solid var(--divider);
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 8px; border-radius: 9px 9px 0 0;
+}
+.ed-top-l, .ed-top-r { display: flex; align-items: center; gap: 8px; color: var(--icon); }
+.ed-top-l .chev { font-size: 15px; line-height: 1; opacity: .7; padding: 0 2px; }
+.ed-crumb { font-size: 12.5px; color: var(--text); opacity: .85; }
+.ed-actions { display: flex; align-items: center; gap: 2px; }
+.ic {
+  width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 6px; color: var(--icon); position: relative; cursor: default;
+}
+.ic svg { width: 18px; height: 18px; }
+.ic.flash { cursor: pointer; }
+.ic.flash:hover, .ic.flash.is-open { background: var(--hover); color: var(--primary); }
+.ic.flash.is-open { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 30%, transparent); }
+/* 可选：下拉小箭头（方案 B / C 演示） */
+.ic.flash .caret {
+  position: absolute; right: 1px; bottom: 2px; width: 7px; height: 7px;
+  border-radius: 50%; background: var(--primary); color: #fff;
+  display: none; align-items: center; justify-content: center;
+}
+.ic.flash .caret svg { width: 6px; height: 6px; }
+.scard[data-plan="b"] .ic.flash .caret,
+.scard[data-plan="c"] .ic.flash .caret { display: inline-flex; }
+.ed-body { padding: 24px 26px; }
+.ed-title { font-size: 19px; font-weight: 700; color: var(--text); margin: 0 0 18px; }
+.ed-line { height: 9px; border-radius: 4px; background: var(--divider); margin-bottom: 11px; }
+.ed-line.w1 { width: 78%; } .ed-line.w2 { width: 92%; } .ed-line.w3 { width: 56%; }
+.ed-cardmark {
+  margin-top: 26px; width: 34px; height: 34px; border-radius: 8px;
+  border: 1px solid var(--border); color: var(--icon);
+  display: flex; align-items: center; justify-content: center;
+}
+.ed-cardmark svg { width: 18px; height: 18px; }
+
+/* ---------- 弹出菜单通用 ---------- */
+.menu {
+  position: absolute; z-index: 20; display: none;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 10px; box-shadow: var(--shadow);
+  font-size: 13px; color: var(--text);
+  animation: pop .16s cubic-bezier(.38,1.21,.22,1) both;
+}
+.menu.open { display: block; }
+@keyframes pop { from { opacity: 0; transform: translateY(-5px) scale(.98); } to { opacity: 1; transform: none; } }
+.mi { display: flex; align-items: center; gap: 9px; padding: 8px 11px; cursor: pointer; }
+.mi:hover, .mi.hl { background: var(--hover); }
+.mi svg { width: 16px; height: 16px; flex: 0 0 16px; color: var(--icon); }
+.mi .txt { flex: 1; min-width: 0; }
+.mi .kbd { font-size: 11px; color: var(--muted); opacity: .8; }
+.m-sep { height: 1px; background: var(--divider); margin: 4px 0; }
+
+/* 方案 A：思源原生 .b3-menu */
+.menu.a { width: 218px; padding: 5px; border-radius: 6px; }
+.menu.a .mi { padding: 7px 9px; border-radius: 4px; font-size: 13px; }
+
+/* 方案 B：插件 M3 风格信息增强菜单 */
+.menu.b { width: 292px; padding: 8px; border-radius: 14px; }
+.m-head {
+  display: flex; align-items: center; gap: 6px; padding: 4px 8px 8px;
+  font-size: 11px; font-weight: 800; letter-spacing: .03em; color: var(--muted);
+}
+.m-head span { margin-left: auto; font-weight: 500; letter-spacing: 0; }
+.m-row {
+  display: flex; align-items: center; gap: 9px; padding: 8px 8px;
+  border-radius: 10px; cursor: pointer;
+}
+.m-row:hover, .m-row.hl { background: var(--primary-soft); }
+.m-ico {
+  width: 30px; height: 30px; border-radius: 9px; flex: 0 0 30px;
+  background: var(--tag-bg); color: var(--tag-fg);
+  display: flex; align-items: center; justify-content: center;
+}
+.m-ico svg { width: 17px; height: 17px; }
+.m-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.m-nm { font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+.m-sub { font-size: 11px; color: var(--muted); }
+.m-cnt {
+  font-size: 11px; font-weight: 700; color: var(--tag-fg);
+  background: var(--tag-bg); border-radius: 999px; padding: 2px 7px; white-space: nowrap;
+}
+.m-foot {
+  display: flex; align-items: center; gap: 7px; margin-top: 6px; padding: 7px 8px 2px;
+  border-top: 1px solid var(--divider); font-size: 11.5px; color: var(--muted); cursor: pointer;
+}
+.m-check {
+  width: 15px; height: 15px; border-radius: 4px; background: var(--primary); color: #fff;
+  display: inline-flex; align-items: center; justify-content: center; flex: 0 0 15px;
+}
+.m-check svg { width: 11px; height: 11px; }
+
+/* 方案 C：分段卡片 Popover */
+.menu.c { width: 288px; padding: 12px; border-radius: 14px; }
+.pop-head { display: flex; align-items: center; margin-bottom: 10px; font-size: 13px; font-weight: 700; }
+.pop-head .pop-sub { margin-left: auto; font-size: 11px; font-weight: 500; color: var(--muted); }
+.pop-head .pop-x { margin-left: 10px; color: var(--muted); font-size: 14px; opacity: .7; }
+.pop-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pop-opt {
+  border: 1px solid var(--border); border-radius: 10px; padding: 10px 8px;
+  text-align: center; cursor: pointer; display: flex; flex-direction: column;
+  align-items: center; gap: 5px; background: var(--ed-doc);
+}
+.pop-opt:hover, .pop-opt.sel { border-color: var(--primary); background: var(--primary-soft); }
+.pop-opt svg { width: 20px; height: 20px; color: var(--primary); }
+.pop-opt b { font-size: 12.5px; }
+.pop-opt small { font-size: 11px; color: var(--muted); }
+.pop-foot { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.pop-go {
+  flex: 1; border: 0; border-radius: 8px; padding: 7px 10px;
+  background: var(--primary); color: #fff; font-size: 12.5px; font-weight: 700; cursor: pointer;
+}
+html[data-theme="dark"] .pop-go { color: #0b1c33; }
+.pop-hint { font-size: 10.5px; color: var(--muted); }
+
+.feedback {
+  margin-top: 10px; font-size: 11.5px; line-height: 1.6; color: var(--muted);
+  min-height: 36px; padding: 7px 10px; border-radius: 8px; background: var(--ed-bar);
+}
+.feedback b { color: var(--primary); }
+.pts { margin: 10px 0 0; padding-left: 17px; font-size: 11.5px; line-height: 1.85; color: var(--muted); }
+.pts b { color: var(--text); }
+
+.notes {
+  margin-top: 22px; padding: 16px 20px; border: 1px solid var(--border);
+  border-radius: 12px; background: var(--card-bg); font-size: 12.5px; line-height: 1.9; color: var(--muted);
+}
+.notes h3 { margin: 0 0 8px; font-size: 14px; color: var(--text); }
+.notes b { color: var(--primary); }
+.notes table { border-collapse: collapse; width: 100%; margin-top: 8px; font-size: 12px; }
+.notes th, .notes td { border-bottom: 1px solid var(--divider); text-align: left; padding: 7px 8px; }
+.notes th { color: var(--text); font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="head">
+    <div>
+      <h1>面包屑「⚡ 闪卡」按钮 · 复习范围菜单（最终选定 C）</h1>
+      <p>已按选定的 <b>C 方案</b>落地：<b>去掉「开始复习」按钮，点卡片直接复习</b>。闪电右键下角小箭头提示可展开；当前文档无子文档时自动只显示一项。下方 A / B 作为对比留档，可点闪电收起/展开，右上角切深浅色。</p>
+    </div>
+    <button class="theme-btn" id="themeBtn" type="button">切换暗色</button>
+  </div>
+
+  <div class="grid" id="grid">
+
+    <!-- ============ 方案 A ============ -->
+    <section class="scard" data-plan="a" data-scheme="a">
+      <div class="ctitle"><h2>A · 原生极简菜单</h2><span class="badge">改动最小</span></div>
+      <p class="cdesc">直接复用思源 <code>new Menu()</code>，两项一行、无额外说明。和编辑器其它菜单外观完全一致，一次点击即可进入复习。</p>
+      <div class="stage">
+        <div class="ed-top">
+          <div class="ed-top-l"><span class="chev">‹</span><span class="ed-crumb">第 3 章 卡片笔记</span></div>
+          <div class="ed-actions">
+            <span class="ic flash is-open" role="button" tabindex="0" title="复习范围">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></svg>
+              <span class="caret"><svg viewBox="0 0 8 8"><path d="M1 2.5 4 5.5 7 2.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span>
+            </span>
+            <span class="ic" title="锁定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
+            <span class="ic" title="文档信息"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/></svg></span>
+            <span class="ic" title="更多"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg></span>
+          </div>
+        </div>
+        <div class="ed-body">
+          <h4 class="ed-title">第 3 章 卡片笔记</h4>
+          <div class="ed-line w1"></div><div class="ed-line w2"></div><div class="ed-line w3"></div>
+          <div class="ed-cardmark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h8M8 17h5"/></svg></div>
+        </div>
+        <div class="menu a open" role="menu">
+          <div class="mi" data-pick="复习当前文档" role="menuitem">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></svg>
+            <span class="txt">复习当前文档</span><span class="kbd">Alt+F</span>
+          </div>
+          <div class="mi" data-pick="复习当前文档及子文档" role="menuitem">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+            <span class="txt">复习当前文档及子文档</span>
+          </div>
+        </div>
+      </div>
+      <div class="feedback" data-fb>点击菜单项体验选择结果</div>
+      <ul class="pts">
+        <li><b>优点：</b>零自定义 CSS，代码量最少，与思源原生菜单无缝一致。</li>
+        <li><b>代价：</b>不显示范围差异与卡片数；图标仍像「一键按钮」，不易察觉可展开。</li>
+      </ul>
+    </section>
+
+    <!-- ============ 方案 B ============ -->
+    <section class="scard recommend" data-plan="b" data-scheme="b">
+      <div class="ctitle"><h2>B · 信息增强菜单</h2><span class="badge">对比留档</span><span class="badge">插件 M3 风格</span></div>
+      <p class="cdesc">沿用本插件 <code>.fqa-ws-menu</code> 弹层风格：写清当前文档与子文档数量、到期卡片数，可选「记住本次选择」。</p>
+      <div class="stage">
+        <div class="ed-top">
+          <div class="ed-top-l"><span class="chev">‹</span><span class="ed-crumb">第 3 章 卡片笔记</span></div>
+          <div class="ed-actions">
+            <span class="ic flash is-open" role="button" tabindex="0" title="复习范围">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></svg>
+              <span class="caret"><svg viewBox="0 0 8 8"><path d="M1 2.5 4 5.5 7 2.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span>
+            </span>
+            <span class="ic" title="锁定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
+            <span class="ic" title="文档信息"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/></svg></span>
+            <span class="ic" title="更多"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg></span>
+          </div>
+        </div>
+        <div class="ed-body">
+          <h4 class="ed-title">第 3 章 卡片笔记</h4>
+          <div class="ed-line w1"></div><div class="ed-line w2"></div><div class="ed-line w3"></div>
+          <div class="ed-cardmark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h8M8 17h5"/></svg></div>
+        </div>
+        <div class="menu b open" role="menu">
+          <div class="m-head">复习范围 <span>当前文档 · 3 个子文档</span></div>
+          <div class="m-row hl" data-pick="复习当前文档" role="menuitem">
+            <span class="m-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></svg></span>
+            <span class="m-main"><span class="m-nm">复习当前文档</span><span class="m-sub">仅本篇到期闪卡</span></span>
+            <span class="m-cnt">12 张</span>
+          </div>
+          <div class="m-row" data-pick="复习当前文档及子文档" role="menuitem">
+            <span class="m-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span>
+            <span class="m-main"><span class="m-nm">含子文档复习</span><span class="m-sub">本篇 + 3 个子文档</span></span>
+            <span class="m-cnt">38 张</span>
+          </div>
+          <div class="m-foot" data-toggle>
+            <span class="m-check"><svg viewBox="0 0 12 12"><path d="m2 6 2.5 2.5L10 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            <span>记住本次选择，下次点闪电直接开始</span>
+          </div>
+        </div>
+      </div>
+      <div class="feedback" data-fb>点击菜单项体验选择结果；勾选框可开关</div>
+      <ul class="pts">
+        <li><b>优点：</b>「12 张 / 38 张」一眼看出差别；闪电右下小箭头提示可展开。</li>
+        <li><b>可裁剪：</b>若不想多一步，可去掉底部「记住选择」与到期数，只留副标题。</li>
+      </ul>
+    </section>
+
+    <!-- ============ 方案 C ============ -->
+    <section class="scard recommend" data-plan="c" data-scheme="c">
+      <div class="ctitle"><h2>C · 双卡浮层（已选定）</h2><span class="badge solid">已落地</span><span class="badge">选卡即复习</span></div>
+      <p class="cdesc">点闪电弹出两张并排范围卡片，显示各自到期张数；<b>点任意一张立即开始复习</b>，无二次确认。无子文档时自动只保留「当前文档」一项。</p>
+      <div class="stage">
+        <div class="ed-top">
+          <div class="ed-top-l"><span class="chev">‹</span><span class="ed-crumb">第 3 章 卡片笔记</span></div>
+          <div class="ed-actions">
+            <span class="ic flash is-open" role="button" tabindex="0" title="复习范围">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></svg>
+              <span class="caret"><svg viewBox="0 0 8 8"><path d="M1 2.5 4 5.5 7 2.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span>
+            </span>
+            <span class="ic" title="锁定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
+            <span class="ic" title="文档信息"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/></svg></span>
+            <span class="ic" title="更多"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg></span>
+          </div>
+        </div>
+        <div class="ed-body">
+          <h4 class="ed-title">第 3 章 卡片笔记</h4>
+          <div class="ed-line w1"></div><div class="ed-line w2"></div><div class="ed-line w3"></div>
+          <div class="ed-cardmark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h8M8 17h5"/></svg></div>
+        </div>
+        <div class="menu c open" role="menu">
+          <div class="pop-head">选择复习范围 <span class="pop-sub">3 个子文档</span><span class="pop-x">✕</span></div>
+          <div class="pop-opts">
+            <div class="pop-opt" data-opt="current" data-pick="复习当前文档" role="menuitem">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></svg>
+              <b>当前文档</b><small>到期 12 张</small>
+            </div>
+            <div class="pop-opt" data-opt="children" data-pick="复习当前文档及子文档" role="menuitem">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+              <b>含子文档</b><small>到期 38 张</small>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="feedback" data-fb>点任意卡片即直接开始复习（无确认按钮）</div>
+      <ul class="pts">
+        <li><b>交互：</b>点闪电弹浮层 → 点「当前文档」或「含子文档」立即进入复习；点外部 / Esc / ✕ 关闭。</li>
+        <li><b>兜底：</b>无子文档时只显示「当前文档」，不出现无效选项；图标右下小箭头提示可展开。</li>
+      </ul>
+    </section>
+
+  </div>
+
+  <div class="notes">
+    <h3>最终定稿与实现说明</h3>
+    <table>
+      <tr><th>维度</th><th>A · 原生极简</th><th>B · 信息增强</th><th>C · 双卡浮层（已选定）</th></tr>
+      <tr><td>点击次数</td><td>2（闪电 → 选项）</td><td>2（闪电 → 选项）</td><td>2（闪电 → 点卡片直接复习）</td></tr>
+      <tr><td>样式来源</td><td>宿主 <code>.b3-menu</code></td><td>插件 <code>.fqa-ws-menu</code> 同款</td><td>插件 <code>.fqa-scope-menu</code>（M3）</td></tr>
+      <tr><td>范围卡片数</td><td>不显示</td><td>显示（12 / 38 张）</td><td>显示（12 / 38 张 + 子文档数）</td></tr>
+      <tr><td>二次确认</td><td>无</td><td>无</td><td>无（已去掉「开始复习」按钮）</td></tr>
+      <tr><td>图标下拉提示</td><td>不变</td><td>右下蓝色小箭头</td><td>右下蓝色小箭头</td></tr>
+    </table>
+    <p style="margin:12px 0 0"><b>已落地行为：</b>点闪电弹双卡浮层 → 点「当前文档」走原 <code>doc</code> 范围，点「含子文档」走新增 <code>docTree</code> 范围（按 <code>blocks.path</code> 查全部后代文档，V2 全量缓存本地过滤，旧内核逐文档拉取）；当前文档<b>没有子文档</b>时自动只显示「当前文档」一项；点外部 / Esc / ✕ 关闭浮层。</p>
+  </div>
+</div>
+
+<script>
+(function () {
+  // 菜单锚定到闪电图标正下方（与真实实现一致，含边界夹取）
+  function placeMenus() {
+    document.querySelectorAll(".scard").forEach(function (card) {
+      var stage = card.querySelector(".stage");
+      var anchor = card.querySelector(".ic.flash");
+      var menu = card.querySelector(".menu");
+      if (!stage || !anchor || !menu) return;
+      var r = anchor.getBoundingClientRect();
+      var s = stage.getBoundingClientRect();
+      var left = Math.min(Math.max(8, r.left - s.left - 8), s.width - menu.offsetWidth - 8);
+      menu.style.left = Math.round(left) + "px";
+      menu.style.top = Math.round(r.bottom - s.top + 6) + "px";
+    });
+  }
+  placeMenus();
+  window.addEventListener("resize", placeMenus);
+
+  document.getElementById("themeBtn").addEventListener("click", function () {
+    var root = document.documentElement;
+    var dark = root.getAttribute("data-theme") === "dark";
+    root.setAttribute("data-theme", dark ? "light" : "dark");
+    this.textContent = dark ? "切换暗色" : "切换浅色";
+  });
+
+  document.querySelectorAll(".scard").forEach(function (card) {
+    var anchor = card.querySelector(".ic.flash");
+    var menu = card.querySelector(".menu");
+    var fb = card.querySelector("[data-fb]");
+
+    function toggle() {
+      var open = menu.classList.toggle("open");
+      anchor.classList.toggle("is-open", open);
+    }
+    anchor.addEventListener("click", toggle);
+    anchor.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); }
+    });
+
+    card.querySelectorAll("[data-pick]").forEach(function (el) {
+      el.addEventListener("click", function (e) {
+        e.stopPropagation();
+        fb.innerHTML = "将执行：<b>" + el.getAttribute("data-pick") + "</b>";
+      });
+    });
+
+    var foot = card.querySelector("[data-toggle]");
+    if (foot) {
+      foot.addEventListener("click", function (e) {
+        e.stopPropagation();
+        var chk = foot.querySelector(".m-check");
+        var on = !chk;
+        if (on) {
+          var span = document.createElement("span");
+          span.className = "m-check";
+          span.innerHTML = '<svg viewBox="0 0 12 12"><path d="m2 6 2.5 2.5L10 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+          foot.insertBefore(span, foot.firstChild);
+        } else if (chk) { chk.remove(); }
+        fb.innerHTML = on ? "已开启<b>记住本次选择</b>（仅效果图演示）" : "已关闭<b>记住本次选择</b>";
+      });
+    }
+
+    var popX = card.querySelector(".pop-x");
+    if (popX) popX.addEventListener("click", function (e) { e.stopPropagation(); toggle(); });
+  });
+})();
+</script>
+</body>
+</html>

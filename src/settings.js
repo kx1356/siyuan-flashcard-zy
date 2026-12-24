@@ -373,7 +373,7 @@ module.exports = {
         setting.addItem({
             title: "编辑器面包屑显示复习按钮",
             direction: "row",
-            description: "在编辑器面包屑添加「复习当前文档」一键按钮（需思源 3.8.2+，旧版自动隐藏）",
+            description: "在编辑器面包屑添加「复习范围」按钮，点击可选当前文档或含子文档（需思源 3.8.2+，旧版自动隐藏）",
             createActionElement: function() {
                 var el = document.createElement("input");
                 el.type = "checkbox";
@@ -567,7 +567,7 @@ module.exports = {
 
     
 
-    /** 注册面包屑「复习当前文档」一键按钮（仅新版思源暴露 addBreadcrumbButton 时生效） */
+    /** 注册面包屑「复习范围」按钮（仅新版思源暴露 addBreadcrumbButton 时生效） */
 
     _registerBreadcrumbBtn: function () {
         if (this._breadcrumbBtn) { return; }
@@ -576,10 +576,9 @@ module.exports = {
         this.addBreadcrumbButton({
             id: "review-current-doc",
             icon: "iconRiffCard",   // 与悬浮球 / Dock 同款图标
-            title: "复习当前文档闪卡",
+            title: "选择复习范围（当前文档 / 含子文档）",
             callback: function(event, protyle) {
-                // protyle 为该编辑器实例，取其文档 ID 直接复习；PC/移动端分流已在 _onAltF 内处理
-                self._onAltF(protyle);
+                self._toggleDocScopeMenu(event, protyle);
             }
         });
         this._breadcrumbBtn = true;
@@ -592,12 +591,154 @@ module.exports = {
         }, 200);
     },
 
-    /** 移除面包屑「复习当前文档」按钮（幂等） */
+    /** 移除面包屑「复习范围」按钮（幂等） */
 
     _removeBreadcrumbBtn: function () {
+        this._closeDocScopeMenu();
         if (typeof this.removeBreadcrumbButton !== "function") { return; }
         this.removeBreadcrumbButton("review-current-doc");
         this._breadcrumbBtn = false;
+    },
+
+    // ==================== 面包屑「复习范围」双卡浮层（选卡即复习） ====================
+
+    /** 从点击事件 / 当前活动面包屑中定位被点的闪卡图标（多分屏编辑器下也能对准） */
+    _docScopeAnchor: function (ev) {
+        var sel = '[data-plugin-name="siyuan-flashcard-zy"],[data-id^="siyuan-flashcard-zy:"]';
+        if (ev && ev.target && ev.target.closest) {
+            var hit = ev.target.closest(sel);
+            if (hit) return hit;
+        }
+        var nodes = document.querySelectorAll(sel);
+        for (var i = 0; i < nodes.length; i++) {
+            var r = nodes[i].getBoundingClientRect();
+            if (!r.width || !r.height) continue;
+            if (!ev || (ev.clientX >= r.left - 8 && ev.clientX <= r.right + 8 &&
+                        ev.clientY >= r.top - 8 && ev.clientY <= r.bottom + 8)) {
+                return nodes[i];
+            }
+        }
+        return nodes[0] || null;
+    },
+
+    _placeDocScopeMenu: function (el, anchor) {
+        if (!el || !anchor) return;
+        var r = anchor.getBoundingClientRect();
+        var w = el.offsetWidth || 288;
+        var h = el.offsetHeight || 150;
+        var left = Math.max(8, Math.min(r.left - 8, innerWidth - w - 8));
+        var top = r.bottom + 6;
+        if (top + h > innerHeight - 8) top = Math.max(8, r.top - h - 6);
+        el.style.left = Math.round(left) + "px";
+        el.style.top = Math.round(top) + "px";
+    },
+
+    _toggleDocScopeMenu: async function (ev, protyle) {
+        if (this._scopeMenuEl) { this._closeDocScopeMenu(); return; }
+        this._closeDocScopeMenu();
+        var anchor = this._docScopeAnchor(ev);
+        var p = (protyle && protyle.block && protyle.block.rootID) ? protyle : null;
+        var rootID = p ? p.block.rootID : "";
+        if (!rootID) {
+            var editor = typeof getActiveEditor === "function" ? getActiveEditor() : null;
+            p = editor && editor.protyle ? editor.protyle : null;
+            rootID = p && p.block ? p.block.rootID : "";
+        }
+        if (!rootID) {
+            showMessage("未检测到当前打开的文档，无法复习", 3000);
+            return;
+        }
+        var docName = this._docTitleFromProtyle(p) || "当前文档";
+        var self = this;
+        var el = document.createElement("div");
+        el.className = "fqa-scope-menu";
+        el.setAttribute("role", "menu");
+        el.innerHTML =
+            '<div class="fqa-scope-head">选择复习范围' +
+                '<span class="fqa-scope-sub" data-sub></span>' +
+                '<span class="fqa-scope-x" title="关闭">✕</span></div>' +
+            '<div class="fqa-scope-opts">' +
+                '<div class="fqa-scope-opt is-sel" data-scope="current" role="menuitem">' +
+                    '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' +
+                        '<path d="M13 3 5 14h6l-1 7 8-11h-6z"/></svg>' +
+                    '<span class="fqa-scope-nm">当前文档</span>' +
+                    '<small class="fqa-scope-cnt" data-cnt="current">计算中…</small>' +
+                '</div>' +
+                '<div class="fqa-scope-opt" data-scope="tree" role="menuitem">' +
+                    '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">' +
+                        '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>' +
+                    '<span class="fqa-scope-nm">含子文档</span>' +
+                    '<small class="fqa-scope-cnt" data-cnt="tree">计算中…</small>' +
+                '</div>' +
+            '</div>';
+        document.body.appendChild(el);
+        this._scopeMenuEl = el;
+        this._placeDocScopeMenu(el, anchor);
+
+        el.addEventListener("click", function (e) {
+            e.stopPropagation();
+            if (e.target.closest && e.target.closest(".fqa-scope-x")) { self._closeDocScopeMenu(); return; }
+            var opt = e.target.closest && e.target.closest("[data-scope]");
+            if (!opt) return;
+            var scope = opt.getAttribute("data-scope");
+            self._closeDocScopeMenu();
+            self._startDocScopeReview(scope, rootID, docName);
+        });
+
+        var outside = function (e) {
+            if (!self._scopeMenuEl) return;
+            if (self._scopeMenuEl.contains(e.target)) return;
+            if (anchor && anchor.contains && anchor.contains(e.target)) return;
+            self._closeDocScopeMenu();
+        };
+        var esc = function (e) { if (e.key === "Escape") self._closeDocScopeMenu(); };
+        var t = setTimeout(function () { document.addEventListener("click", outside); }, 0);
+        document.addEventListener("keydown", esc);
+        this._scopeOutside = { fn: outside, esc: esc, timer: t };
+
+        // 异步填到期张数；若期间浮层已关就直接放弃
+        try {
+            var counts = await this._docScopeDueCounts(rootID);
+            if (this._scopeMenuEl !== el) return;
+            var cCur = el.querySelector('[data-cnt="current"]');
+            var cTree = el.querySelector('[data-cnt="tree"]');
+            if (cCur) cCur.textContent = "到期 " + counts.current + " 张";
+            if (cTree) cTree.textContent = "到期 " + counts.tree + " 张";
+            var sub = el.querySelector("[data-sub]");
+            if (sub) sub.textContent = counts.childDocs ? (counts.childDocs + " 个子文档") : "";
+            // 无子文档：隐藏第二项，避免给出无效选项
+            if (!counts.childDocs) {
+                var treeOpt = el.querySelector('[data-scope="tree"]');
+                if (treeOpt) treeOpt.remove();
+                el.classList.add("is-single");
+            } else if (anchor) {
+                anchor.classList.add("fqa-scope-anchor");
+            }
+            this._placeDocScopeMenu(el, anchor);
+        } catch (e) { /* 统计失败不影响选卡复习 */ }
+    },
+
+    _startDocScopeReview: async function (scope, rootID, docName) {
+        var kind = scope === "tree" ? "docTree" : "doc";
+        var title = scope === "tree" ? (docName + " · 含子文档") : docName;
+        if (isMobile()) {
+            await this._openCustomReview(kind, rootID, title);
+        } else {
+            await this._openTabReview(kind, rootID, title);
+        }
+    },
+
+    _closeDocScopeMenu: function () {
+        var el = this._scopeMenuEl;
+        if (!el) return;
+        this._scopeMenuEl = null;
+        if (this._scopeOutside) {
+            document.removeEventListener("click", this._scopeOutside.fn);
+            document.removeEventListener("keydown", this._scopeOutside.esc);
+            clearTimeout(this._scopeOutside.timer);
+            this._scopeOutside = null;
+        }
+        if (el.parentNode) el.parentNode.removeChild(el);
     },
 
     /** 设置开关：切换面包屑按钮显示并持久化 */

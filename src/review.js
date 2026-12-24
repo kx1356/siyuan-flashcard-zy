@@ -395,6 +395,7 @@ module.exports = {
         var icon = "";
         if (kind === "tag") icon = "🏷️";
         else if (kind === "doc") icon = "📍";
+        else if (kind === "docTree") icon = "📂";
         else if (kind === "notebook") icon = "📄";
         else if (kind === "deck") icon = "📦";
         else if (kind === "manage") icon = "📋";
@@ -403,6 +404,7 @@ module.exports = {
         var tip = title;
         if (kind === "tag") tip = "标签：" + title;
         else if (kind === "doc") tip = (title && title !== "当前文档") ? ("从当前文档复习：" + title) : "从当前文档复习";
+        else if (kind === "docTree") tip = "含子文档复习：" + title;
         else if (kind === "notebook") tip = "文档：" + title;
         else if (kind === "deck") tip = "卡包：" + title;
 
@@ -3456,7 +3458,7 @@ module.exports = {
                 if (res && res.code === 0) { this._invalidateV2Cards(); }
             } else {
                 res = await fetchSyncPost("/api/riff/resetRiffCards", {
-                    type: this._cardType === "deck" ? "all" : this._cardType,
+                    type: this._cardType === "docTree" ? "doc" : (this._cardType === "deck" ? "all" : this._cardType),
                     id: this._cardID,
                     deckID: QUICK_DECK_ID,
                     blockIDs: [card.blockID]

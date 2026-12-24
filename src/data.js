@@ -201,6 +201,34 @@ module.exports = {
                 if (rt && rt.code === 0 && rt.data) return rt.data;
                 return null;
             }
+            if (cardType === "docTree") {
+                // 当前文档 + 所有子文档（旧内核逐文档拉取，合并去重）
+                var treeDocs = await this._docTreeIDs(id);
+                var treeCards = [];
+                var treeSeen = {};
+                var treeNew = 0;
+                await this._mapLimit(treeDocs, API_CONCURRENCY, function(docId) {
+                    return fetchSyncPost("/api/riff/getTreeRiffDueCards", {
+                        rootID: docId, reviewedCards: rc
+                    }).then(function(rt) {
+                        if (rt && rt.code === 0 && rt.data && rt.data.cards) {
+                            rt.data.cards.forEach(function(c) {
+                                if (c && c.cardID && !treeSeen[c.cardID]) {
+                                    treeSeen[c.cardID] = 1;
+                                    treeCards.push(c);
+                                    if (c.state === 0) { treeNew++; }
+                                }
+                            });
+                        }
+                    }).catch(function() { /* 忽略单文档失败 */ });
+                });
+                return {
+                    cards: treeCards,
+                    unreviewedCount: treeCards.length,
+                    unreviewedNewCardCount: treeNew,
+                    unreviewedOldCardCount: treeCards.length - treeNew
+                };
+            }
             if (cardType === "deck") {
                 var rd = await fetchSyncPost("/api/riff/getRiffDueCards", {
                     deckID: id, reviewedCards: rc
@@ -411,6 +439,11 @@ module.exports = {
         var now = Date.now();
         var scope = null;
         if (cardType === "tag" && id) { scope = await this._v2TagRoots(id); }
+        if (cardType === "docTree" && id) {
+            var uids = await this._docTreeIDs(id);
+            scope = {};
+            uids.forEach(function (x) { scope[x] = 1; });
+        }
         if (cardType === "deck" || cardType === "ftag") { return []; }
 
         var out = [];
@@ -419,6 +452,7 @@ module.exports = {
             var c = all[i];
             if (!c || !c.cardID || !c.noSet || seen[c.cardID]) continue;
             if (cardType === "doc" && c.sourceRootID !== id) continue;
+            if (cardType === "docTree" && !(scope && scope[c.sourceRootID])) continue;
             if (cardType === "notebook" && c.sourceNotebookID !== id) continue;
             if (cardType === "tag" && !(scope && scope[c.sourceRootID])) continue;
             if (!C.isDueCard(c, now)) continue;
@@ -491,6 +525,10 @@ module.exports = {
 
         if (cardType === "tag" && id) {
             scope = await this._v2TagRoots(id);
+        } else if (cardType === "docTree" && id) {
+            var treeIds = await this._docTreeIDs(id);
+            scope = {};
+            treeIds.forEach(function (x) { scope[x] = 1; });
         } else if (cardType === "deck" && id) {
             sets = await this._v2ReviewSets();
             var hit = null;
@@ -511,6 +549,7 @@ module.exports = {
             if (!c || !c.cardID || seen[c.cardID]) continue;
             // 先按范围过滤，再判断暂停/到期：这样 suspended 统计的是"本范围内"的数量
             if (cardType === "doc" && c.sourceRootID !== id) continue;
+            if (cardType === "docTree" && !(scope && scope[c.sourceRootID])) continue;
             if (cardType === "notebook" && c.sourceNotebookID !== id) continue;
             if (cardType === "deck" && c.reviewSetID !== id) continue;
             if (cardType === "tag" && !(scope && scope[c.sourceRootID])) continue;
@@ -540,6 +579,61 @@ module.exports = {
             suspendedCount: suspended,
             buriedCount: buried
         };
+    },
+
+    /**
+     * 当前文档 + 全部后代文档的 ID 列表（含自身，首个即 rootID）。
+     * 思源 blocks.path 形如 /<boxID>/<ancestorID>/.../<docID>/，因此
+     * path LIKE '%/<rootID>/%' 同时命中自身与所有层级子文档。
+     * SQL 异常时降级为仅当前文档，不影响主流程。
+     */
+    _docTreeIDs: async function (rootID) {
+        if (!rootID || !/^[0-9a-zA-Z_-]{8,64}$/.test(rootID)) return rootID ? [rootID] : [];
+        try {
+            var res = await fetchSyncPost("/api/query/sql", {
+                stmt: "SELECT id FROM blocks WHERE type='d' AND path LIKE '%/" + rootID + "/%' LIMIT 5000"
+            });
+            var rows = (res && res.code === 0 && res.data) ? res.data : [];
+            var ids = [rootID];
+            var seen = {};
+            seen[rootID] = 1;
+            for (var i = 0; i < rows.length; i++) {
+                var id = rows[i] && rows[i].id;
+                if (id && !seen[id]) { seen[id] = 1; ids.push(id); }
+            }
+            return ids;
+        } catch (e) {
+            return [rootID];
+        }
+    },
+
+    /**
+     * 面包屑「复习范围」浮层的两项统计：当前文档到期数 / 含子文档到期数 / 子文档个数。
+     * 到期口径与 _fetchCardsV2 一致（C.isDueCard），避免「浮层说有 N 张、点进去空队列」。
+     */
+    _docScopeDueCounts: async function (rootID) {
+        var out = { current: 0, tree: 0, childDocs: 0 };
+        if (!rootID) return out;
+        var ids = await this._docTreeIDs(rootID);
+        out.childDocs = Math.max(0, ids.length - 1);
+        if ((await MODE.get()) === MODE.V2) {
+            var all = uniqByCard(await this._v2AllCards());
+            var scope = {};
+            ids.forEach(function (x) { scope[x] = 1; });
+            var now = Date.now();
+            all.forEach(function (c) {
+                if (!c || !c.cardID || !scope[c.sourceRootID]) return;
+                if (!C.isDueCard(c, now)) return;
+                out.tree++;
+                if (c.sourceRootID === rootID) out.current++;
+            });
+            return out;
+        }
+        var a = await this._fetchCards("doc", rootID);
+        var b = await this._fetchCards("docTree", rootID);
+        out.current = (a && a.cards) ? a.cards.length : 0;
+        out.tree = (b && b.cards) ? b.cards.length : 0;
+        return out;
     },
 
     // ==================== 筛选面板的三维数据（复习集 / 标签 / 来源） ====================

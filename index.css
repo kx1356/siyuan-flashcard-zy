@@ -8,6 +8,7 @@
 .fqa-ball,
 .fqa-manage,
 .fqa-ws-menu,
+.fqa-scope-menu,
 .fqa-ws-palette-mask {
     --fqa-font: "Roboto", "Google Sans", "Noto Sans SC", "Microsoft YaHei UI", var(--b3-font-family, inherit), sans-serif;
     --fqa-ease: cubic-bezier(0.05, 0.7, 0.1, 1);
@@ -46,6 +47,7 @@ html[data-theme-mode="dark"] .fqa-tab-container,
 html[data-theme-mode="dark"] .fqa-ball,
 html[data-theme-mode="dark"] .fqa-manage,
 html[data-theme-mode="dark"] .fqa-ws-menu,
+html[data-theme-mode="dark"] .fqa-scope-menu,
 html[data-theme-mode="dark"] .fqa-ws-palette-mask,
 .b3-theme-dark .fqa-dock,
 .b3-theme-dark .fqa-panel,
@@ -55,6 +57,7 @@ html[data-theme-mode="dark"] .fqa-ws-palette-mask,
 .b3-theme-dark .fqa-ball,
 .b3-theme-dark .fqa-manage,
 .b3-theme-dark .fqa-ws-menu,
+.b3-theme-dark .fqa-scope-menu,
 .b3-theme-dark .fqa-ws-palette-mask {
     --fqa-primary: var(--b3-theme-primary, #8ab4f8);
     --fqa-on-primary: #0b1c33;
@@ -4334,3 +4337,65 @@ html[data-theme-mode="dark"] .fqa-manage,
     animation: fqa-ws-slide 1.1s ease-in-out infinite;
 }
 @keyframes fqa-ws-slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+
+/* ============ 面包屑闪电「复习范围」双卡浮层（选中即复习，无二次确认） ============ */
+.fqa-scope-anchor { position: relative !important; }
+.fqa-scope-anchor::after {
+    content: "";
+    position: absolute;
+    right: 1px;
+    bottom: 2px;
+    width: 0;
+    height: 0;
+    border-left: 3px solid transparent;
+    border-right: 3px solid transparent;
+    border-top: 4px solid var(--b3-theme-primary, #4c6ef5);
+    pointer-events: none;
+}
+.fqa-scope-menu {
+    position: fixed;
+    z-index: 1080;
+    width: 288px;
+    padding: 12px;
+    font-family: var(--fqa-font);
+    font-size: 13px;
+    color: var(--b3-theme-on-background, #1c1b1f);
+    background: var(--fqa-surface);
+    border: 1px solid var(--fqa-outline);
+    border-radius: 14px;
+    box-shadow: var(--fqa-elev-3);
+    animation: fqa-ws-pop 0.16s var(--fqa-spring) both;
+}
+.fqa-scope-menu, .fqa-scope-menu * { box-sizing: border-box; }
+.fqa-scope-head {
+    display: flex; align-items: center; margin-bottom: 10px;
+    font-size: 13px; font-weight: 700;
+}
+.fqa-scope-sub {
+    margin-left: auto; font-size: 11px; font-weight: 500;
+    color: color-mix(in srgb, var(--b3-theme-on-background, #1c1b1f) 52%, transparent);
+}
+.fqa-scope-x {
+    margin-left: 10px; color: var(--b3-theme-on-background, #1c1b1f);
+    opacity: .5; font-size: 13px; cursor: pointer; padding: 0 2px;
+}
+.fqa-scope-x:hover { opacity: 1; }
+.fqa-scope-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.fqa-scope-menu.is-single .fqa-scope-opts { grid-template-columns: 1fr; }
+.fqa-scope-opt {
+    display: flex; flex-direction: column; align-items: center; gap: 5px;
+    padding: 10px 8px; border-radius: 10px; cursor: pointer;
+    border: 1px solid var(--fqa-outline);
+    background: var(--b3-theme-background, #fff);
+    transition: border-color .14s var(--fqa-ease), background .14s var(--fqa-ease);
+}
+.fqa-scope-opt:hover, .fqa-scope-opt.is-sel {
+    border-color: var(--fqa-primary);
+    background: var(--fqa-tonal);
+}
+.fqa-scope-opt svg { width: 20px; height: 20px; color: var(--fqa-primary); }
+.fqa-scope-nm { font-size: 12.5px; font-weight: 700; }
+.fqa-scope-cnt {
+    font-size: 11px; line-height: 1.35; text-align: center;
+    color: color-mix(in srgb, var(--b3-theme-on-background, #1c1b1f) 58%, transparent);
+}
