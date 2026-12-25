@@ -13350,7 +13350,7 @@ module.exports = {
 
     /**
      * 「选择复习范围」面板定位（A+B 组合）：以悬浮球为锚点四向避让。
-     * 1) 安全区：先扣除思源顶栏（#toolbar / 窗口标题栏覆盖区）与底栏（#status，浮动状态栏除外），
+     * 1) 安全区：先扣除思源顶栏（#toolbar / 窗口标题栏覆盖区）与底栏（#status，含浮动状态栏），
      *    面板永远不会压到顶栏或底栏，上下左右至少留 10px。
      * 2) 左右并排（B）：球不在上下边缘、左右放得下且并排能明显多拿到高度（差额 ≥80px）时优先并排，
      *    垂直方向与球居中对齐并夹在内容区内，把窗口高度用满，不在球下方留一大截空白；
@@ -13382,8 +13382,8 @@ module.exports = {
             }
             var sb = document.getElementById ? document.getElementById("status") : null;
             var sr = sb && sb.getBoundingClientRect ? sb.getBoundingClientRect() : null;
-            var floating = !!(sb && ((sb.className || "").indexOf("status--floating") >= 0 || (sb.classList && sb.classList.contains("status--floating"))));
-            if (!floating && sr && sr.height > 0 && sr.top > 0 && sr.top < safeBottom) safeBottom = sr.top;
+            // 底栏不论固定还是浮动（status--floating）都预留高度；隐藏（fn__none）时高度为 0 自动跳过
+            if (sr && sr.height > 0 && sr.top > 0 && sr.top < safeBottom) safeBottom = sr.top;
         } catch (e) {}
         var topMin = safeTop + MARGIN, bottomMax = safeBottom - MARGIN;
         if (bottomMax - topMin < 40) { topMin = MARGIN; bottomMax = vh - MARGIN; }
