@@ -12991,6 +12991,8 @@ module.exports = {
                 b.style.borderRadius = b._fqaRad;
             }
             s._dragActive = false;
+            // 面板开着时拖动悬浮球：松手后按新位置重排（上下翻转 / 左右避让）
+            if (s._panel && s._placeFilterPanel && !isMobile()) s._placeFilterPanel(s._panel);
         }
 
         b.addEventListener("mousedown", function(e) {
@@ -13067,7 +13069,13 @@ module.exports = {
 
     _closePanel: function () {
         this._unbindOutsideClick();
+        if (this._panelResizeFn) {
+            window.removeEventListener("resize", this._panelResizeFn);
+            this._panelResizeFn = null;
+        }
         if (this._panel) { this._panel.remove(); this._panel = null; }
+        // 恢复悬浮球常规层级（打开面板时曾临时提到面板之上）
+        if (this._ball && !isMobile()) this._ball.style.zIndex = String(BALL_Z);
     },
 
     /** 筛选面板「点击外部关闭」（延迟挂载，避免打开面板的这一次点击立刻把它关掉） */
@@ -13322,6 +13330,89 @@ module.exports = {
     },
 
     /**
+     * 「选择复习范围」面板定位（A+B 组合）：以悬浮球为锚点四向避让。
+     * 1) 优先上下展开（A）：可用高度 ≥460 就放球正上方 / 正下方，右缘与球对齐，面板与球留 10px 间隙；
+     * 2) 上下放不下就左右并排（B）：放在球的左侧 / 右侧，垂直方向与球居中对齐；
+     * 3) 四边都紧张时选空间大的一侧，高度按可用空间夹取，列表内部滚动，绝不遮住球。
+     * 内容重绘（paint）、窗口缩放、拖动悬浮球后都会重新调用。
+     */
+    _placeFilterPanel: function (panel) {
+        if (!panel) return;
+        var GAP = 10, MARGIN = 10, PW = 360, MAXH = 520, V_FIT = 460;
+        var vw = innerWidth, vh = innerHeight;
+
+        // 先还原成自然高度量一次完整内容高度（同步读写，不触发绘制，不会闪）
+        panel.style.maxHeight = "none";
+        panel.style.top = "0px";
+        panel.style.bottom = "auto";
+        panel.style.left = "0px";
+        panel.style.right = "auto";
+        var natural = panel.offsetHeight || 0;
+
+        var br = this._ball ? this._ball.getBoundingClientRect() : null;
+        if (!br || (!br.width && !br.height)) {
+            // 兜底：没有球时贴右下
+            panel.style.left = Math.max(MARGIN, vw - PW - MARGIN) + "px";
+            panel.style.bottom = MARGIN + "px";
+            panel.style.maxHeight = MAXH + "px";
+            return;
+        }
+        var bh = br.height || (br.bottom - br.top) || SZ;
+
+        var spaceUp = br.top - GAP - MARGIN;              // 面板向上可用高度
+        var spaceDown = vh - br.bottom - GAP - MARGIN;    // 向下
+        var spaceLeft = br.left - GAP - MARGIN;           // 向左可用宽度
+        var spaceRight = vw - br.right - GAP - MARGIN;    // 向右
+        var vEx = Math.max(spaceUp, spaceDown);
+        var vDir = spaceUp >= spaceDown ? "up" : "down";
+        var hEx = Math.max(spaceLeft, spaceRight);
+        var hDir = spaceLeft >= spaceRight ? "left" : "right";
+        var canH = hEx >= PW;
+        var sideAvail = Math.min(MAXH, vh - 2 * MARGIN);
+
+        // 方向只看球的位置与窗口尺寸（不随标签数量变化，加载前后不会来回跳边）：
+        // 上下基本放得下（≥460，最多滚 60px）→ A；否则左右更宽敞 → B。
+        var dir;
+        if (vEx >= V_FIT) dir = vDir;
+        else if (canH && sideAvail > vEx) dir = hDir;
+        else if (vEx >= 260) dir = vDir;
+        else if (canH) dir = hDir;
+        else dir = vEx >= 0 ? vDir : hDir;
+
+        if (dir === "up" || dir === "down") {
+            // A：右缘对齐球右缘，再夹进窗口内
+            var left = br.right - PW;
+            if (left + PW > vw - MARGIN) left = vw - MARGIN - PW;
+            if (left < MARGIN) left = MARGIN;
+            panel.style.left = Math.round(left) + "px";
+            panel.style.right = "auto";
+            if (dir === "up") {
+                panel.style.bottom = Math.round(vh - (br.top - GAP)) + "px";
+                panel.style.top = "auto";
+                panel.style.maxHeight = Math.max(60, Math.min(MAXH, spaceUp)) + "px";
+            } else {
+                panel.style.top = Math.round(br.bottom + GAP) + "px";
+                panel.style.bottom = "auto";
+                panel.style.maxHeight = Math.max(60, Math.min(MAXH, spaceDown)) + "px";
+            }
+        } else {
+            // B：放在球左侧 / 右侧，垂直方向与球居中对齐（并夹在窗口边距内）
+            var lft = dir === "left" ? (br.left - GAP - PW) : (br.right + GAP);
+            if (lft < MARGIN) lft = MARGIN;
+            if (lft + PW > vw - MARGIN) lft = vw - MARGIN - PW;
+            var h = Math.min(MAXH, Math.max(60, natural || MAXH), Math.max(60, vh - 2 * MARGIN));
+            var top = br.top + bh / 2 - h / 2;
+            if (top + h > vh - MARGIN) top = vh - MARGIN - h;
+            if (top < MARGIN) top = MARGIN;
+            panel.style.left = Math.round(lft) + "px";
+            panel.style.right = "auto";
+            panel.style.top = Math.round(top) + "px";
+            panel.style.bottom = "auto";
+            panel.style.maxHeight = h + "px";
+        }
+    },
+
+    /**
      * 选择复习范围面板：只按标签选（闪卡标签 + 笔记标签）。
      * 复习集 / 来源不再放在这个面板里；Dock「闪卡筛选」仍保留那两个页签。
      * 点一个标签即复习该标签下全部卡。
@@ -13353,19 +13444,18 @@ module.exports = {
             '<div class="fqa-tag-list"></div>' +
             '<div class="fqa-panel-foot">加载中…</div>';
 
-        if (!isMobile()) {
-            var br = this._ball ? this._ball.getBoundingClientRect() : null;
-            var pw = 360;
-            var ph = Math.min(520, 360);
-            var l = ((br && br.right) || innerWidth - 20) - pw;
-            var t = ((br && br.top) || 150) + SZ + 8;
-            if (l < 10) l = 10;
-            if (t + ph > innerHeight - 10) t = innerHeight - ph - 10;
-            panel.style.cssText = "width:" + pw + "px;max-height:" + ph + "px;left:" + l + "px;top:" + t + "px";
-        }
-
         document.body.appendChild(panel);
         this._panel = panel;
+        if (!isMobile()) {
+            panel.style.width = "360px";
+            this._placeFilterPanel(panel);
+            if (this._ball) this._ball.style.zIndex = "1031";   // 面板打开期间：球浮在面板（1030）之上
+            var selfPanel = panel;
+            this._panelResizeFn = function () {
+                if (self._panel === selfPanel) self._placeFilterPanel(selfPanel);
+            };
+            window.addEventListener("resize", this._panelResizeFn);
+        }
         this._syncNotesBtn(panel);
         this._wsBindPill(panel);
 
@@ -13406,13 +13496,7 @@ module.exports = {
         function paint() {
             if (self._panel !== panel) return;
             self._renderFilterTab(panel, "tag", data, self._panelPinned || null);
-            if (!isMobile()) {
-                var rows = ((data.tags && data.tags.length) || 0) +
-                    ((data.flashTags && data.flashTags.length) || 0);
-                if (rows > 0) {
-                    panel.style.maxHeight = Math.min(520, Math.max(rows * 46 + 140, 360)) + "px";
-                }
-            }
+            if (!isMobile()) self._placeFilterPanel(panel);   // 内容到位后按真实高度重新选边（A+B 组合）
         }
 
         pinP.then(function (p) { self._panelPinned = p; paint(); }).catch(function () { /* 用空置顶 */ });

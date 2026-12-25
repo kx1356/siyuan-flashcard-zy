@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<title>闪卡悬浮球 ·「选择复习范围」面板弹出方案（已选定 A+B 组合）</title>
+<style>
+/* 令牌：对齐思源浅色主题与插件 M3 弹层（index.css 顶部） */
+:root {
+  --page-bg: #f2f4f8;
+  --card-bg: #ffffff;
+  --text: #1c1b1f;
+  --muted: #6b707c;
+  --border: #e4e6eb;
+  --hover: #eaecf0;
+  --surface: #f8f9fe;
+  --primary: #4c6ef5;
+  --primary-soft: #eef1fc;
+  --shadow: 0 12px 32px rgba(28, 27, 31, .18), 0 2px 8px rgba(28, 27, 31, .10);
+  --divider: #edeff3;
+  --note: #e07a12;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--page-bg);
+  color: var(--text);
+  font-family: "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", -apple-system, sans-serif;
+  padding: 26px 28px 40px;
+  -webkit-font-smoothing: antialiased;
+}
+.page { max-width: 1480px; margin: 0 auto; }
+.head { margin-bottom: 18px; }
+.head h1 { margin: 0 0 8px; font-size: 22px; font-weight: 700; letter-spacing: .2px; }
+.head p { margin: 0; font-size: 13px; line-height: 1.8; color: var(--muted); max-width: 1210px; }
+.head b { color: var(--text); }
+.head b.hot { color: #d64545; }
+
+.grid { display: flex; gap: 20px; align-items: stretch; }
+.scard {
+  flex: 1 1 0; min-width: 0;
+  background: var(--card-bg); border: 1px solid var(--border);
+  border-radius: 14px; padding: 16px 16px 14px;
+  box-shadow: 0 1px 3px rgba(28, 27, 31, .05);
+  display: flex; flex-direction: column;
+}
+.scard.recommend { border: 2px solid var(--primary); padding: 15px 15px 13px; }
+.ctitle { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 5px; }
+.ctitle h2 { margin: 0; font-size: 15.5px; font-weight: 700; }
+.badge { font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--primary-soft); color: #38569c; }
+.badge.solid { background: var(--primary); color: #fff; }
+.cdesc { margin: 0 0 11px; font-size: 12px; line-height: 1.65; color: var(--muted); min-height: 58px; }
+
+/* ---------------- 模拟窗口（1:1 CSS 像素，overflow:hidden 模拟窗口边缘裁切） ---------------- */
+.win {
+  position: relative; width: 100%; height: 486px;
+  border: 1px solid var(--border); border-radius: 12px;
+  background: #ffffff; overflow: hidden;
+  flex: 0 0 auto;
+}
+.win-top {
+  height: 30px; background: #f5f6f8; border-bottom: 1px solid #e8e9ee;
+  display: flex; align-items: center; gap: 8px; padding: 0 10px;
+  font-size: 10.5px; color: #8a8f9c;
+}
+.win-tab {
+  display: inline-flex; align-items: center; gap: 5px;
+  background: #fff; border: 1px solid #e6e7ec; border-radius: 6px;
+  padding: 2px 8px; color: #4c4f59; font-size: 10.5px;
+}
+.win-top .r { margin-left: auto; display: flex; gap: 7px; opacity: .65; }
+.win-top .r i { width: 11px; height: 11px; border: 1.4px solid #8a8f9c; border-radius: 3px; display: inline-block; }
+
+.win-doc { padding: 22px 24px 0; }
+.win-doc h4 { margin: 0 0 16px; font-size: 25px; font-weight: 800; color: #26262c; letter-spacing: .5px; }
+.win-li { display: flex; align-items: baseline; gap: 8px; margin: 0 0 12px; font-size: 12.5px; color: #3d3f49; }
+.win-li .dot { width: 4px; height: 4px; border-radius: 50%; background: #6b707c; flex: 0 0 4px; transform: translateY(-2px); }
+.win-li .ref { color: #3667c9; border-bottom: 1px dashed #b8a7e6; padding-bottom: 1px; }
+.win-li .ref::before { content: "↗ "; font-weight: 700; }
+
+/* ---------------- 悬浮球 ---------------- */
+.ball {
+  position: absolute; right: 16px; bottom: 16px; width: 36px; height: 36px;
+  border-radius: 13px; background: var(--primary); color: #fff;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 4px 8px 3px rgba(76, 110, 245, .30), 0 1px 3px rgba(0, 0, 0, .24);
+  z-index: 30;
+}
+.ball svg { width: 20px; height: 20px; }
+.ball.on {
+  box-shadow: 0 0 0 3px #fff, 0 0 0 5px rgba(76, 110, 245, .38), 0 6px 14px rgba(76, 110, 245, .38);
+  transform: scale(1.06);
+}
+
+/* ---------------- 选择复习范围面板（还原 .fqa-panel） ---------------- */
+.panel {
+  position: absolute; width: 360px;
+  background: var(--surface);
+  border-radius: 28px;
+  box-shadow: var(--shadow);
+  display: flex; flex-direction: column;
+  overflow: hidden;
+  z-index: 20;
+}
+.panel.drawer { border-radius: 28px 0 0 28px; }
+
+.p-head { display: flex; align-items: center; gap: 4px; padding: 18px 16px 10px; flex-shrink: 0; }
+.p-title { margin-right: auto; font-size: 22px; font-weight: 600; letter-spacing: -.2px; }
+.p-tools { display: flex; align-items: center; gap: 2px; color: var(--primary); }
+.p-tools svg { width: 22px; height: 22px; display: block; }
+.p-tools .x { color: #35353c; }
+
+.p-list {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto;
+  padding: 0 6px 6px;
+  scrollbar-width: thin; scrollbar-color: #c5c8d6 transparent;
+  position: relative;
+}
+.p-list::-webkit-scrollbar { width: 6px; }
+.p-list::-webkit-scrollbar-track { background: transparent; }
+.p-list::-webkit-scrollbar-thumb { background: #c5c8d6; border-radius: 99px; }
+.p-list::-webkit-scrollbar-button { display: none; }
+
+.all-review {
+  margin: 0 2px 7px; padding: 8px 10px;
+  border-radius: 14px; background: var(--primary-soft);
+  color: var(--primary); font-size: 14.5px; font-weight: 600; line-height: 22px;
+}
+
+.gcard {
+  margin: 2px 4px 12px; border: 2px solid var(--gc); border-radius: 20px;
+  overflow: hidden; background: var(--gc);
+}
+.gcard.flash { --gc: #4669d6; }
+.gcard.note { --gc: var(--note); }
+.ghead {
+  display: flex; align-items: center; gap: 8px;
+  min-height: 44px; padding: 8px 12px 8px 14px;
+  background: var(--gc); color: #fff; border-radius: 16px 16px 0 0;
+}
+.gdot { width: 8px; height: 8px; border-radius: 50%; background: #fff; flex-shrink: 0; }
+.gname { font-size: 16px; font-weight: 700; letter-spacing: -.2px; white-space: nowrap; }
+.gmgr {
+  margin-left: auto; padding: 3px 10px; border-radius: 999px;
+  background: rgba(255, 255, 255, .22); font-size: 12px; font-weight: 700; line-height: 18px;
+}
+.gcount { margin-left: auto; font-size: 15px; font-weight: 700; }
+.gmgr + .gcount { margin-left: 10px; }
+
+.grow {
+  display: flex; align-items: center; gap: 8px;
+  padding: 10px 10px 10px 12px; background: #fff;
+  font-size: 14.5px; font-weight: 600; line-height: 24px;
+}
+.grow + .grow { border-top: 1px solid #e9ebf3; }
+.gico { width: 22px; height: 22px; flex: 0 0 22px; display: flex; align-items: center; justify-content: center; }
+.gico svg { width: 17px; height: 17px; display: block; }
+.grow .nm { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gnum { font-size: 12px; color: #a2a7ba; font-weight: 600; font-variant-numeric: tabular-nums; }
+.gnum b { font-size: 13.5px; color: var(--primary); font-weight: 800; }
+.gcard.note .gnum b { color: #c96a0d; }
+
+.p-foot {
+  flex-shrink: 0; padding: 10px 16px 14px;
+  text-align: center; font-size: 12px; font-weight: 500; letter-spacing: .4px;
+  color: #49454f; white-space: nowrap;
+}
+
+/* ---------------- 卡片下方说明 ---------------- */
+.keyline {
+  margin-top: 11px; padding: 7px 10px; border-radius: 8px;
+  background: #f2f4f8; font-size: 11.5px; line-height: 1.6; color: #4a4e5a;
+}
+.keyline b { color: var(--primary); }
+.pts { margin: 9px 0 0; padding-left: 17px; font-size: 11.5px; line-height: 1.85; color: var(--muted); }
+.pts b { color: var(--text); }
+
+.notes {
+  margin-top: 20px; padding: 16px 20px; border: 1px solid var(--border);
+  border-radius: 12px; background: var(--card-bg); font-size: 12.5px; line-height: 1.9; color: var(--muted);
+}
+.notes h3 { margin: 0 0 8px; font-size: 14px; color: var(--text); }
+.notes b { color: var(--primary); }
+.notes table { border-collapse: collapse; width: 100%; margin-top: 8px; font-size: 12px; }
+.notes th, .notes td { border-bottom: 1px solid var(--divider); text-align: left; padding: 7px 8px; vertical-align: top; }
+.notes th { color: var(--text); font-weight: 700; }
+.notes td:first-child { color: var(--muted); white-space: nowrap; }
+.notes p { margin: 10px 0 0; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="head">
+    <h1>闪卡悬浮球 ·「选择复习范围」面板弹出方案（已选定 A+B 组合）</h1>
+    <p>
+      现状两个问题：<b class="hot">① 面板底部被窗口裁掉</b>——定位时按 360px 预判高度，但内容实际能长到 520px，面板向下溢出窗口；
+      <b class="hot">② 悬浮球被面板盖住</b>——面板 z-index 1030 高于球的 999，空间不足往上挪时正好把球压在下面。
+      最终选定 <b>A+B 组合</b>并已落地（v30.8.0）：上下放得下就在球的上 / 下方展开（A：右缘对齐球、距球 10px），放不下就改到球的左 / 右侧并排（B：与球居中对齐、间距 10px）；高度按可用空间夹取、列表内滚动，<b>面板绝不超出窗口，悬浮球始终可见</b>。下方三套方案作为对比留档。
+    </p>
+  </div>
+
+  <div class="grid" id="grid">
+
+    <!-- ============ 方案 A ============ -->
+    <section class="scard recommend" data-plan="a">
+      <div class="ctitle"><h2>A · 自适应上翻</h2><span class="badge solid">已落地</span><span class="badge">同列气泡</span></div>
+      <p class="cdesc">面板长在悬浮球正上方：右缘与球对齐，底边停在球顶上方 10px；球在窗口上半部时自动向下翻。高度按「球顶到窗口顶」的可用空间夹取，内容再多也在列表内部滚动。</p>
+      <div class="win">
+        <div class="win-top"><span class="win-tab">📄 习惯　×</span><span class="r"><i></i><i></i><i></i></span></div>
+        <div class="win-doc">
+          <h4>习惯</h4>
+          <div class="win-li"><span class="dot"></span><span class="ref">什么最容易内化成本能？</span></div>
+          <div class="win-li"><span class="dot"></span><span class="ref">真正的高手都是不动脑子的</span></div>
+          <div class="win-li"><span class="dot"></span><span class="ref">如何将道理转化为固化的神经“物理刻线”？</span></div>
+        </div>
+        <div class="panel" data-role="panel">
+          <div class="p-head">
+            <span class="p-title">选择复习范围</span>
+            <span class="p-tools">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 4h18v2.6H3zm0 6.7h18v2.6H3zm0 6.7h12V20H3z"/></svg>
+              <svg class="x" viewBox="0 0 24 24" fill="currentColor"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+            </span>
+          </div>
+          <div class="p-list"></div>
+          <div class="p-foot">闪卡 4 个 · 笔记 3 个（📌 可置顶，置顶项可拖动排序）</div>
+        </div>
+        <div class="ball" data-role="ball" title="悬浮球">
+          <svg viewBox="0 0 24 24" fill="none"><rect x="4" y="3.2" width="16" height="17.6" rx="3.2" stroke="currentColor" stroke-width="1.7"/><path d="M13.2 7.6 9.4 13h3.2l-1 3.8 4-5.6h-3.2z" fill="currentColor"/></svg>
+        </div>
+      </div>
+      <div class="keyline"><b>效果：</b>球贴底部 → 面板向上长，底边离球 10px；球完整露在面板下方，再点一次收起</div>
+      <ul class="pts">
+        <li><b>优点：</b>位置关系最自然，像从球上“冒出来”；只改定位计算，改动最小。</li>
+        <li><b>兜底：</b>悬浮球 z-index 提到面板之上；拖球 / 窗口缩放后重算位置。</li>
+      </ul>
+    </section>
+
+    <!-- ============ 方案 B ============ -->
+    <section class="scard" data-plan="b">
+      <div class="ctitle"><h2>B · 侧向并排</h2><span class="badge solid">已落地</span><span class="badge">球不动</span></div>
+      <p class="cdesc">面板不抢球的位置：出现在悬浮球的左侧，底边与球底齐平并向上展开；球留在右下角原位。面板右侧与球之间留 10px 间隙，两者并排都完整可见。</p>
+      <div class="win">
+        <div class="win-top"><span class="win-tab">📄 习惯　×</span><span class="r"><i></i><i></i><i></i></span></div>
+        <div class="win-doc">
+          <h4>习惯</h4>
+          <div class="win-li"><span class="dot"></span><span class="ref">什么最容易内化成本能？</span></div>
+          <div class="win-li"><span class="dot"></span><span class="ref">真正的高手都是不动脑子的</span></div>
+          <div class="win-li"><span class="dot"></span><span class="ref">如何将道理转化为固化的神经“物理刻线”？</span></div>
+        </div>
+        <div class="panel" data-role="panel">
+          <div class="p-head">
+            <span class="p-title">选择复习范围</span>
+            <span class="p-tools">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 4h18v2.6H3zm0 6.7h18v2.6H3zm0 6.7h12V20H3z"/></svg>
+              <svg class="x" viewBox="0 0 24 24" fill="currentColor"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+            </span>
+          </div>
+          <div class="p-list"></div>
+          <div class="p-foot">闪卡 4 个 · 笔记 3 个（📌 可置顶，置顶项可拖动排序）</div>
+        </div>
+        <div class="ball" data-role="ball" title="悬浮球">
+          <svg viewBox="0 0 24 24" fill="none"><rect x="4" y="3.2" width="16" height="17.6" rx="3.2" stroke="currentColor" stroke-width="1.7"/><path d="M13.2 7.6 9.4 13h3.2l-1 3.8 4-5.6h-3.2z" fill="currentColor"/></svg>
+        </div>
+      </div>
+      <div class="keyline"><b>效果：</b>面板与球同行并排、底边齐平；悬浮球位置完全不动，也不会被任何东西压住</div>
+      <ul class="pts">
+        <li><b>优点：</b>球的手感零变化；面板高度能用到窗口顶，比 A 多出约 40px。</li>
+        <li><b>代价：</b>面板整体左移 46px，会多盖住一点正文。</li>
+      </ul>
+    </section>
+
+    <!-- ============ 方案 C ============ -->
+    <section class="scard" data-plan="c">
+      <div class="ctitle"><h2>C · 贴边抽屉</h2><span class="badge">空间最大</span></div>
+      <p class="cdesc">面板贴住窗口右边缘、上下通高（只留左侧圆角），标签多时一屏能看更多；悬浮球吸附到抽屉左缘当“把手”，始终浮在最上层，点它收起。</p>
+      <div class="win">
+        <div class="win-top"><span class="win-tab">📄 习惯　×</span><span class="r"><i></i><i></i><i></i></span></div>
+        <div class="win-doc">
+          <h4>习惯</h4>
+          <div class="win-li"><span class="dot"></span><span class="ref">什么最容易内化成本能？</span></div>
+          <div class="win-li"><span class="dot"></span><span class="ref">真正的高手都是不动脑子的</span></div>
+          <div class="win-li"><span class="dot"></span><span class="ref">如何将道理转化为固化的神经“物理刻线”？</span></div>
+        </div>
+        <div class="panel drawer" data-role="panel">
+          <div class="p-head">
+            <span class="p-title">选择复习范围</span>
+            <span class="p-tools">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 4h18v2.6H3zm0 6.7h18v2.6H3zm0 6.7h12V20H3z"/></svg>
+              <svg class="x" viewBox="0 0 24 24" fill="currentColor"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+            </span>
+          </div>
+          <div class="p-list"></div>
+          <div class="p-foot">闪卡 4 个 · 笔记 3 个（📌 可置顶，置顶项可拖动排序）</div>
+        </div>
+        <div class="ball on" data-role="ball" title="悬浮球（把手）">
+          <svg viewBox="0 0 24 24" fill="none"><rect x="4" y="3.2" width="16" height="17.6" rx="3.2" stroke="currentColor" stroke-width="1.7"/><path d="M13.2 7.6 9.4 13h3.2l-1 3.8 4-5.6h-3.2z" fill="currentColor"/></svg>
+        </div>
+      </div>
+      <div class="keyline"><b>效果：</b>抽屉占满窗口高度、列表内部滚动；球吸在抽屉左缘当把手，点它收起</div>
+      <ul class="pts">
+        <li><b>优点：</b>垂直空间利用率最高，适合标签多的用户；球与面板成一体，绝不会被挡。</li>
+        <li><b>代价：</b>打开时球会挪到抽屉边缘（带吸附过渡），面板从“气泡”变成“侧栏”。</li>
+      </ul>
+    </section>
+
+  </div>
+
+  <div class="notes">
+    <h3>三套方案对比与共同修复</h3>
+    <table>
+      <tr><th>维度</th><th>A · 自适应上翻（推荐）</th><th>B · 侧向并排</th><th>C · 贴边抽屉</th></tr>
+      <tr><td>面板位置</td><td>球正上方，右缘对齐，底边距球 10px</td><td>球左侧，底边与球齐平</td><td>贴窗口右缘，上下通高</td></tr>
+      <tr><td>悬浮球</td><td>原位可见，间隙 10px</td><td>原位可见，间隙 10px</td><td>吸附在抽屉左缘当把手，置顶层高亮</td></tr>
+      <tr><td>高度计算</td><td colspan="3"><code>maxHeight = min(520, 可用高度)</code>；头栏与页脚固定，列表内部滚动（不再按固定 360px 预判 top）</td></tr>
+      <tr><td>位置自适应</td><td>球在下半屏向上翻，在上半屏向下翻</td><td>左侧放不下自动镜像到球右侧</td><td>左右边缘自动停靠</td></tr>
+      <tr><td>改动量</td><td>小（定位约 10 行 + 球 z-index）</td><td>小（定位约 10 行 + 球 z-index）</td><td>中（多一段球吸附过渡）</td></tr>
+    </table>
+    <p><b>共同修复（选定任意方案都会做）：</b>① 打开面板时先按「球的位置 + 窗口尺寸」算可用高度，<code>top/bottom</code> 与 <code>maxHeight</code> 用同一个可用空间，内容加载后再夹取一次；② 列表 <code>overflow-y:auto</code> 吃掉超高内容，面板不再长出窗口；③ PC 悬浮球 <code>z-index</code> 由 999 提到 1031（高于面板 1030），并保留 10px 间隙；④ 窗口缩放 / 拖动球结束后重算位置；移动端全屏面板保持不变。</p>
+  </div>
+</div>
+
+<script>
+(function () {
+  var GAP = 10, MARGIN = 12;
+
+  // 列表内容（还原真实标签面板结构）
+  var FLASH = [
+    { name: "成功之道", due: 6, total: 6, color: "#f2994a" },
+    { name: "房中术",   due: 4, total: 4, color: "#9b6bdf" },
+    { name: "⭐星标",   due: 2, total: 3, color: "#3f9fb5" },
+    { name: "习惯",     due: 1, total: 4, color: "#c86aa8" }
+  ];
+  var NOTE = [
+    { name: "学习", due: 5, total: 5, color: "#4c6ef5" },
+    { name: "思维", due: 2, total: 4, color: "#4a9d5f" },
+    { name: "阅读", due: 3, total: 3, color: "#f2994a" }
+  ];
+
+  function tagSvg(color) {
+    return '<svg viewBox="0 0 24 24" style="color:' + color + '"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="7.6" cy="7.6" r="1.4" fill="currentColor"/></svg>';
+  }
+  function rows(list) {
+    return list.map(function (t) {
+      return '<div class="grow">' +
+        '<span class="gico">' + tagSvg(t.color) + '</span>' +
+        '<span class="nm">' + t.name + '</span>' +
+        '<span class="gnum"><b>' + t.due + '</b> / ' + t.total + '</span>' +
+      '</div>';
+    }).join("");
+  }
+
+  function fillList(listEl) {
+    listEl.innerHTML =
+      '<div class="all-review">全部闪卡复习</div>' +
+      '<section class="gcard flash">' +
+        '<div class="ghead"><i class="gdot"></i><span class="gname">闪卡标签</span><span class="gmgr">管理</span><span class="gcount">4</span></div>' +
+        rows(FLASH) +
+      '</section>' +
+      '<section class="gcard note">' +
+        '<div class="ghead"><i class="gdot"></i><span class="gname">笔记标签</span><span class="gcount">3</span></div>' +
+        rows(NOTE) +
+      '</section>';
+  }
+
+  var panels = [];
+  document.querySelectorAll(".scard").forEach(function (card) {
+    var panel = card.querySelector(".panel");
+    var list = card.querySelector(".p-list");
+    if (list) fillList(list);
+    panels.push({ card: card, plan: card.dataset.plan, panel: panel });
+  });
+
+  // 按方案定位面板（1:1 还原实现思路；win 的 overflow:hidden 会把越界部分裁掉，方便一眼看出是否被挡）
+  function place() {
+    panels.forEach(function (p) {
+      var card = p.card, panel = p.panel;
+      var win = card.querySelector(".win");
+      var ball = card.querySelector(".ball");
+      var list = card.querySelector(".p-list");
+      var W = win.clientWidth, H = win.clientHeight;
+      var SZ = 36, B_RIGHT = 16, B_BOTTOM = 16;
+
+      var bw = win.clientWidth - B_RIGHT - SZ; // 球左缘
+      var bh = win.clientHeight - B_BOTTOM - SZ; // 球顶
+
+      if (p.plan === "a") {
+        // 球在下半屏 → 面板向上展开；与球同列右对齐，底边停球顶上方 10px
+        var avail = bh - GAP - MARGIN;
+        panel.style.right = B_RIGHT + "px";
+        panel.style.bottom = (B_BOTTOM + SZ + GAP) + "px";
+        panel.style.top = "auto";
+        panel.style.maxHeight = Math.min(520, avail) + "px";
+      } else if (p.plan === "b") {
+        // 面板放在球左侧，底边与球底齐平
+        var availB = H - B_BOTTOM - MARGIN;
+        panel.style.right = (B_RIGHT + SZ + GAP) + "px";
+        panel.style.bottom = B_BOTTOM + "px";
+        panel.style.top = "auto";
+        panel.style.maxHeight = Math.min(520, availB) + "px";
+      } else {
+        // 贴边抽屉：贴右缘上下通高；球吸附在抽屉左缘当把手
+        panel.style.right = "0px";
+        panel.style.top = "0px";
+        panel.style.bottom = "0px";
+        panel.style.maxHeight = "none";
+        ball.style.left = (W - 360 - 18) + "px";
+        ball.style.right = "auto";
+        ball.style.bottom = "22px";
+      }
+      var pr = [panel.offsetLeft, panel.offsetTop, panel.offsetLeft + panel.offsetWidth, panel.offsetTop + panel.offsetHeight];
+      var br2 = [ball.offsetLeft, ball.offsetTop, ball.offsetLeft + ball.offsetWidth, ball.offsetTop + ball.offsetHeight];
+      var overlap = !(pr[2] <= br2[0] || br2[2] <= pr[0] || pr[3] <= br2[1] || br2[3] <= pr[1]);
+      panel.dataset.rect = [W, H, pr[0], pr[1], pr[2], pr[3], br2[0], br2[1], br2[2], br2[3], overlap ? 1 : 0, list ? list.scrollHeight : 0, list ? list.clientHeight : 0].join(",");
+    });
+  }
+
+  place();
+  window.addEventListener("resize", place);
+})();
+</script>
+</body>
+</html>
