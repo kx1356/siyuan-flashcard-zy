@@ -12961,6 +12961,12 @@ module.exports = {
     _bindDrag: function (b) {
         var s = this;
 
+        // 拖动中让面板按 rAF 实时跟随（翻边 / 换侧），松手后再精确落位
+        function followPanel() {
+            s._panelRaf = 0;
+            if (s._panel && s._placeFilterPanel && !isMobile()) s._placeFilterPanel(s._panel);
+        }
+
         function sd(cx, cy) {
             s._mv = false; s._dragActive = false;
             s._sx = cx; s._sy = cy;
@@ -12980,9 +12986,11 @@ module.exports = {
             if (s._dragActive) {
                 b.style.top = Math.max(4, Math.min(innerHeight - SZ - 4, s._ey + dy)) + "px";
                 b.style.right = Math.max(4, Math.min(innerWidth - SZ - 4, s._er + dx)) + "px";
+                if (s._panel && !s._panelRaf && !isMobile()) s._panelRaf = requestAnimationFrame(followPanel);
             }
         }
         function ed() {
+            if (s._panelRaf) { cancelAnimationFrame(s._panelRaf); s._panelRaf = 0; }
             if (s._dragActive) {
                 s._er = parseInt(b.style.right);
                 s._ey = parseInt(b.style.top);
@@ -13069,6 +13077,7 @@ module.exports = {
 
     _closePanel: function () {
         this._unbindOutsideClick();
+        if (this._panelRaf) { cancelAnimationFrame(this._panelRaf); this._panelRaf = 0; }
         if (this._panelResizeFn) {
             window.removeEventListener("resize", this._panelResizeFn);
             this._panelResizeFn = null;
@@ -13338,8 +13347,14 @@ module.exports = {
      */
     _placeFilterPanel: function (panel) {
         if (!panel) return;
-        var GAP = 10, MARGIN = 10, PW = 360, MAXH = 520, V_FIT = 460;
-        var vw = innerWidth, vh = innerHeight;
+        var GAP = 10, MARGIN = 10, MAXW = 360, MAXH = 520, V_FIT = 460;
+        // 用布局视口（不含滚动条），避免 Windows 滚动条让面板多出几像素
+        var de = typeof document !== "undefined" && document.documentElement;
+        var vw = (de && de.clientWidth) || innerWidth;
+        var vh = (de && de.clientHeight) || innerHeight;
+        // 窗口比 380px 还窄时面板跟着收窄，保证左右各留 10px
+        var PW = Math.max(160, Math.min(MAXW, vw - 2 * MARGIN));
+        panel.style.width = Math.round(PW) + "px";
 
         // 先还原成自然高度量一次完整内容高度（同步读写，不触发绘制，不会闪）
         panel.style.maxHeight = "none";
@@ -13349,26 +13364,34 @@ module.exports = {
         panel.style.right = "auto";
         var natural = panel.offsetHeight || 0;
 
-        var br = this._ball ? this._ball.getBoundingClientRect() : null;
-        if (!br || (!br.width && !br.height)) {
+        var ball = this._ball;
+        var raw = ball ? ball.getBoundingClientRect() : null;
+        if (!raw || (!raw.width && !raw.height)) {
             // 兜底：没有球时贴右下
             panel.style.left = Math.max(MARGIN, vw - PW - MARGIN) + "px";
             panel.style.bottom = MARGIN + "px";
-            panel.style.maxHeight = MAXH + "px";
+            panel.style.top = "auto";
+            panel.style.maxHeight = Math.max(0, Math.min(MAXH, vh - 2 * MARGIN)) + "px";
+            if (panel.dataset) panel.dataset.anchor = "corner";
             return;
         }
-        var bh = br.height || (br.bottom - br.top) || SZ;
+        // 悬浮球悬停 / 按下会缩放（1.12 / 0.92），用「中心点 + 未缩放尺寸」还原真实占位框，
+        // 否则会按放大后的 rect 算间距，鼠标移开后面板与球错位 2~3px
+        var bw = ball.offsetWidth || SZ;
+        var bh = ball.offsetHeight || SZ;
+        var cx = raw.left + raw.width / 2, cy = raw.top + raw.height / 2;
+        var br = { left: cx - bw / 2, right: cx + bw / 2, top: cy - bh / 2, bottom: cy + bh / 2 };
 
-        var spaceUp = br.top - GAP - MARGIN;              // 面板向上可用高度
-        var spaceDown = vh - br.bottom - GAP - MARGIN;    // 向下
-        var spaceLeft = br.left - GAP - MARGIN;           // 向左可用宽度
-        var spaceRight = vw - br.right - GAP - MARGIN;    // 向右
+        var spaceUp = Math.max(0, br.top - GAP - MARGIN);          // 面板向上可用高度
+        var spaceDown = Math.max(0, vh - br.bottom - GAP - MARGIN); // 向下
+        var spaceLeft = Math.max(0, br.left - GAP - MARGIN);        // 向左可用宽度
+        var spaceRight = Math.max(0, vw - br.right - GAP - MARGIN); // 向右
         var vEx = Math.max(spaceUp, spaceDown);
         var vDir = spaceUp >= spaceDown ? "up" : "down";
         var hEx = Math.max(spaceLeft, spaceRight);
         var hDir = spaceLeft >= spaceRight ? "left" : "right";
         var canH = hEx >= PW;
-        var sideAvail = Math.min(MAXH, vh - 2 * MARGIN);
+        var sideAvail = Math.min(MAXH, Math.max(0, vh - 2 * MARGIN));
 
         // 方向只看球的位置与窗口尺寸（不随标签数量变化，加载前后不会来回跳边）：
         // 上下基本放得下（≥460，最多滚 60px）→ A；否则左右更宽敞 → B。
@@ -13378,6 +13401,7 @@ module.exports = {
         else if (vEx >= 260) dir = vDir;
         else if (canH) dir = hDir;
         else dir = vEx >= 0 ? vDir : hDir;
+        if (panel.dataset) panel.dataset.anchor = dir;
 
         if (dir === "up" || dir === "down") {
             // A：右缘对齐球右缘，再夹进窗口内
@@ -13389,26 +13413,28 @@ module.exports = {
             if (dir === "up") {
                 panel.style.bottom = Math.round(vh - (br.top - GAP)) + "px";
                 panel.style.top = "auto";
-                panel.style.maxHeight = Math.max(60, Math.min(MAXH, spaceUp)) + "px";
+                panel.style.maxHeight = Math.max(0, Math.min(MAXH, spaceUp)) + "px";
             } else {
                 panel.style.top = Math.round(br.bottom + GAP) + "px";
                 panel.style.bottom = "auto";
-                panel.style.maxHeight = Math.max(60, Math.min(MAXH, spaceDown)) + "px";
+                panel.style.maxHeight = Math.max(0, Math.min(MAXH, spaceDown)) + "px";
             }
         } else {
             // B：放在球左侧 / 右侧，垂直方向与球居中对齐（并夹在窗口边距内）
             var lft = dir === "left" ? (br.left - GAP - PW) : (br.right + GAP);
             if (lft < MARGIN) lft = MARGIN;
             if (lft + PW > vw - MARGIN) lft = vw - MARGIN - PW;
-            var h = Math.min(MAXH, Math.max(60, natural || MAXH), Math.max(60, vh - 2 * MARGIN));
-            var top = br.top + bh / 2 - h / 2;
+            if (lft < MARGIN) lft = MARGIN;
+            var availH = Math.max(0, vh - 2 * MARGIN);
+            var h = Math.min(MAXH, availH, Math.max(0, natural || MAXH));
+            var top = cy - h / 2;
             if (top + h > vh - MARGIN) top = vh - MARGIN - h;
             if (top < MARGIN) top = MARGIN;
             panel.style.left = Math.round(lft) + "px";
             panel.style.right = "auto";
             panel.style.top = Math.round(top) + "px";
             panel.style.bottom = "auto";
-            panel.style.maxHeight = h + "px";
+            panel.style.maxHeight = Math.round(h) + "px";
         }
     },
 
@@ -13447,7 +13473,6 @@ module.exports = {
         document.body.appendChild(panel);
         this._panel = panel;
         if (!isMobile()) {
-            panel.style.width = "360px";
             this._placeFilterPanel(panel);
             if (this._ball) this._ball.style.zIndex = "1031";   // 面板打开期间：球浮在面板（1030）之上
             var selfPanel = panel;
@@ -13496,7 +13521,7 @@ module.exports = {
         function paint() {
             if (self._panel !== panel) return;
             self._renderFilterTab(panel, "tag", data, self._panelPinned || null);
-            if (!isMobile()) self._placeFilterPanel(panel);   // 内容到位后按真实高度重新选边（A+B 组合）
+            // _renderFilterTab 内部会对悬浮面板重新定位（内容到位后按真实高度重排）
         }
 
         pinP.then(function (p) { self._panelPinned = p; paint(); }).catch(function () { /* 用空置顶 */ });
@@ -13545,6 +13570,8 @@ module.exports = {
         }
         list.innerHTML = allHtml + managedHtml + pack.html;
         foot.textContent = pack.foot;
+        // 悬浮面板的每一次重绘（置顶 / 展开 / 排序 / 刷新）都按新高度重新定位，避免停在旧位置
+        if (panel === this._panel && !isMobile()) this._placeFilterPanel(panel);
         if (!pack.bind) return;
 
         // 统一事件委托：列表元素是复用的，逐个 addEventListener 会在每次重渲染后累积

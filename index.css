@@ -251,6 +251,20 @@ html[data-theme-mode="dark"] .fqa-ws-palette-mask,
     font-size: 14px;
 }
 
+/* PC 悬浮面板：打开时从悬浮球一侧轻量放大淡入（方向由 _placeFilterPanel 写入 data-anchor） */
+.fqa-panel[data-anchor] {
+    animation: fqa-panel-in 0.18s var(--fqa-ease);
+}
+.fqa-panel[data-anchor="up"] { transform-origin: 100% 100%; }
+.fqa-panel[data-anchor="down"] { transform-origin: 100% 0%; }
+.fqa-panel[data-anchor="left"] { transform-origin: 100% 50%; }
+.fqa-panel[data-anchor="right"] { transform-origin: 0% 50%; }
+.fqa-panel[data-anchor="corner"] { transform-origin: 100% 100%; }
+@keyframes fqa-panel-in {
+    from { opacity: 0; transform: scale(0.94); }
+    to { opacity: 1; transform: none; }
+}
+
 /* 移动端全屏 */
 .fqa-panel--fullscreen {
     left: 0 !important;
@@ -3121,6 +3135,7 @@ span.fqa-cloze-hide::before {
 }
 
 @media (prefers-reduced-motion: reduce) {
+    .fqa-panel,
     .fqa-btn, .fqa-ball, .fqa-tag-item,
     .fqa-dock-refresh, .fqa-panel-tab, .fqa-panel-close,
     .fqa-review-nb, .fqa-review-collect, .fqa-review-refresh, .fqa-review-close,

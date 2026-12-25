@@ -194,7 +194,7 @@ body {
     <p>
       现状两个问题：<b class="hot">① 面板底部被窗口裁掉</b>——定位时按 360px 预判高度，但内容实际能长到 520px，面板向下溢出窗口；
       <b class="hot">② 悬浮球被面板盖住</b>——面板 z-index 1030 高于球的 999，空间不足往上挪时正好把球压在下面。
-      最终选定 <b>A+B 组合</b>并已落地（v30.8.0）：上下放得下就在球的上 / 下方展开（A：右缘对齐球、距球 10px），放不下就改到球的左 / 右侧并排（B：与球居中对齐、间距 10px）；高度按可用空间夹取、列表内滚动，<b>面板绝不超出窗口，悬浮球始终可见</b>。下方三套方案作为对比留档。
+      最终选定 <b>A+B 组合</b>并已落地（v30.8.0，v30.8.1 细节完善）：上下放得下就在球的上 / 下方展开（A：右缘对齐球、距球 10px），放不下就改到球的左 / 右侧并排（B：与球垂直居中对齐、间距 10px）；高度按可用空间夹取、列表内滚动，<b>面板绝不超出窗口，悬浮球始终可见</b>。下方三套方案作为对比留档。
     </p>
   </div>
 
@@ -238,7 +238,7 @@ body {
     <!-- ============ 方案 B ============ -->
     <section class="scard" data-plan="b">
       <div class="ctitle"><h2>B · 侧向并排</h2><span class="badge solid">已落地</span><span class="badge">球不动</span></div>
-      <p class="cdesc">面板不抢球的位置：出现在悬浮球的左侧，底边与球底齐平并向上展开；球留在右下角原位。面板右侧与球之间留 10px 间隙，两者并排都完整可见。</p>
+      <p class="cdesc">面板不抢球的位置：出现在悬浮球的左侧，垂直方向与球居中对齐（靠近窗口边缘时自动夹取）；球留在右下角原位。面板右侧与球之间留 10px 间隙，两者并排都完整可见。</p>
       <div class="win">
         <div class="win-top"><span class="win-tab">📄 习惯　×</span><span class="r"><i></i><i></i><i></i></span></div>
         <div class="win-doc">
@@ -263,7 +263,7 @@ body {
           <svg viewBox="0 0 24 24" fill="none"><rect x="4" y="3.2" width="16" height="17.6" rx="3.2" stroke="currentColor" stroke-width="1.7"/><path d="M13.2 7.6 9.4 13h3.2l-1 3.8 4-5.6h-3.2z" fill="currentColor"/></svg>
         </div>
       </div>
-      <div class="keyline"><b>效果：</b>面板与球同行并排、底边齐平；悬浮球位置完全不动，也不会被任何东西压住</div>
+      <div class="keyline"><b>效果：</b>面板在球左侧、垂直居中对齐；悬浮球位置完全不动，也不会被任何东西压住</div>
       <ul class="pts">
         <li><b>优点：</b>球的手感零变化；面板高度能用到窗口顶，比 A 多出约 40px。</li>
         <li><b>代价：</b>面板整体左移 46px，会多盖住一点正文。</li>
@@ -311,13 +311,14 @@ body {
     <h3>三套方案对比与共同修复</h3>
     <table>
       <tr><th>维度</th><th>A · 自适应上翻（推荐）</th><th>B · 侧向并排</th><th>C · 贴边抽屉</th></tr>
-      <tr><td>面板位置</td><td>球正上方，右缘对齐，底边距球 10px</td><td>球左侧，底边与球齐平</td><td>贴窗口右缘，上下通高</td></tr>
+      <tr><td>面板位置</td><td>球正上方，右缘对齐，底边距球 10px</td><td>球左侧，垂直与球居中对齐</td><td>贴窗口右缘，上下通高</td></tr>
       <tr><td>悬浮球</td><td>原位可见，间隙 10px</td><td>原位可见，间隙 10px</td><td>吸附在抽屉左缘当把手，置顶层高亮</td></tr>
       <tr><td>高度计算</td><td colspan="3"><code>maxHeight = min(520, 可用高度)</code>；头栏与页脚固定，列表内部滚动（不再按固定 360px 预判 top）</td></tr>
       <tr><td>位置自适应</td><td>球在下半屏向上翻，在上半屏向下翻</td><td>左侧放不下自动镜像到球右侧</td><td>左右边缘自动停靠</td></tr>
       <tr><td>改动量</td><td>小（定位约 10 行 + 球 z-index）</td><td>小（定位约 10 行 + 球 z-index）</td><td>中（多一段球吸附过渡）</td></tr>
     </table>
     <p><b>共同修复（选定任意方案都会做）：</b>① 打开面板时先按「球的位置 + 窗口尺寸」算可用高度，<code>top/bottom</code> 与 <code>maxHeight</code> 用同一个可用空间，内容加载后再夹取一次；② 列表 <code>overflow-y:auto</code> 吃掉超高内容，面板不再长出窗口；③ PC 悬浮球 <code>z-index</code> 由 999 提到 1031（高于面板 1030），并保留 10px 间隙；④ 窗口缩放 / 拖动球结束后重算位置；移动端全屏面板保持不变。</p>
+    <p><b>v30.8.1 细节完善：</b>锚点改用「球中心点 + 未缩放尺寸」计算（悬停放大 1.12 / 按下缩小 0.92 不再让间距偏差 2~3px）；改用布局视口宽高避开滚动条误差；窄窗口面板宽度随视口收缩；拖动悬浮球时用 rAF 实时跟随翻边；列表每次重绘（置顶 / 展开 / 排序 / 新建或删除复习集）都自动重排；打开时从球一侧轻量淡入缩放（<code>prefers-reduced-motion</code> 下关闭）。</p>
   </div>
 </div>
 
@@ -393,12 +394,17 @@ body {
         panel.style.top = "auto";
         panel.style.maxHeight = Math.min(520, avail) + "px";
       } else if (p.plan === "b") {
-        // 面板放在球左侧，底边与球底齐平
-        var availB = H - B_BOTTOM - MARGIN;
+        // 面板放在球左侧，垂直方向与球居中对齐（靠近窗口边缘时夹取）
+        var availB = H - 2 * MARGIN;
         panel.style.right = (B_RIGHT + SZ + GAP) + "px";
-        panel.style.bottom = B_BOTTOM + "px";
-        panel.style.top = "auto";
+        panel.style.bottom = "auto";
+        panel.style.top = "0px";
         panel.style.maxHeight = Math.min(520, availB) + "px";
+        var phB = panel.offsetHeight;
+        var topB = bh + SZ / 2 - phB / 2;
+        if (topB + phB > H - MARGIN) topB = H - MARGIN - phB;
+        if (topB < MARGIN) topB = MARGIN;
+        panel.style.top = topB + "px";
       } else {
         // 贴边抽屉：贴右缘上下通高；球吸附在抽屉左缘当把手
         panel.style.right = "0px";
