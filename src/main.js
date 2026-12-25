@@ -55,7 +55,7 @@ class FlashcardPc extends Plugin {
         this._dock = null;     // Dock 栏「闪卡筛选」面板状态 { element, nbs, tags, pinned, currentTab }
         // ===== 设置项（持久化到 settings.json）=====
         this._hideBall = false;       // 隐藏悬浮球（仅用启动器胶囊 / Alt+F 时开启）
-        this._defaultTab = "tag";     // 筛选面板默认页签：deck 复习集 / source 来源 / tag 标签
+        this._defaultTab = "tag";     // 筛选面板默认页签：deck 复习集 / source 文档 / tag 标签
         this._listDensity = "card";   // 列表密度：card 分组卡片（带进度条）/ compact 紧凑卡片（C-lite，压扁去进度条）
         this._hideZeroDue = false;    // 筛选列表只显示"有到期卡"的项（标签多时缩短列表）
         this._tagsCacheMs = 60;       // 标签统计缓存秒数；0 = 禁用缓存

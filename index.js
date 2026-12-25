@@ -91,7 +91,7 @@ class FlashcardPc extends Plugin {
         this._dock = null;     // Dock 栏「闪卡筛选」面板状态 { element, nbs, tags, pinned, currentTab }
         // ===== 设置项（持久化到 settings.json）=====
         this._hideBall = false;       // 隐藏悬浮球（仅用启动器胶囊 / Alt+F 时开启）
-        this._defaultTab = "tag";     // 筛选面板默认页签：deck 复习集 / source 来源 / tag 标签
+        this._defaultTab = "tag";     // 筛选面板默认页签：deck 复习集 / source 文档 / tag 标签
         this._listDensity = "card";   // 列表密度：card 分组卡片（带进度条）/ compact 紧凑卡片（C-lite，压扁去进度条）
         this._hideZeroDue = false;    // 筛选列表只显示"有到期卡"的项（标签多时缩短列表）
         this._tagsCacheMs = 60;       // 标签统计缓存秒数；0 = 禁用缓存
@@ -10439,7 +10439,7 @@ module.exports = {
                 if (typeof obj.hideBall === "boolean") { this._hideBall = obj.hideBall; }
                 if (obj.defaultTab === "doc" || obj.defaultTab === "source" ||
                     obj.defaultTab === "tag" || obj.defaultTab === "deck") {
-                    // "doc" 是 20.x 的旧值，30 版起「按文档」并入「按来源」
+                    // "doc" 是 20.x 的旧值；旧「来源」页签现已统一叫「文档」，页签 id 仍为 source
                     this._defaultTab = obj.defaultTab === "doc" ? "source" : obj.defaultTab;
                 }
                 if (typeof obj.tagsCacheMs === "number") { this._tagsCacheMs = obj.tagsCacheMs; }
@@ -10583,13 +10583,13 @@ module.exports = {
         setting.addItem({
             title: "筛选面板默认页签",
             direction: "row",
-            description: "Dock 栏「闪卡筛选」打开时默认展开的页签。悬浮球的「选择复习范围」只按标签选，不受这项影响",
+            description: "Dock 栏「闪卡筛选」与悬浮球「选择复习范围」打开时默认展开的页签。悬浮球面板只有「文档 / 标签」两页，设置「按复习集」时悬浮球面板回落到标签页",
             createActionElement: function() {
                 var el = document.createElement("select");
                 el.className = "b3-select fqa-setting";
                 var opts = [
                     { v: "tag", t: "按标签" },
-                    { v: "source", t: "按来源（笔记本/文档）" },
+                    { v: "source", t: "按文档（笔记本/文档）" },
                     { v: "deck", t: "按复习集" }
                 ];
                 for (var i = 0; i < opts.length; i++) {
@@ -13160,7 +13160,7 @@ module.exports = {
             '</div>' +
             '<div class="fqa-panel-tabs">' +
                 '<button class="fqa-panel-tab" data-tab="deck">🗃️ 复习集</button>' +
-                '<button class="fqa-panel-tab" data-tab="source">📄 来源</button>' +
+                '<button class="fqa-panel-tab" data-tab="source">📄 文档</button>' +
                 '<button class="fqa-panel-tab" data-tab="tag">🏷️ 标签</button>' +
             '</div>' +
             '<div class="fqa-tag-list"></div>' +
@@ -13208,13 +13208,13 @@ module.exports = {
         await this._refreshDock(false);
     },
 
-    /** 页签名归一化：兼容旧配置里的 "doc"（= 现在的「来源」） */
+    /** 页签名归一化：兼容旧配置里的 "doc" 与旧称呼「来源」（= 现在的「文档」） */
     _filterTabOf: function (tab) {
         if (tab === "tag" || tab === "deck") return tab;
         return "source";
     },
 
-    /** 刷新 Dock 数据（拉复习集 / 来源 / 标签 / 置顶，重渲染当前页签） */
+    /** 刷新 Dock 数据（拉复习集 / 文档 / 标签 / 置顶，重渲染当前页签） */
 
     _refreshDock: async function (forceTags) {
         if (!this._dock) return;
@@ -13439,15 +13439,17 @@ module.exports = {
     },
 
     /**
-     * 选择复习范围面板：只按标签选（闪卡标签 + 笔记标签）。
-     * 复习集 / 来源不再放在这个面板里；Dock「闪卡筛选」仍保留那两个页签。
-     * 点一个标签即复习该标签下全部卡。
+     * 选择复习范围面板：可在「文档」与「标签」两页之间切换。
+     * 文档页按笔记本 → 文档两级展示（支持整本复习、展开文档、置顶排序）；
+     * 标签页分闪卡标签 / 笔记标签，点一项即复习该范围。复习集仍只在 Dock「闪卡筛选」里选。
      */
 
     _showFilterPanel: async function () {
         var self = this;
         this._closePanel();
-        var data = { tags: null, flashTags: null };
+        var startTab = this._defaultTab === "source" ? "source" : "tag";
+        this._panelTab = startTab;
+        var data = { tags: null, flashTags: null, sources: null };
         this._srcExpanded = {};   // 展开状态只在本面板生命周期内有效
 
         var panel = document.createElement("div");
@@ -13466,6 +13468,10 @@ module.exports = {
                         '<svg viewBox="2.7 2.7 18.6 18.6" width="24" height="24" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>' +
                     '</button>' +
                 '</div>' +
+            '</div>' +
+            '<div class="fqa-panel-tabs">' +
+                '<button class="fqa-panel-tab' + (startTab === "source" ? " is-active" : "") + '" data-tab="source">📄 文档</button>' +
+                '<button class="fqa-panel-tab' + (startTab === "tag" ? " is-active" : "") + '" data-tab="tag">🏷️ 标签</button>' +
             '</div>' +
             '<div class="fqa-tag-list"></div>' +
             '<div class="fqa-panel-foot">加载中…</div>';
@@ -13508,24 +13514,39 @@ module.exports = {
             });
         }
 
-        this._renderFilterTab(panel, "tag", data, null);
+        panel.querySelectorAll(".fqa-panel-tab").forEach(function(tabBtn) {
+            tabBtn.addEventListener("click", function(e) {
+                e.stopPropagation();
+                var tn = tabBtn.getAttribute("data-tab");
+                if (!tn || tn === self._panelTab) return;
+                self._panelTab = tn;
+                panel.querySelectorAll(".fqa-panel-tab").forEach(function(t) {
+                    t.classList.toggle("is-active", t === tabBtn);
+                });
+                self._renderFilterTab(panel, tn, data, self._panelPinned || null);
+            });
+        });
+
+        this._renderFilterTab(panel, startTab, data, null);
         this._bindOutsideClick(panel);
         this._bindEsc(function() { self._closePanel(); });
 
         var tagsP = this._fetchTags();
+        var srcP = this._fetchSources();
         var pinP = this._loadPinned();
         var mgP = this._v2ManagedCounts();
         var flashP = this._fetchFlashTags();
 
-        // 谁先回来先画，避免一个慢接口卡住整个面板
+        // 谁先回来先画，避免一个慢接口卡住整个面板（按当前激活页签绘制）
         function paint() {
             if (self._panel !== panel) return;
-            self._renderFilterTab(panel, "tag", data, self._panelPinned || null);
+            self._renderFilterTab(panel, self._panelTab || startTab, data, self._panelPinned || null);
             // _renderFilterTab 内部会对悬浮面板重新定位（内容到位后按真实高度重排）
         }
 
         pinP.then(function (p) { self._panelPinned = p; paint(); }).catch(function () { /* 用空置顶 */ });
         mgP.then(function (v) { data.managed = v; paint(); }).catch(function () { /* 入口不显示 */ });
+        srcP.then(function (v) { data.sources = v || []; paint(); }).catch(function () { data.sources = []; paint(); });
         flashP.then(function (v) { data.flashTags = v || []; paint(); })
             .catch(function () { data.flashTags = []; paint(); });
         tagsP.then(function (v) { data.tags = v || []; paint(); }).catch(function () { data.tags = []; paint(); });
@@ -13564,7 +13585,8 @@ module.exports = {
         var pack = this._filterBodyHtml(tabName, data, pinned);
         var managedHtml = this._managedEntryHtml(data.managed);
         var allHtml = "";
-        if (panel.classList && panel.classList.contains("fqa-panel")) {
+        // 悬浮面板「全部闪卡复习」只在标签页补在顶部；文档页的「全部闪卡」卡片由 _sourceBody 自带，避免重复
+        if (panel.classList && panel.classList.contains("fqa-panel") && tabName === "tag") {
             allHtml = '<div class="fqa-card is-plain fqa-all-review" data-kind="all" data-name="全部闪卡复习">' +
                 '<div class="fqa-card-head"><span class="fqa-card-name">全部闪卡复习</span></div></div>';
         }
@@ -14420,11 +14442,11 @@ module.exports = {
         refreshCount();
     },
 
-    /** 来源页签：笔记本卡片可展开到文档 */
+    /** 文档页签：笔记本卡片可展开到文档 */
     _sourceBody: function (data, pinned) {
         var self = this;
         var sources = data.sources;
-        if (sources == null) return { html: "", foot: "加载来源…", bind: false };
+        if (sources == null) return { html: "", foot: "加载文档…", bind: false };
         var total = 0, dueTotal = 0;
         (sources || []).forEach(function (s) { total += s.cards || 0; dueTotal += s.due || 0; });
 

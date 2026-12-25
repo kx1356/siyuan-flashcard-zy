@@ -19,7 +19,7 @@ module.exports = {
                 if (typeof obj.hideBall === "boolean") { this._hideBall = obj.hideBall; }
                 if (obj.defaultTab === "doc" || obj.defaultTab === "source" ||
                     obj.defaultTab === "tag" || obj.defaultTab === "deck") {
-                    // "doc" 是 20.x 的旧值，30 版起「按文档」并入「按来源」
+                    // "doc" 是 20.x 的旧值；旧「来源」页签现已统一叫「文档」，页签 id 仍为 source
                     this._defaultTab = obj.defaultTab === "doc" ? "source" : obj.defaultTab;
                 }
                 if (typeof obj.tagsCacheMs === "number") { this._tagsCacheMs = obj.tagsCacheMs; }
@@ -163,13 +163,13 @@ module.exports = {
         setting.addItem({
             title: "筛选面板默认页签",
             direction: "row",
-            description: "Dock 栏「闪卡筛选」打开时默认展开的页签。悬浮球的「选择复习范围」只按标签选，不受这项影响",
+            description: "Dock 栏「闪卡筛选」与悬浮球「选择复习范围」打开时默认展开的页签。悬浮球面板只有「文档 / 标签」两页，设置「按复习集」时悬浮球面板回落到标签页",
             createActionElement: function() {
                 var el = document.createElement("select");
                 el.className = "b3-select fqa-setting";
                 var opts = [
                     { v: "tag", t: "按标签" },
-                    { v: "source", t: "按来源（笔记本/文档）" },
+                    { v: "source", t: "按文档（笔记本/文档）" },
                     { v: "deck", t: "按复习集" }
                 ];
                 for (var i = 0; i < opts.length; i++) {
