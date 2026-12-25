@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<title>闪卡悬浮球弹窗 · 高度灵活处理方案（A / B / C 三选一）</title>
+<style>
+:root {
+  --page-bg: #f2f4f8;
+  --card-bg: #ffffff;
+  --text: #1c1b1f;
+  --muted: #6b707c;
+  --border: #e4e6eb;
+  --surface: #f8f9fe;
+  --primary: #4c6ef5;
+  --primary-soft: #eef1fc;
+  --shadow: 0 12px 32px rgba(28, 27, 31, .18), 0 2px 8px rgba(28, 27, 31, .10);
+  --divider: #edeff3;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--page-bg);
+  color: var(--text);
+  font-family: "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", -apple-system, sans-serif;
+  padding: 26px 28px 40px;
+  -webkit-font-smoothing: antialiased;
+}
+.page { max-width: 1480px; margin: 0 auto; }
+.head { margin-bottom: 18px; }
+.head h1 { margin: 0 0 8px; font-size: 22px; font-weight: 700; letter-spacing: .2px; }
+.head p { margin: 0; font-size: 13px; line-height: 1.8; color: var(--muted); max-width: 1240px; }
+.head b { color: var(--text); }
+.head b.hot { color: #d64545; }
+
+.grid { display: flex; flex-direction: column; gap: 20px; }
+.scard {
+  display: flex; gap: 20px; align-items: stretch;
+  background: var(--card-bg); border: 1px solid var(--border);
+  border-radius: 14px; padding: 18px 18px 16px;
+  box-shadow: 0 1px 3px rgba(28, 27, 31, .05);
+}
+.scard.recommend { border: 2px solid var(--primary); padding: 17px 17px 15px; }
+.side { flex: 0 0 300px; min-width: 0; display: flex; flex-direction: column; }
+.ctitle { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.ctitle h2 { margin: 0; font-size: 16.5px; font-weight: 700; line-height: 1.35; }
+.badge { font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--primary-soft); color: #38569c; white-space: nowrap; }
+.badge.solid { background: var(--primary); color: #fff; }
+.cdesc { margin: 0 0 10px; font-size: 12.5px; line-height: 1.75; color: var(--muted); }
+
+.shots { flex: 1 1 0; min-width: 0; display: flex; gap: 16px; }
+.shot { flex: 1 1 0; min-width: 0; }
+.state-lbl {
+  display: flex; align-items: center; gap: 6px;
+  margin: 0 0 6px; font-size: 11.5px; font-weight: 700; color: #4a4e5a;
+}
+.state-lbl .sq { width: 6px; height: 6px; border-radius: 2px; background: var(--primary); flex-shrink: 0; }
+.state-lbl .hint { margin-left: auto; font-weight: 500; color: #8a8f9c; }
+
+/* ---------------- 模拟窗口（宽约 553 × 高 480，overflow:hidden 模拟窗口裁切） ---------------- */
+.win {
+  position: relative; width: 100%; height: 480px;
+  border: 1px solid var(--border); border-radius: 12px;
+  background: #ffffff; overflow: hidden;
+}
+.win-top {
+  height: 28px; background: #f5f6f8; border-bottom: 1px solid #e8e9ee;
+  display: flex; align-items: center; gap: 8px; padding: 0 10px;
+  font-size: 10.5px; color: #8a8f9c;
+}
+.win-tab {
+  display: inline-flex; align-items: center; gap: 5px;
+  background: #fff; border: 1px solid #e6e7ec; border-radius: 6px;
+  padding: 2px 8px; color: #4c4f59; font-size: 10.5px;
+}
+.win-top .r { margin-left: auto; display: flex; gap: 7px; opacity: .65; }
+.win-top .r i { width: 11px; height: 11px; border: 1.4px solid #8a8f9c; border-radius: 3px; display: inline-block; }
+.win-doc { padding: 18px 22px 0; }
+.win-doc h4 { margin: 0 0 12px; font-size: 22px; font-weight: 800; color: #26262c; letter-spacing: .5px; }
+.win-li { display: flex; align-items: baseline; gap: 7px; margin: 0 0 10px; font-size: 11px; color: #3d3f49; }
+.win-li .dot { width: 4px; height: 4px; border-radius: 50%; background: #6b707c; flex: 0 0 4px; transform: translateY(-2px); }
+.win-li .ref { color: #3667c9; border-bottom: 1px dashed #b8a7e6; padding-bottom: 1px; }
+
+/* 高度角标 */
+.hbadge {
+  position: absolute; left: 12px; bottom: 12px; z-index: 40;
+  padding: 3px 9px; border-radius: 999px;
+  background: #1f2430; color: #fff;
+  font-size: 10.5px; font-weight: 700; letter-spacing: .2px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .18);
+  white-space: nowrap;
+}
+.hbadge em { font-style: normal; font-weight: 600; opacity: .72; margin-left: 4px; }
+
+/* ---------------- 悬浮球 ---------------- */
+.ball {
+  position: absolute; right: 14px; bottom: 14px; width: 32px; height: 32px;
+  border-radius: 12px; background: var(--primary); color: #fff;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 4px 8px 3px rgba(76, 110, 245, .30), 0 1px 3px rgba(0, 0, 0, .24);
+  z-index: 30;
+}
+.ball svg { width: 18px; height: 18px; }
+
+/* ---------------- 选择复习范围面板（还原 .fqa-panel 结构与字号） ---------------- */
+.panel {
+  position: absolute; width: 360px;
+  background: var(--surface);
+  border-radius: 24px;
+  box-shadow: var(--shadow);
+  display: flex; flex-direction: column;
+  overflow: hidden;
+  z-index: 20;
+}
+.p-head { display: flex; align-items: center; gap: 4px; padding: 15px 14px 7px; flex-shrink: 0; }
+.p-title { margin-right: auto; font-size: 20px; font-weight: 600; letter-spacing: -.2px; }
+.p-tools { display: flex; align-items: center; gap: 2px; color: var(--primary); }
+.p-tools svg { width: 20px; height: 20px; display: block; }
+.p-tools .x { color: #35353c; }
+.p-tabs { display: flex; gap: 6px; margin: 2px 12px 8px; flex-shrink: 0; }
+.p-tab {
+  flex: 1 1 0; height: 32px; border-radius: 10px;
+  display: flex; align-items: center; justify-content: center; gap: 4px;
+  background: #eef0f7; color: #5a6070; font-size: 13px; font-weight: 600;
+}
+.p-tab.on { background: var(--primary); color: #fff; box-shadow: 0 2px 6px rgba(76, 110, 245, .26); }
+
+.p-list {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto;
+  padding: 0 6px 4px;
+  scrollbar-width: thin; scrollbar-color: #c5c8d6 transparent;
+}
+.p-list::-webkit-scrollbar { width: 6px; }
+.p-list::-webkit-scrollbar-thumb { background: #c5c8d6; border-radius: 99px; }
+.p-list::-webkit-scrollbar-track { background: transparent; }
+
+.p-all {
+  display: flex; align-items: center; gap: 7px;
+  margin: 0 2px 7px; padding: 9px 11px;
+  border-radius: 12px; background: #eceffa;
+  color: #353b4d; font-size: 13.5px; font-weight: 600; line-height: 20px;
+}
+.p-all .ico { font-size: 13px; }
+.p-all .nm { flex: 1; }
+.p-all .num { font-size: 12px; color: #8a90a2; font-weight: 600; }
+.p-all .num b { color: var(--primary); font-weight: 800; }
+
+.nb {
+  --fc: #2f7d4a;
+  margin: 0 2px 7px; border-radius: 15px; overflow: hidden;
+  border: 1.5px solid var(--fc); background: #fff;
+}
+.nb-head {
+  display: flex; align-items: center; gap: 6px;
+  padding: 8px 10px; background: var(--fc); color: #fff;
+  font-size: 14px; font-weight: 700; line-height: 20px;
+}
+.nb-head .arr { width: 11px; font-size: 10px; opacity: .92; flex-shrink: 0; }
+.nb-head .nm { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nb-head .num { font-size: 11.5px; opacity: .86; font-weight: 600; }
+.nb-head .num b { font-size: 13px; opacity: 1; }
+.nb-head .pin { font-size: 11px; opacity: .55; }
+.nb-items { display: flex; flex-direction: column; }
+.nb-item {
+  display: flex; align-items: center; gap: 6px;
+  padding: 8px 12px; font-size: 12.5px; color: #3a3d47;
+}
+.nb-item + .nb-item { border-top: 1px solid #eef0f4; }
+.nb-item .doc { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nb-item em { font-style: normal; font-size: 11.5px; font-weight: 800; color: var(--fc); }
+
+.p-foot {
+  flex-shrink: 0; padding: 9px 14px 12px;
+  text-align: center; font-size: 11.5px; font-weight: 500; letter-spacing: .3px;
+  color: #49454f; white-space: nowrap;
+}
+
+.keyline {
+  margin-top: 8px; padding: 7px 10px; border-radius: 8px;
+  background: #f2f4f8; font-size: 11.5px; line-height: 1.65; color: #4a4e5a;
+}
+.keyline b { color: var(--primary); }
+.pts { margin: 9px 0 0; padding-left: 17px; font-size: 11.5px; line-height: 1.8; color: var(--muted); }
+.pts b { color: var(--text); }
+
+.notes {
+  margin-top: 20px; padding: 16px 20px; border: 1px solid var(--border);
+  border-radius: 12px; background: var(--card-bg); font-size: 12.5px; line-height: 1.9; color: var(--muted);
+}
+.notes h3 { margin: 0 0 8px; font-size: 14px; color: var(--text); }
+.notes b { color: var(--primary); }
+.notes table { border-collapse: collapse; width: 100%; margin-top: 8px; font-size: 12px; }
+.notes th, .notes td { border-bottom: 1px solid var(--divider); text-align: left; padding: 7px 8px; vertical-align: top; }
+.notes th { color: var(--text); font-weight: 700; }
+.notes td:first-child { color: var(--muted); white-space: nowrap; }
+.notes p { margin: 10px 0 0; }
+code { font-family: "Cascadia Code", Consolas, monospace; font-size: 11.5px; background: #f1f3f8; padding: 1px 5px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="head">
+    <h1>闪卡悬浮球弹窗 · 高度灵活处理方案（请选择）</h1>
+    <p>
+      现状弹窗高度<b class="hot">固定上限 520px</b>：窗口再高，弹窗也只占一小截，笔记本 / 文档多时就得在列表里滚动，没有把内容窗口用起来。
+      三套方案都沿用已落地的 <b>A+B 定位</b>（球右下时弹窗在球上方：右缘对齐、底边距球 10px；顶部到窗口 10px；左右并排时可用整窗高度 - 20px），只比较<b>高度怎么给</b>。
+      每个方案用左右两张窗口对比「<b>内容少</b>（全部闪卡 + 1 个笔记本）」与「<b>内容多</b>（展开 4 篇文档 + 4 个笔记本）」两种状态；示意图窗口高 480px、可用高 412px，真实 1440×900 窗口球上方可用约 <b>834px</b>。请回复 <b>A / B / C</b>（或组合）。
+    </p>
+  </div>
+
+  <div class="grid" id="grid">
+
+    <!-- ============ 方案 A ============ -->
+    <section class="scard recommend" data-plan="a">
+      <div class="side">
+        <div class="ctitle"><h2>A · 内容自适应，长内容撑满</h2><span class="badge solid">推荐</span></div>
+        <p class="cdesc">高度跟着内容走：内容少时按自然高度收紧，内容多时自动撑满当前锚点方向的全部可用空间（离窗口边 10px、离球 10px），只有还放不下才在列表内滚动。</p>
+        <div class="keyline"><b>效果：</b>短内容示意约 222px（真实约 257px）；长内容撑到离窗口顶 10px（高 412px，真实约 834px），列表只在超出后滚动</div>
+        <ul class="pts">
+          <li><b>优点：</b>最贴合「flexible」——不空荡也不憋屈；切页签、展开笔记本时高度自动伸缩，一屏能看更多文档。</li>
+          <li><b>代价：</b>切换页签或展开 / 收起时高度会变化，面板顶边随之移动；可加 160ms 过渡让伸缩更顺。</li>
+        </ul>
+      </div>
+      <div class="shots">
+        <div class="shot">
+          <div class="state-lbl"><span class="sq"></span>内容少<span class="hint">1 个笔记本 · 收起</span></div>
+          <div class="win" data-plan="a" data-state="short"></div>
+        </div>
+        <div class="shot">
+          <div class="state-lbl"><span class="sq"></span>内容多<span class="hint">展开文档 + 4 个笔记本</span></div>
+          <div class="win" data-plan="a" data-state="long"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 方案 B ============ -->
+    <section class="scard" data-plan="b">
+      <div class="side">
+        <div class="ctitle"><h2>B · 始终撑满可用高度</h2><span class="badge">满高</span></div>
+        <p class="cdesc">不管内容多少，一打开就占满当前方向的可用高度：球在上 / 下方时撑到窗口边（离球 10px），左右并排时撑到整窗高度 - 20px；页脚固定底部，列表区内部滚动。</p>
+        <div class="keyline"><b>效果：</b>两种状态都撑满 412px（真实约 834px）；短内容下方留白，页脚始终贴底</div>
+        <ul class="pts">
+          <li><b>优点：</b>尺寸完全稳定，加载 / 展开 / 切页签都不跳动；高度永远把内容窗口用满。</li>
+          <li><b>代价：</b>内容少时列表下方一片空白，弹窗存在感偏重。</li>
+        </ul>
+      </div>
+      <div class="shots">
+        <div class="shot">
+          <div class="state-lbl"><span class="sq"></span>内容少<span class="hint">1 个笔记本 · 收起</span></div>
+          <div class="win" data-plan="b" data-state="short"></div>
+        </div>
+        <div class="shot">
+          <div class="state-lbl"><span class="sq"></span>内容多<span class="hint">展开文档 + 4 个笔记本</span></div>
+          <div class="win" data-plan="b" data-state="long"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 方案 C ============ -->
+    <section class="scard" data-plan="c">
+      <div class="side">
+        <div class="ctitle"><h2>C · 360px 起步，长内容撑满</h2><span class="badge">折中</span></div>
+        <p class="cdesc">在 A 的基础上给一个基础高度：内容少时弹窗也至少 360px 高（不缩成一小块），内容变多再继续长高直到撑满可用空间；上限与 A 相同。</p>
+        <div class="keyline"><b>效果：</b>短内容 360px（舒适清单），长内容撑满 412px（真实约 834px）；比 A 稳一点，比 B 少留白</div>
+        <ul class="pts">
+          <li><b>优点：</b>短内容时也像一个完整的「内容面板」，列表不至于只露两行；长内容照样填满窗口。</li>
+          <li><b>代价：</b>小内容时仍有少量底部留白；规则多一个下限常量，理解成本略高。</li>
+        </ul>
+      </div>
+      <div class="shots">
+        <div class="shot">
+          <div class="state-lbl"><span class="sq"></span>内容少<span class="hint">1 个笔记本 · 收起</span></div>
+          <div class="win" data-plan="c" data-state="short"></div>
+        </div>
+        <div class="shot">
+          <div class="state-lbl"><span class="sq"></span>内容多<span class="hint">展开文档 + 4 个笔记本</span></div>
+          <div class="win" data-plan="c" data-state="long"></div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <div class="notes">
+    <h3>三套方案对比</h3>
+    <table>
+      <tr><th>维度</th><th>A · 内容自适应，长内容撑满（推荐）</th><th>B · 始终撑满可用高度</th><th>C · 360px 起步，长内容撑满</th></tr>
+      <tr><td>高度规则</td><td><code>min(自然高度, 可用空间)</code></td><td><code>= 可用空间</code></td><td><code>clamp(自然高度, 360, 可用空间)</code></td></tr>
+      <tr><td>短内容（示意 / 真实 900 窗）</td><td>约 222px / 约 257px</td><td>412px / 约 834px（底部留白）</td><td>360px / 360px</td></tr>
+      <tr><td>长内容（示意 / 真实 900 窗）</td><td>412px / 约 834px（撑满）</td><td>412px / 约 834px（撑满）</td><td>412px / 约 834px（撑满）</td></tr>
+      <tr><td>高度稳定性</td><td>随内容变化</td><td>恒定</td><td>先保底 360px，超过后再长</td></tr>
+      <tr><td>可用空间</td><td colspan="3">上下展开：<code>球到窗口边 - 20px</code>（10px 边距 + 10px 球间隙）；左右并排：<code>窗口高 - 20px</code>；数据加载完成 / 展开收起 / 切换页签 / 窗口缩放 / 拖动球后都重算</td></tr>
+      <tr><td>改动量</td><td colspan="3">只改 <code>_placeFilterPanel</code> 的高度计算（去掉 520 上限，换成上表规则），约 5~10 行；定位、宽度、避让球逻辑不变</td></tr>
+    </table>
+    <p><b>说明：</b>三套方案都去掉固定 520px 上限；「内容少」按 1 个笔记本的文档页估算，「内容多」按展开 4 个子文档 + 另 3 个笔记本估算，真实高度以实际标签 / 文档数量为准。</p>
+    <p><b>另外可顺手加：</b>若选 A 或 C，可在高度变化时加约 160ms 的过渡（或只在内容加载完重排时不加），减少切页签 / 展开时的跳动感。</p>
+  </div>
+</div>
+
+<script>
+(function () {
+  var GAP = 10, MARGIN = 10, PANEL_W = 360, BALL_SZ = 32, BALL_INSET = 14, C_MIN = 360;
+
+  var COLORS = ["#2f7d4a", "#3b5bdb", "#c2610a", "#8a3fa8"];
+
+  function sourceContent(state) {
+    var items = [];
+    if (state === "short") {
+      items.push({ name: "阅读", due: 4, cards: 5, open: false, docs: [] });
+    } else {
+      items.push({
+        name: "阅读", due: 4, cards: 5, open: true,
+        docs: [
+          { name: "第五卷_运用篇", due: 3 },
+          { name: "素女经_54页", due: 1 },
+          { name: "学习之道_笔记", due: 2 },
+          { name: "思维模型合集", due: 1 }
+        ]
+      });
+      items.push({ name: "闪卡", due: 6, cards: 6, open: false, docs: [] });
+      items.push({ name: "学习", due: 5, cards: 5, open: false, docs: [] });
+      items.push({ name: "思维", due: 2, cards: 4, open: false, docs: [] });
+    }
+    var html = '<div class="p-all"><span class="ico">📁</span><span class="nm">全部闪卡</span><span class="num"><b>4</b> / 5</span></div>';
+    items.forEach(function (nb, i) {
+      var fc = COLORS[i % COLORS.length];
+      html += '<div class="nb" style="--fc:' + fc + '">' +
+        '<div class="nb-head">' +
+          '<span class="arr">' + (nb.open ? "▼" : "▶") + '</span>' +
+          '<span class="nm">' + nb.name + '</span>' +
+          '<span class="num"><b>' + nb.due + '</b> / ' + nb.cards + '</span>' +
+          '<span class="pin">📌</span>' +
+        '</div>';
+      if (nb.open && nb.docs.length) {
+        html += '<div class="nb-items">' + nb.docs.map(function (d) {
+          return '<div class="nb-item"><span class="doc">📄 ' + d.name + '</span><em>' + d.due + '</em></div>';
+        }).join("") + '</div>';
+      }
+      html += '</div>';
+    });
+    return html;
+  }
+
+  function winHtml(plan, state) {
+    return '' +
+      '<div class="win-top"><span class="win-tab">📄 习惯　×</span><span class="r"><i></i><i></i><i></i></span></div>' +
+      '<div class="win-doc">' +
+        '<h4>习惯</h4>' +
+        '<div class="win-li"><span class="dot"></span><span class="ref">什么最容易内化成本能？</span></div>' +
+        '<div class="win-li"><span class="dot"></span><span class="ref">真正的高手都是不动脑子的</span></div>' +
+        '<div class="win-li"><span class="dot"></span><span class="ref">如何将道理转化为固化的神经“物理刻线”？</span></div>' +
+        '<div class="win-li"><span class="dot"></span><span class="ref">为什么“知道”和“做到”之间总隔着一条鸿沟？</span></div>' +
+      '</div>' +
+      '<div class="panel" data-role="panel">' +
+        '<div class="p-head">' +
+          '<span class="p-title">选择复习范围</span>' +
+          '<span class="p-tools">' +
+            '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>' +
+            '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 4h18v2.6H3zm0 6.7h18v2.6H3zm0 6.7h12V20H3z"/></svg>' +
+            '<svg class="x" viewBox="0 0 24 24" fill="currentColor"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>' +
+          '</span>' +
+        '</div>' +
+        '<div class="p-tabs"><span class="p-tab on">📄 文档</span><span class="p-tab">🏷️ 标签</span></div>' +
+        '<div class="p-list">' + sourceContent(state) + '</div>' +
+        '<div class="p-foot">共 ' + (state === "short" ? 1 : 4) + ' 个笔记本（点卡片展开文档）</div>' +
+      '</div>' +
+      '<div class="ball" data-role="ball">' +
+        '<svg viewBox="0 0 24 24" fill="none"><rect x="4" y="3.2" width="16" height="17.6" rx="3.2" stroke="currentColor" stroke-width="1.7"/><path d="M13.2 7.6 9.4 13h3.2l-1 3.8 4-5.6h-3.2z" fill="currentColor"/></svg>' +
+      '</div>' +
+      '<span class="hbadge" data-role="badge"></span>';
+  }
+
+  document.querySelectorAll(".win[data-plan]").forEach(function (win) {
+    var plan = win.getAttribute("data-plan");
+    var state = win.getAttribute("data-state");
+    win.innerHTML = winHtml(plan, state);
+
+    var panel = win.querySelector(".panel");
+    var badge = win.querySelector(".hbadge");
+    var W = win.clientWidth, H = 478; /* 480 高 - 上下 1px 边框，按逻辑像素统一，避免 1.5x 截图取整偏差 */
+    var ballTop = H - BALL_INSET - BALL_SZ;
+    var panelBottom = ballTop - GAP;
+    var maxH = panelBottom - MARGIN;
+
+    panel.style.height = "auto";
+    panel.style.maxHeight = "none";
+    panel.style.top = "0px";
+    panel.style.left = "0px";
+    var natural = panel.offsetHeight;
+
+    var h;
+    if (plan === "a") h = Math.min(natural, maxH);
+    else if (plan === "b") h = maxH;
+    else h = Math.min(maxH, Math.max(natural, C_MIN));
+
+    var left = W - BALL_INSET - PANEL_W;
+    var top = panelBottom - h;
+    panel.style.height = Math.round(h) + "px";
+    panel.style.left = Math.round(left) + "px";
+    panel.style.top = Math.round(top) + "px";
+
+    var label;
+    if (plan === "a") label = "高 " + Math.round(h) + "px" + (natural > maxH ? " · 撑满（列表滚动）" : " · 随内容");
+    else if (plan === "b") label = "高 " + Math.round(h) + "px · 恒满" + (natural < maxH ? "（留白）" : "");
+    else label = "高 " + Math.round(h) + "px" + (natural < C_MIN ? " · 基础高度" : (natural > maxH ? " · 撑满" : " · 随内容"));
+    badge.innerHTML = label + '<em>可用 ' + Math.round(maxH) + 'px</em>';
+
+    win.dataset.winW = W;
+    win.dataset.winH = H;
+    win.dataset.natural = natural;
+    win.dataset.maxH = maxH;
+    win.dataset.panelH = Math.round(h);
+    win.dataset.panelLeft = Math.round(left);
+    win.dataset.panelTop = Math.round(top);
+    win.dataset.panelRight = Math.round(left + PANEL_W);
+    win.dataset.panelBottom = Math.round(top + h);
+    win.dataset.ballTop = ballTop;
+    win.dataset.ballLeft = W - BALL_INSET - BALL_SZ;
+    panel.dataset.h = Math.round(h);
+  });
+})();
+</script>
+</body>
+</html>

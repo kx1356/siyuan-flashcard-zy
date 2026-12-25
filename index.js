@@ -13353,11 +13353,14 @@ module.exports = {
      * 1) 优先上下展开（A）：可用高度 ≥460 就放球正上方 / 正下方，右缘与球对齐，面板与球留 10px 间隙；
      * 2) 上下放不下就左右并排（B）：放在球的左侧 / 右侧，垂直方向与球居中对齐；
      * 3) 四边都紧张时选空间大的一侧，高度按可用空间夹取，列表内部滚动，绝不遮住球。
+     * 高度策略（A 方案：内容自适应，长内容撑满）：去掉固定 520px 上限，
+     * maxHeight = 当前方向的可用空间（离窗口边 10px、离球 10px）；内容少时自然收紧，
+     * 内容多时撑满可用空间，仍超出则在列表内滚动。窗口缩放 / 重绘后重新计算。
      * 内容重绘（paint）、窗口缩放、拖动悬浮球后都会重新调用。
      */
     _placeFilterPanel: function (panel) {
         if (!panel) return;
-        var GAP = 10, MARGIN = 10, MAXW = 360, MAXH = 520, V_FIT = 460;
+        var GAP = 10, MARGIN = 10, MAXW = 360, V_FIT = 460;
         // 用布局视口（不含滚动条），避免 Windows 滚动条让面板多出几像素
         var de = typeof document !== "undefined" && document.documentElement;
         var vw = (de && de.clientWidth) || innerWidth;
@@ -13381,7 +13384,7 @@ module.exports = {
             panel.style.left = Math.max(MARGIN, vw - PW - MARGIN) + "px";
             panel.style.bottom = MARGIN + "px";
             panel.style.top = "auto";
-            panel.style.maxHeight = Math.max(0, Math.min(MAXH, vh - 2 * MARGIN)) + "px";
+            panel.style.maxHeight = Math.max(0, vh - 2 * MARGIN) + "px";
             if (panel.dataset) panel.dataset.anchor = "corner";
             return;
         }
@@ -13401,7 +13404,7 @@ module.exports = {
         var hEx = Math.max(spaceLeft, spaceRight);
         var hDir = spaceLeft >= spaceRight ? "left" : "right";
         var canH = hEx >= PW;
-        var sideAvail = Math.min(MAXH, Math.max(0, vh - 2 * MARGIN));
+        var sideAvail = Math.max(0, vh - 2 * MARGIN);
 
         // 方向只看球的位置与窗口尺寸（不随标签数量变化，加载前后不会来回跳边）：
         // 上下基本放得下（≥460，最多滚 60px）→ A；否则左右更宽敞 → B。
@@ -13423,11 +13426,11 @@ module.exports = {
             if (dir === "up") {
                 panel.style.bottom = Math.round(vh - (br.top - GAP)) + "px";
                 panel.style.top = "auto";
-                panel.style.maxHeight = Math.max(0, Math.min(MAXH, spaceUp)) + "px";
+                panel.style.maxHeight = Math.max(0, spaceUp) + "px";
             } else {
                 panel.style.top = Math.round(br.bottom + GAP) + "px";
                 panel.style.bottom = "auto";
-                panel.style.maxHeight = Math.max(0, Math.min(MAXH, spaceDown)) + "px";
+                panel.style.maxHeight = Math.max(0, spaceDown) + "px";
             }
         } else {
             // B：放在球左侧 / 右侧，垂直方向与球居中对齐（并夹在窗口边距内）
@@ -13436,7 +13439,7 @@ module.exports = {
             if (lft + PW > vw - MARGIN) lft = vw - MARGIN - PW;
             if (lft < MARGIN) lft = MARGIN;
             var availH = Math.max(0, vh - 2 * MARGIN);
-            var h = Math.min(MAXH, availH, Math.max(0, natural || MAXH));
+            var h = Math.min(availH, Math.max(0, natural || availH));
             var top = cy - h / 2;
             if (top + h > vh - MARGIN) top = vh - MARGIN - h;
             if (top < MARGIN) top = MARGIN;
