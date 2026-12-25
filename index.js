@@ -13350,11 +13350,14 @@ module.exports = {
 
     /**
      * 「选择复习范围」面板定位（A+B 组合）：以悬浮球为锚点四向避让。
-     * 1) 优先上下展开（A）：可用高度 ≥460 就放球正上方 / 正下方，右缘与球对齐，面板与球留 10px 间隙；
-     * 2) 上下放不下就左右并排（B）：放在球的左侧 / 右侧，垂直方向与球居中对齐；
-     * 3) 四边都紧张时选空间大的一侧，高度按可用空间夹取，列表内部滚动，绝不遮住球。
+     * 1) 安全区：先扣除思源顶栏（#toolbar / 窗口标题栏覆盖区）与底栏（#status，浮动状态栏除外），
+     *    面板永远不会压到顶栏或底栏，上下左右至少留 10px。
+     * 2) 左右并排（B）：球不在上下边缘、左右放得下且并排能明显多拿到高度（差额 ≥80px）时优先并排，
+     *    垂直方向与球居中对齐并夹在内容区内，把窗口高度用满，不在球下方留一大截空白；
+     * 3) 上下展开（A）：球靠上 / 靠下（并排多不出多少高度）或左右放不下时，放球正上方 / 正下方，
+     *    右缘与球对齐，与球留 10px 间隙；四边都紧张时选空间大的一侧。
      * 高度策略（A 方案：内容自适应，长内容撑满）：去掉固定 520px 上限，
-     * maxHeight = 当前方向的可用空间（离窗口边 10px、离球 10px）；内容少时自然收紧，
+     * maxHeight = 当前方向的可用空间（离安全区边 10px、离球 10px）；内容少时自然收紧，
      * 内容多时撑满可用空间，仍超出则在列表内滚动。窗口缩放 / 重绘后重新计算。
      * 内容重绘（paint）、窗口缩放、拖动悬浮球后都会重新调用。
      */
@@ -13365,6 +13368,26 @@ module.exports = {
         var de = typeof document !== "undefined" && document.documentElement;
         var vw = (de && de.clientWidth) || innerWidth;
         var vh = (de && de.clientHeight) || innerHeight;
+
+        // 可用安全区：扣除思源顶栏与底栏（存在才扣，找不到元素时退回整个视口）
+        var safeTop = 0, safeBottom = vh;
+        try {
+            var tb = document.getElementById ? document.getElementById("toolbar") : null;
+            var tr = tb && tb.getBoundingClientRect ? tb.getBoundingClientRect() : null;
+            if (tr && tr.height > 0 && tr.bottom > safeTop && tr.bottom < vh) safeTop = tr.bottom;
+            var wco = typeof navigator !== "undefined" && navigator.windowControlsOverlay;
+            if (wco && wco.visible && typeof wco.getTitlebarAreaRect === "function") {
+                var wr = wco.getTitlebarAreaRect();
+                if (wr && wr.height > 0 && wr.bottom > safeTop && wr.bottom < vh) safeTop = Math.max(safeTop, wr.bottom);
+            }
+            var sb = document.getElementById ? document.getElementById("status") : null;
+            var sr = sb && sb.getBoundingClientRect ? sb.getBoundingClientRect() : null;
+            var floating = !!(sb && ((sb.className || "").indexOf("status--floating") >= 0 || (sb.classList && sb.classList.contains("status--floating"))));
+            if (!floating && sr && sr.height > 0 && sr.top > 0 && sr.top < safeBottom) safeBottom = sr.top;
+        } catch (e) {}
+        var topMin = safeTop + MARGIN, bottomMax = safeBottom - MARGIN;
+        if (bottomMax - topMin < 40) { topMin = MARGIN; bottomMax = vh - MARGIN; }
+
         // 窗口比 380px 还窄时面板跟着收窄，保证左右各留 10px
         var PW = Math.max(160, Math.min(MAXW, vw - 2 * MARGIN));
         panel.style.width = Math.round(PW) + "px";
@@ -13380,11 +13403,11 @@ module.exports = {
         var ball = this._ball;
         var raw = ball ? ball.getBoundingClientRect() : null;
         if (!raw || (!raw.width && !raw.height)) {
-            // 兜底：没有球时贴右下
+            // 兜底：没有球时贴右下（在底栏上方）
             panel.style.left = Math.max(MARGIN, vw - PW - MARGIN) + "px";
-            panel.style.bottom = MARGIN + "px";
+            panel.style.bottom = Math.max(MARGIN, vh - bottomMax) + "px";
             panel.style.top = "auto";
-            panel.style.maxHeight = Math.max(0, vh - 2 * MARGIN) + "px";
+            panel.style.maxHeight = Math.max(0, bottomMax - topMin) + "px";
             if (panel.dataset) panel.dataset.anchor = "corner";
             return;
         }
@@ -13395,21 +13418,23 @@ module.exports = {
         var cx = raw.left + raw.width / 2, cy = raw.top + raw.height / 2;
         var br = { left: cx - bw / 2, right: cx + bw / 2, top: cy - bh / 2, bottom: cy + bh / 2 };
 
-        var spaceUp = Math.max(0, br.top - GAP - MARGIN);          // 面板向上可用高度
-        var spaceDown = Math.max(0, vh - br.bottom - GAP - MARGIN); // 向下
-        var spaceLeft = Math.max(0, br.left - GAP - MARGIN);        // 向左可用宽度
-        var spaceRight = Math.max(0, vw - br.right - GAP - MARGIN); // 向右
+        var spaceUp = Math.max(0, br.top - GAP - topMin);            // 面板向上可用高度
+        var spaceDown = Math.max(0, bottomMax - br.bottom - GAP);    // 向下
+        var spaceLeft = Math.max(0, br.left - GAP - MARGIN);         // 向左可用宽度
+        var spaceRight = Math.max(0, vw - br.right - GAP - MARGIN);  // 向右
         var vEx = Math.max(spaceUp, spaceDown);
         var vDir = spaceUp >= spaceDown ? "up" : "down";
         var hEx = Math.max(spaceLeft, spaceRight);
         var hDir = spaceLeft >= spaceRight ? "left" : "right";
         var canH = hEx >= PW;
-        var sideAvail = Math.max(0, vh - 2 * MARGIN);
+        var sideAvail = Math.max(0, bottomMax - topMin);             // 并排时的满内容区高度
 
         // 方向只看球的位置与窗口尺寸（不随标签数量变化，加载前后不会来回跳边）：
-        // 上下基本放得下（≥460，最多滚 60px）→ A；否则左右更宽敞 → B。
+        // 球不在上下边缘时，并排能比上下多拿 ≥80px 高度 → B（把内容窗口高度用满，避免下方留大片空白）；
+        // 球靠上 / 靠下（并排多不了多少）→ A 上下展开；其余按可用空间择优。
         var dir;
-        if (vEx >= V_FIT) dir = vDir;
+        if (canH && sideAvail - vEx >= 80) dir = hDir;
+        else if (vEx >= V_FIT) dir = vDir;
         else if (canH && sideAvail > vEx) dir = hDir;
         else if (vEx >= 260) dir = vDir;
         else if (canH) dir = hDir;
@@ -13433,16 +13458,16 @@ module.exports = {
                 panel.style.maxHeight = Math.max(0, spaceDown) + "px";
             }
         } else {
-            // B：放在球左侧 / 右侧，垂直方向与球居中对齐（并夹在窗口边距内）
+            // B：放在球左侧 / 右侧，垂直方向与球居中对齐（并夹在安全区内）
             var lft = dir === "left" ? (br.left - GAP - PW) : (br.right + GAP);
             if (lft < MARGIN) lft = MARGIN;
             if (lft + PW > vw - MARGIN) lft = vw - MARGIN - PW;
             if (lft < MARGIN) lft = MARGIN;
-            var availH = Math.max(0, vh - 2 * MARGIN);
+            var availH = sideAvail;
             var h = Math.min(availH, Math.max(0, natural || availH));
             var top = cy - h / 2;
-            if (top + h > vh - MARGIN) top = vh - MARGIN - h;
-            if (top < MARGIN) top = MARGIN;
+            if (top + h > bottomMax) top = bottomMax - h;
+            if (top < topMin) top = topMin;
             panel.style.left = Math.round(lft) + "px";
             panel.style.right = "auto";
             panel.style.top = Math.round(top) + "px";
