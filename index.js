@@ -13094,9 +13094,19 @@ module.exports = {
         this._unbindOutsideClick();
         this._outsideClickTimer = setTimeout(function() {
             self._outsideClickFn = function(e) {
-                if (!panel.contains(e.target) && !(self._ball && self._ball.contains(e.target))) {
-                    self._closePanel();
+                // 用派发时的 composedPath 判断是否点在面板内：列表点击后可能已重渲染，
+                // e.target 被移出 DOM，此时 panel.contains(e.target) 会误判为「点了外面」而关面板
+                //（弹窗里点笔记本箭头展不开就是这条导致的）
+                var path = e.composedPath ? e.composedPath() : null;
+                var inPanel, inBall;
+                if (path && path.length) {
+                    inPanel = path.indexOf(panel) >= 0;
+                    inBall = !!(self._ball && path.indexOf(self._ball) >= 0);
+                } else {
+                    inPanel = panel.contains(e.target);
+                    inBall = !!(self._ball && self._ball.contains(e.target));
                 }
+                if (!inPanel && !inBall) self._closePanel();
             };
             document.addEventListener("click", self._outsideClickFn);
         }, 50);
@@ -13523,6 +13533,8 @@ module.exports = {
                 panel.querySelectorAll(".fqa-panel-tab").forEach(function(t) {
                     t.classList.toggle("is-active", t === tabBtn);
                 });
+                var tabList = panel.querySelector(".fqa-tag-list");
+                if (tabList) tabList.scrollTop = 0;   // 切页签回到列表顶部
                 self._renderFilterTab(panel, tn, data, self._panelPinned || null);
             });
         });
@@ -13590,7 +13602,12 @@ module.exports = {
             allHtml = '<div class="fqa-card is-plain fqa-all-review" data-kind="all" data-name="全部闪卡复习">' +
                 '<div class="fqa-card-head"><span class="fqa-card-name">全部闪卡复习</span></div></div>';
         }
+        // 同一页签内重绘（展开 / 收起 / 置顶）保持滚动位置；换页签回到顶部
+        var tabChanged = panel._fqaLastTab && panel._fqaLastTab !== tabName;
+        panel._fqaLastTab = tabName;
+        var keepScroll = tabChanged ? 0 : list.scrollTop;
         list.innerHTML = allHtml + managedHtml + pack.html;
+        list.scrollTop = keepScroll;
         foot.textContent = pack.foot;
         // 悬浮面板的每一次重绘（置顶 / 展开 / 排序 / 刷新）都按新高度重新定位，避免停在旧位置
         if (panel === this._panel && !isMobile()) this._placeFilterPanel(panel);
@@ -13708,6 +13725,7 @@ module.exports = {
                 self._reopenReview("ftag", cardEl.dataset.id, cardEl.dataset.name);
             } else if (k === "nb") {
                 if (cardEl.dataset.drill === "1") {
+                    e.stopPropagation();
                     self._srcExpanded[cardEl.dataset.id] = !self._srcExpanded[cardEl.dataset.id];
                     self._renderFilterTab(panel, tabName, data, pinned);
                 } else {
@@ -13828,7 +13846,7 @@ module.exports = {
 
         var html = '<div class="' + cls + '"' + attrs + '>' +
             '<div class="fqa-card-head">' +
-                '<span class="fqa-card-ico">' + (o.icon || "") + '</span>' +
+                '<span class="fqa-card-ico"' + (o.drill ? ' title="' + (o.open ? "收起文档" : "展开文档") + '"' : '') + '>' + (o.icon || "") + '</span>' +
                 '<span class="fqa-card-name" title="' + this._esc(o.name) + '">' + this._esc(o.name) + '</span>' +
                 badgeHtml + '<span class="fqa-card-num">' + num + '</span>' + rvHtml + moreHtml + pinHtml +
             '</div>';

@@ -560,6 +560,8 @@ html[data-theme-mode="dark"] .fqa-ws-palette-mask,
 }
 
 .fqa-card-head { position: relative; display: flex; align-items: center; gap: 8px; }
+/* 可展开的笔记本卡片（文档页签）：整行可点，展开 / 收起文档列表 */
+.fqa-card[data-drill] { cursor: pointer; }
 .fqa-card-ico {
     width: 22px; height: 22px;
     flex-shrink: 0;
