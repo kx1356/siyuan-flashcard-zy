@@ -115,6 +115,9 @@ module.exports = {
         this._hideBall = !!hide;
         if (this._hideBall) {
             if (this._ball) { this._ball.remove(); this._ball = null; }
+            // 连历史残留的球一起清掉（移动端旧实例可能没走 onunload）
+            var stale = document.querySelectorAll(".fqa-ball");
+            for (var i = 0; i < stale.length; i++) stale[i].remove();
         } else {
             this._mk();
         }

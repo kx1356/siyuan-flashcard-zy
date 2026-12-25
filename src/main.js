@@ -173,6 +173,8 @@ class FlashcardPc extends Plugin {
 
     _cleanup() {
         clearTimeout(this._tid);
+        // 悬浮球最优先摘除：后面任一步清理抛错也不会把球留在页面上（移动端会叠出多个球）
+        if (this._ball) { this._ball.remove(); this._ball = null; }
         if (this._disposeConflictWatch) { this._disposeConflictWatch(); }
         if (this._warmTid) { clearTimeout(this._warmTid); this._warmTid = 0; }
         if (this._longTimer) { clearTimeout(this._longTimer); this._longTimer = null; }
@@ -196,7 +198,6 @@ class FlashcardPc extends Plugin {
         if (this._review) { this._closeReview(); }
         if (this._panel) { this._panel.remove(); this._panel = null; }
         this._dock = null;
-        if (this._ball) { this._ball.remove(); this._ball = null; }
     }
 
     // ==================== Alt+F 拦截 ====================

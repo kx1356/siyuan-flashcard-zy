@@ -209,6 +209,8 @@ class FlashcardPc extends Plugin {
 
     _cleanup() {
         clearTimeout(this._tid);
+        // 悬浮球最优先摘除：后面任一步清理抛错也不会把球留在页面上（移动端会叠出多个球）
+        if (this._ball) { this._ball.remove(); this._ball = null; }
         if (this._disposeConflictWatch) { this._disposeConflictWatch(); }
         if (this._warmTid) { clearTimeout(this._warmTid); this._warmTid = 0; }
         if (this._longTimer) { clearTimeout(this._longTimer); this._longTimer = null; }
@@ -232,7 +234,6 @@ class FlashcardPc extends Plugin {
         if (this._review) { this._closeReview(); }
         if (this._panel) { this._panel.remove(); this._panel = null; }
         this._dock = null;
-        if (this._ball) { this._ball.remove(); this._ball = null; }
     }
 
     // ==================== Alt+F 拦截 ====================
@@ -10535,6 +10536,9 @@ module.exports = {
         this._hideBall = !!hide;
         if (this._hideBall) {
             if (this._ball) { this._ball.remove(); this._ball = null; }
+            // 连历史残留的球一起清掉（移动端旧实例可能没走 onunload）
+            var stale = document.querySelectorAll(".fqa-ball");
+            for (var i = 0; i < stale.length; i++) stale[i].remove();
         } else {
             this._mk();
         }
@@ -12913,7 +12917,15 @@ var PINNED_PATH = C.PINNED_PATH;
 
 module.exports = {
     _mk: function () {
-        if (this._ball || this._hideBall) return;
+        // 幂等：页面里只保留一个悬浮球。移动端插件重载 / 页面重绘时旧实例可能没走 onunload，
+        // 旧球会残留在 body 里（新实例再建就会叠出多个球），先清掉所有不属于本实例的 .fqa-ball
+        var stale = document.querySelectorAll(".fqa-ball");
+        for (var i = 0; i < stale.length; i++) {
+            if (stale[i] !== this._ball) stale[i].remove();
+        }
+        if (this._ball && this._ball.isConnected) return;
+        if (this._ball) { this._ball.remove(); this._ball = null; }   // 引用还在但已脱离文档（body 重绘）→ 重建
+        if (this._hideBall) return;
         var sz = SZ;
         var b = document.createElement("div");
         b.className = "fqa-ball";

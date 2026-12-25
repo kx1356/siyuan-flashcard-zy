@@ -14,7 +14,15 @@ var PINNED_PATH = C.PINNED_PATH;
 
 module.exports = {
     _mk: function () {
-        if (this._ball || this._hideBall) return;
+        // 幂等：页面里只保留一个悬浮球。移动端插件重载 / 页面重绘时旧实例可能没走 onunload，
+        // 旧球会残留在 body 里（新实例再建就会叠出多个球），先清掉所有不属于本实例的 .fqa-ball
+        var stale = document.querySelectorAll(".fqa-ball");
+        for (var i = 0; i < stale.length; i++) {
+            if (stale[i] !== this._ball) stale[i].remove();
+        }
+        if (this._ball && this._ball.isConnected) return;
+        if (this._ball) { this._ball.remove(); this._ball = null; }   // 引用还在但已脱离文档（body 重绘）→ 重建
+        if (this._hideBall) return;
         var sz = SZ;
         var b = document.createElement("div");
         b.className = "fqa-ball";
