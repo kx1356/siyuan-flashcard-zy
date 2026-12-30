@@ -2,6 +2,16 @@
 
 闪卡小助手（ZY）——按时间倒序。完整交互说明见 [README.md](README.md)。
 
+## v30.10.5
+
+**修 V2 未归属卡在复习集里看不到的问题 + `variantData` 解析兜底。**
+
+- 内置「全部」复习集（带 `legacyDeckID`）两处补齐：`_fetchReviewSets` 把未归属（`noSet`）卡的卡数与到期数并进该集汇总，页签不再显示 0 张 / 0 到期；`_fetchCardsV2("deck")` 对内置集把 `noSet` 卡一并纳入队列（用集 id 或 legacyDeckID 取都一样），自定义集合不受影响。实测 Memo 真内核：「全部」从 0 张回到 97 张 / 到期 93，deck 队列 93 张全部命中且与页签到期数一致
+- 制卡入口（Alt+K / 块图标菜单）成功后把新卡自动挂进默认复习集（上次用过 → 内置「全部」→ 第一个），从源头避免 V2 `createQuickSources` 不写 `reviewSetMembership` 产生新的未归属卡；失败静默、不影响制卡
+- 管理面板「未归属」提示措辞对齐现状：这类卡在「全部闪卡」与内置「全部」集合里仍可见
+- `render.js` 抽 `variantOf()`：`card.variantData` 为 JSON 字符串时也解析（与 `answer.js` 的 `asObj` 同口径），避免默写遮挡 / Anki `ord` / 标记挖空排除在字符串形态下静默失效
+- 复查澄清：V2 `getRenderModel` 的 `card` 对块闪卡没有 `variantData` 是 `omitempty`（块卡本来就没变体数据），官方 3.9.2 前端同样读 `card.variantData`，并非字段被移除，无需换字段名
+
 ## v30.10.4
 
 **修复 V2 超级块（及引述块 / 提示块 / 标题）闪卡一进复习就显示全部内容的问题。**

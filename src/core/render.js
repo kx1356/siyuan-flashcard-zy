@@ -44,8 +44,20 @@ function flashcardCfg() {
     return (typeof window !== "undefined" && window.siyuan && window.siyuan.config && window.siyuan.config.flashcard) || {};
 }
 
+/** 取卡片的 variantData（块闪卡没有这个字段，返回 {}）。
+ *  内核可能把它序列化成 JSON 字符串返回（官方前端也会先反序列化），这里统一兜底解析，
+ *  否则 isReviewMarks / Anki ord 这类判断在字符串形态下会静默失效。 */
+function variantOf(model) {
+    var v = model && model.card && model.card.variantData;
+    if (!v) return {};
+    if (typeof v === "string") {
+        try { v = JSON.parse(v); } catch (e) { return {}; }
+    }
+    return (v && typeof v === "object") ? v : {};
+}
+
 function isReviewMarks(model) {
-    return !!(model.card && model.card.variantData && model.card.variantData.mode === "reviewMarks");
+    return variantOf(model).mode === "reviewMarks";
 }
 
 /** 官方只对块闪卡展开标题下方和查询嵌入。旧内核没有 builtinType 时，按 sourceType=block 认。 */
@@ -252,7 +264,7 @@ async function buildContext(model, refs, doms, frontRefs, backRefs, concealed) {
     }
 
     var sourceType = (model.source && model.source.sourceType) || "";
-    var mode = model.card && model.card.variantData && model.card.variantData.mode;
+    var mode = variantOf(model).mode;
     var exclude = (sourceType === "cloze" || sourceType === "ordered" || mode === "reviewMarks") ? ["NodeTextMark-mark"] : [];
     var bc;
     try {
@@ -520,11 +532,8 @@ module.exports = {
             var ankiFront = renderAnkiTemplate(model, "front", doms, "");
             if (ankiFront != null) {
                 var ankiBack = renderAnkiTemplate(model, "back", doms, ankiFront) || "";
-                var variant = model.card && model.card.variantData;
-                if (typeof variant === "string") {
-                    try { variant = JSON.parse(variant); } catch (e1) { variant = {}; }
-                }
-                var ord = variant && variant.ord;
+                var variant = variantOf(model);
+                var ord = variant.ord;
                 if (typeof ord === "number" && isFinite(ord)) {
                     frontHTML = applyAnkiClozeHTML(ankiFront, ord + 1, false);
                     backHTML = applyAnkiClozeHTML(ankiBack, ord + 1, true);

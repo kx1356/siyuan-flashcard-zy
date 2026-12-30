@@ -433,8 +433,9 @@ module.exports = {
 
     /**
      * 本范围内「存在但未加入任何复习集」的到期卡。
-     * 只对 all / notebook / doc / tag 四类范围有意义：deck 是按集合取的，
-     * 未归属的卡属性上就不属于任何集合，不该混进来。
+     * 只对 all / notebook / doc / docTree / tag 四类范围有意义：deck 是按集合取的，
+     * 内置「全部」集合的队列已在 _fetchCardsV2 里把未归属卡并入（不需要先补归属），
+     * 自定义集与未归属卡无关，所以 deck 范围不在这里返回候选。
      * @return {Promise<Array>} 卡片数组（可直接喂 _adoptUnassigned）
      */
     _v2UnassignedCards: async function (cardType, id) {
@@ -526,6 +527,10 @@ module.exports = {
         var now = Date.now();
         var scope = null;
         var sets = null;
+        // 内置「全部」复习集（带 legacyDeckID）：把未归属卡也算进它的队列。
+        // V2 快速制卡不写 reviewSetMembership，这类卡在 previewReviewSet 里永远看不到；
+        // 之前只在 all/doc/tag 范围靠 _v2UnassignedRaw 兜底，按复习集取卡时会漏掉。
+        var includeNoSet = false;
 
         if (cardType === "tag" && id) {
             scope = await this._v2TagRoots(id);
@@ -541,6 +546,7 @@ module.exports = {
             }
             if (!hit) return { cards: [], unreviewedCount: 0, unreviewedNewCardCount: 0, unreviewedOldCardCount: 0 };
             id = hit.id;
+            includeNoSet = !!hit.legacyDeckID;
         }
 
         var cards = [];
@@ -555,7 +561,7 @@ module.exports = {
             if (cardType === "doc" && c.sourceRootID !== id) continue;
             if (cardType === "docTree" && !(scope && scope[c.sourceRootID])) continue;
             if (cardType === "notebook" && c.sourceNotebookID !== id) continue;
-            if (cardType === "deck" && c.reviewSetID !== id) continue;
+            if (cardType === "deck" && c.reviewSetID !== id && !(includeNoSet && c.noSet)) continue;
             if (cardType === "tag" && !(scope && scope[c.sourceRootID])) continue;
             if (cardType === "ftag") {
                 // 闪卡标签：卡上或卡源上挂了都算（与 _fetchFlashTags 同口径）
@@ -684,13 +690,31 @@ module.exports = {
         var sets = await this._v2ReviewSets(force);
         if (!sets.length) return [];
         var summaries = await api.reviewSetSummaries(sets.map(function (s) { return s.id; }));
+        // 内置「全部」集（legacyDeckID）：把未归属卡（V2 快速制卡不写归属）并进它的统计，
+        // 否则内核 summarize 对它报 0 张 / 0 到期，页签显示跟实际能复习的张数对不上。
+        var hasBuiltin = sets.some(function (s) { return !!s.legacyDeckID; });
+        var strayCards = 0, strayDue = 0;
+        if (hasBuiltin) {
+            try {
+                var allCards = await this._v2AllCards();
+                var nowMs = Date.now();
+                var seenStray = {};
+                (allCards || []).forEach(function (c) {
+                    if (!c || !c.cardID || !c.noSet || seenStray[c.cardID]) return;
+                    seenStray[c.cardID] = 1;
+                    strayCards++;
+                    if (C.isDueCard(c, nowMs)) strayDue++;
+                });
+            } catch (e) { /* 取不到全量卡就只显示内核汇总 */ }
+        }
         return sets.map(function (s) {
             var sum = summaries[s.id] || {};
+            var addStray = !!s.legacyDeckID;
             return {
                 id: s.id,
                 name: s.name || s.id,
-                cards: sum.cards || 0,
-                due: sum.due || 0,
+                cards: (sum.cards || 0) + (addStray ? strayCards : 0),
+                due: (sum.due || 0) + (addStray ? strayDue : 0),
                 // 复习集自带的每日上限（原生 startSession 会用它覆盖入参，所以"一次只给多少张"由它决定）
                 newLimit: s.newLimit || 0,
                 reviewLimit: s.reviewLimit || 0,

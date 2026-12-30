@@ -302,7 +302,8 @@ module.exports = {
      * 而内核 previewReviewSet 只返回属于该集合的卡 —— 结果卡在库、面板却说没有。
      * 这里主动把差集捞出来，用户点「加入」即补上归属，随后重走一遍拉卡。
      *
-     * 只在 all / notebook / doc / tag 范围生效；deck 本来就是按集合取的，没有这个缺口。
+     * 只在 all / notebook / doc / docTree / tag 范围生效；deck 走自己的取卡路径
+     * （内置「全部」集合的队列已把未归属卡并入，自定义集合与未归属卡无关）。
      * @return {Promise<boolean>} true = 已经补上归属，调用方应重新拉卡
      */
     _tryAdoptUnassigned: async function (cardType, id) {

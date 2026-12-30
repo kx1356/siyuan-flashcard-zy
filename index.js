@@ -852,8 +852,9 @@ module.exports = {
 
     /**
      * 本范围内「存在但未加入任何复习集」的到期卡。
-     * 只对 all / notebook / doc / tag 四类范围有意义：deck 是按集合取的，
-     * 未归属的卡属性上就不属于任何集合，不该混进来。
+     * 只对 all / notebook / doc / docTree / tag 四类范围有意义：deck 是按集合取的，
+     * 内置「全部」集合的队列已在 _fetchCardsV2 里把未归属卡并入（不需要先补归属），
+     * 自定义集与未归属卡无关，所以 deck 范围不在这里返回候选。
      * @return {Promise<Array>} 卡片数组（可直接喂 _adoptUnassigned）
      */
     _v2UnassignedCards: async function (cardType, id) {
@@ -945,6 +946,10 @@ module.exports = {
         var now = Date.now();
         var scope = null;
         var sets = null;
+        // 内置「全部」复习集（带 legacyDeckID）：把未归属卡也算进它的队列。
+        // V2 快速制卡不写 reviewSetMembership，这类卡在 previewReviewSet 里永远看不到；
+        // 之前只在 all/doc/tag 范围靠 _v2UnassignedRaw 兜底，按复习集取卡时会漏掉。
+        var includeNoSet = false;
 
         if (cardType === "tag" && id) {
             scope = await this._v2TagRoots(id);
@@ -960,6 +965,7 @@ module.exports = {
             }
             if (!hit) return { cards: [], unreviewedCount: 0, unreviewedNewCardCount: 0, unreviewedOldCardCount: 0 };
             id = hit.id;
+            includeNoSet = !!hit.legacyDeckID;
         }
 
         var cards = [];
@@ -974,7 +980,7 @@ module.exports = {
             if (cardType === "doc" && c.sourceRootID !== id) continue;
             if (cardType === "docTree" && !(scope && scope[c.sourceRootID])) continue;
             if (cardType === "notebook" && c.sourceNotebookID !== id) continue;
-            if (cardType === "deck" && c.reviewSetID !== id) continue;
+            if (cardType === "deck" && c.reviewSetID !== id && !(includeNoSet && c.noSet)) continue;
             if (cardType === "tag" && !(scope && scope[c.sourceRootID])) continue;
             if (cardType === "ftag") {
                 // 闪卡标签：卡上或卡源上挂了都算（与 _fetchFlashTags 同口径）
@@ -1103,13 +1109,31 @@ module.exports = {
         var sets = await this._v2ReviewSets(force);
         if (!sets.length) return [];
         var summaries = await api.reviewSetSummaries(sets.map(function (s) { return s.id; }));
+        // 内置「全部」集（legacyDeckID）：把未归属卡（V2 快速制卡不写归属）并进它的统计，
+        // 否则内核 summarize 对它报 0 张 / 0 到期，页签显示跟实际能复习的张数对不上。
+        var hasBuiltin = sets.some(function (s) { return !!s.legacyDeckID; });
+        var strayCards = 0, strayDue = 0;
+        if (hasBuiltin) {
+            try {
+                var allCards = await this._v2AllCards();
+                var nowMs = Date.now();
+                var seenStray = {};
+                (allCards || []).forEach(function (c) {
+                    if (!c || !c.cardID || !c.noSet || seenStray[c.cardID]) return;
+                    seenStray[c.cardID] = 1;
+                    strayCards++;
+                    if (C.isDueCard(c, nowMs)) strayDue++;
+                });
+            } catch (e) { /* 取不到全量卡就只显示内核汇总 */ }
+        }
         return sets.map(function (s) {
             var sum = summaries[s.id] || {};
+            var addStray = !!s.legacyDeckID;
             return {
                 id: s.id,
                 name: s.name || s.id,
-                cards: sum.cards || 0,
-                due: sum.due || 0,
+                cards: (sum.cards || 0) + (addStray ? strayCards : 0),
+                due: (sum.due || 0) + (addStray ? strayDue : 0),
                 // 复习集自带的每日上限（原生 startSession 会用它覆盖入参，所以"一次只给多少张"由它决定）
                 newLimit: s.newLimit || 0,
                 reviewLimit: s.reviewLimit || 0,
@@ -2585,7 +2609,8 @@ module.exports = {
      * 而内核 previewReviewSet 只返回属于该集合的卡 —— 结果卡在库、面板却说没有。
      * 这里主动把差集捞出来，用户点「加入」即补上归属，随后重走一遍拉卡。
      *
-     * 只在 all / notebook / doc / tag 范围生效；deck 本来就是按集合取的，没有这个缺口。
+     * 只在 all / notebook / doc / docTree / tag 范围生效；deck 走自己的取卡路径
+     * （内置「全部」集合的队列已把未归属卡并入，自定义集合与未归属卡无关）。
      * @return {Promise<boolean>} true = 已经补上归属，调用方应重新拉卡
      */
     _tryAdoptUnassigned: async function (cardType, id) {
@@ -7475,8 +7500,20 @@ function flashcardCfg() {
     return (typeof window !== "undefined" && window.siyuan && window.siyuan.config && window.siyuan.config.flashcard) || {};
 }
 
+/** 取卡片的 variantData（块闪卡没有这个字段，返回 {}）。
+ *  内核可能把它序列化成 JSON 字符串返回（官方前端也会先反序列化），这里统一兜底解析，
+ *  否则 isReviewMarks / Anki ord 这类判断在字符串形态下会静默失效。 */
+function variantOf(model) {
+    var v = model && model.card && model.card.variantData;
+    if (!v) return {};
+    if (typeof v === "string") {
+        try { v = JSON.parse(v); } catch (e) { return {}; }
+    }
+    return (v && typeof v === "object") ? v : {};
+}
+
 function isReviewMarks(model) {
-    return !!(model.card && model.card.variantData && model.card.variantData.mode === "reviewMarks");
+    return variantOf(model).mode === "reviewMarks";
 }
 
 /** 官方只对块闪卡展开标题下方和查询嵌入。旧内核没有 builtinType 时，按 sourceType=block 认。 */
@@ -7683,7 +7720,7 @@ async function buildContext(model, refs, doms, frontRefs, backRefs, concealed) {
     }
 
     var sourceType = (model.source && model.source.sourceType) || "";
-    var mode = model.card && model.card.variantData && model.card.variantData.mode;
+    var mode = variantOf(model).mode;
     var exclude = (sourceType === "cloze" || sourceType === "ordered" || mode === "reviewMarks") ? ["NodeTextMark-mark"] : [];
     var bc;
     try {
@@ -7951,11 +7988,8 @@ module.exports = {
             var ankiFront = renderAnkiTemplate(model, "front", doms, "");
             if (ankiFront != null) {
                 var ankiBack = renderAnkiTemplate(model, "back", doms, ankiFront) || "";
-                var variant = model.card && model.card.variantData;
-                if (typeof variant === "string") {
-                    try { variant = JSON.parse(variant); } catch (e1) { variant = {}; }
-                }
-                var ord = variant && variant.ord;
+                var variant = variantOf(model);
+                var ord = variant.ord;
                 if (typeof ord === "number" && isFinite(ord)) {
                     frontHTML = applyAnkiClozeHTML(ankiFront, ord + 1, false);
                     backHTML = applyAnkiClozeHTML(ankiBack, ord + 1, true);
@@ -9711,7 +9745,7 @@ module.exports = {
         // 发现未归属卡就提一句，别让用户以为卡丢了
         var noSet = rows.filter(function (r) { return r._noSet; }).length;
         if (noSet > 0) {
-            showMessage("有 " + noSet + " 张卡没加入任何复习集（不会出现在复习队列），可在「未归属」里批量加入", 3600);
+            showMessage("有 " + noSet + " 张卡没加入任何复习集（只在「全部闪卡」与内置「全部」集合里可见），可在「未归属」里批量加入", 3600);
         }
 
         // 文档名（来源行要显示人话，而不是 /xxx/yyy.sy）
@@ -12811,7 +12845,8 @@ module.exports = {
         var marked = Array.isArray(d.markedBlockIDs) ? d.markedBlockIDs : [];
         this._markFlashcardSource(ids, marked);
 
-        var cards = Array.isArray(d.cardIDs) ? d.cardIDs.length : 0;
+        var newIDs = Array.isArray(d.cardIDs) ? d.cardIDs.filter(function (x) { return !!x; }) : [];
+        var cards = newIDs.length;
         var made = cards || marked.length;      // cardIDs 偶有缺省，退一步用「已制卡的块数」
         if (d.action === "removed") {
             showMessage(ids.length > 1 ? "已取消 " + ids.length + " 个块的制卡" : "已取消这张卡", 1800);
@@ -12825,6 +12860,22 @@ module.exports = {
         // 新卡要立刻出现在筛选面板 / 统计里，不能等 30 秒缓存过期
         if (typeof this._invalidateV2Cards === "function") { this._invalidateV2Cards(); }
         if (typeof this._invalidateTagsCache === "function") { this._invalidateTagsCache(); }
+        // V2 快速制卡只写卡、不写 reviewSetMembership：新建的卡立刻挂进默认复习集，
+        // 否则原生复习集与自定义集合都看不到它们（只能算「未归属」）。
+        if (d.action !== "removed" && newIDs.length) { this._autoJoinNewCards(newIDs); }
+    },
+
+    /**
+     * 把刚制出来的卡自动加入默认复习集（上次用过 → 内置「全部」→ 第一个）。
+     * 失败静默忽略：不影响制卡本身，管理面板「未归属」仍可手动加入。
+     */
+    _autoJoinNewCards: async function (cardIDs) {
+        try {
+            var set = await this._defaultReviewSetForAdopt();
+            if (!set || !set.id) return;
+            var list = (cardIDs || []).map(function (id) { return { cardID: id }; });
+            await this._adoptUnassigned(list, set);
+        } catch (e) { /* 归属补挂失败不打扰用户 */ }
     },
 
     /**

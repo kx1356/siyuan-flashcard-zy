@@ -339,7 +339,7 @@ module.exports = {
         // 发现未归属卡就提一句，别让用户以为卡丢了
         var noSet = rows.filter(function (r) { return r._noSet; }).length;
         if (noSet > 0) {
-            showMessage("有 " + noSet + " 张卡没加入任何复习集（不会出现在复习队列），可在「未归属」里批量加入", 3600);
+            showMessage("有 " + noSet + " 张卡没加入任何复习集（只在「全部闪卡」与内置「全部」集合里可见），可在「未归属」里批量加入", 3600);
         }
 
         // 文档名（来源行要显示人话，而不是 /xxx/yyy.sy）

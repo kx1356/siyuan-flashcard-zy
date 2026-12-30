@@ -93,7 +93,8 @@ module.exports = {
         var marked = Array.isArray(d.markedBlockIDs) ? d.markedBlockIDs : [];
         this._markFlashcardSource(ids, marked);
 
-        var cards = Array.isArray(d.cardIDs) ? d.cardIDs.length : 0;
+        var newIDs = Array.isArray(d.cardIDs) ? d.cardIDs.filter(function (x) { return !!x; }) : [];
+        var cards = newIDs.length;
         var made = cards || marked.length;      // cardIDs 偶有缺省，退一步用「已制卡的块数」
         if (d.action === "removed") {
             showMessage(ids.length > 1 ? "已取消 " + ids.length + " 个块的制卡" : "已取消这张卡", 1800);
@@ -107,6 +108,22 @@ module.exports = {
         // 新卡要立刻出现在筛选面板 / 统计里，不能等 30 秒缓存过期
         if (typeof this._invalidateV2Cards === "function") { this._invalidateV2Cards(); }
         if (typeof this._invalidateTagsCache === "function") { this._invalidateTagsCache(); }
+        // V2 快速制卡只写卡、不写 reviewSetMembership：新建的卡立刻挂进默认复习集，
+        // 否则原生复习集与自定义集合都看不到它们（只能算「未归属」）。
+        if (d.action !== "removed" && newIDs.length) { this._autoJoinNewCards(newIDs); }
+    },
+
+    /**
+     * 把刚制出来的卡自动加入默认复习集（上次用过 → 内置「全部」→ 第一个）。
+     * 失败静默忽略：不影响制卡本身，管理面板「未归属」仍可手动加入。
+     */
+    _autoJoinNewCards: async function (cardIDs) {
+        try {
+            var set = await this._defaultReviewSetForAdopt();
+            if (!set || !set.id) return;
+            var list = (cardIDs || []).map(function (id) { return { cardID: id }; });
+            await this._adoptUnassigned(list, set);
+        } catch (e) { /* 归属补挂失败不打扰用户 */ }
     },
 
     /**
