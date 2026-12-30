@@ -3407,7 +3407,7 @@ module.exports = {
         if (block.classList.contains("fqa-hide-h")) {
             clone.querySelectorAll(
                 '.protyle-wysiwyg > div[data-type="NodeHeading"][custom-riff-decks] ~ div,' +
-                '[data-flashcard-reference] > div[data-type="NodeHeading"][custom-riff-decks] ~ div'
+                '[data-flashcard-reference] > div[data-type="NodeHeading"] ~ div'
             ).forEach(function (n) { n.remove(); });
         }
         if (block.classList.contains("fqa-hide-list")) {
@@ -3421,13 +3421,22 @@ module.exports = {
             clone.querySelectorAll('[custom-hide="true"]').forEach(function (n) { n.remove(); });
         }
         if (block.classList.contains("fqa-hide-sb")) {
-            clone.querySelectorAll(".sb[custom-riff-decks] > div:nth-of-type(n+2):not(.protyle-attr)").forEach(function (n) { n.remove(); });
+            clone.querySelectorAll(
+                "[data-flashcard-reference] > .sb > div:nth-of-type(n+2):not(.protyle-attr)," +
+                ".sb[custom-riff-decks] > div:nth-of-type(n+2):not(.protyle-attr)"
+            ).forEach(function (n) { n.remove(); });
         }
         if (block.classList.contains("fqa-hide-bq")) {
-            clone.querySelectorAll(".bq[custom-riff-decks] > [data-node-id] ~ [data-node-id]").forEach(function (n) { n.remove(); });
+            clone.querySelectorAll(
+                "[data-flashcard-reference] > .bq > [data-node-id] ~ [data-node-id]," +
+                ".bq[custom-riff-decks] > [data-node-id] ~ [data-node-id]"
+            ).forEach(function (n) { n.remove(); });
         }
         if (block.classList.contains("fqa-hide-callout")) {
-            clone.querySelectorAll(".callout[custom-riff-decks] > .callout-content").forEach(function (n) { n.remove(); });
+            clone.querySelectorAll(
+                "[data-flashcard-reference] > .callout > .callout-content," +
+                ".callout[custom-riff-decks] > .callout-content"
+            ).forEach(function (n) { n.remove(); });
         }
         return (clone.textContent || "").replace(/\s+/g, " ").trim();
     },

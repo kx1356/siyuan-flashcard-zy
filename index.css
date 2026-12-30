@@ -2340,15 +2340,17 @@ span.fqa-cloze-hide::before {
 .fqa-hide-callout .protyle-wysiwyg > .callout[custom-riff-decks] > .callout-content { display: none; }
 
 /* 标题制卡：标题以下的正文整段藏起，显示答案后再出现（对齐官方 card__block--hideh） */
-.fqa-hide-h .protyle-wysiwyg > div[data-type="NodeHeading"][custom-riff-decks] ~ div,
-.fqa-hide-h [data-flashcard-reference] > div[data-type="NodeHeading"][custom-riff-decks] ~ div { display: none; }
+.fqa-hide-h .protyle-wysiwyg > div[data-type="NodeHeading"][custom-riff-decks] ~ div { display: none; }
 
-/* 块包了一层 data-flashcard-reference 之后，挖空仍要打在卡源块上 */
+/* 块包了一层 data-flashcard-reference 之后，挖空仍要打在卡源块上。
+   V2 新建的卡不再往块 DOM 写 custom-riff-decks，所以锚点用 wrapper 的
+   [data-flashcard-reference]（只会包住这张卡自己的卡源块，不会误伤嵌套块）。 */
 .fqa-hide-list [data-flashcard-reference] > .li > .list,
 .fqa-hide-list [data-flashcard-reference] > .list .li > .list { display: none; }
-.fqa-hide-sb [data-flashcard-reference] > .sb[custom-riff-decks] > div:nth-of-type(n+2):not(.protyle-attr) { display: none; }
-.fqa-hide-bq [data-flashcard-reference] > .bq[custom-riff-decks] > [data-node-id] ~ [data-node-id] { display: none; }
-.fqa-hide-callout [data-flashcard-reference] > .callout[custom-riff-decks] > .callout-content { display: none; }
+.fqa-hide-sb [data-flashcard-reference] > .sb > div:nth-of-type(n+2):not(.protyle-attr) { display: none; }
+.fqa-hide-bq [data-flashcard-reference] > .bq > [data-node-id] ~ [data-node-id] { display: none; }
+.fqa-hide-callout [data-flashcard-reference] > .callout > .callout-content { display: none; }
+.fqa-hide-h [data-flashcard-reference] > div[data-type="NodeHeading"] ~ div { display: none; }
 
 /* 题面不是编辑器：藏掉块属性行。代码块工具条仍留着。 */
 .fqa-card-main .card__block .protyle-attr { display: none; }
