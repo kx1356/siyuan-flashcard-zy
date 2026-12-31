@@ -2150,6 +2150,10 @@ html[data-theme-mode="dark"] .fqa-review-progress .fqa-prog-dv,
     font-size: 18px; line-height: 1.7;
     color: var(--b3-theme-on-background, #1c1b1f);
     max-width: none; padding: 0;
+    /* 官方 .protyle-wysiwyg 自带 overflow-x: clip，编辑器靠 24px 左内边距给负外边距留余量。
+       这里 padding 归零后，用户「卡片式闪卡样式」等片段用 margin-left:-4px 抵消 4px 左侧色条，
+       色条会被裁到只剩一点圆角；放开横向裁剪，让卡片色条完整显示。 */
+    overflow-x: visible;
 }
 
 /* 仅手机端复习面板的卡片内容：列表缩进收紧（改 --fqa-li 即可，官方默认 34px） */

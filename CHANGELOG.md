@@ -2,6 +2,13 @@
 
 闪卡小助手（ZY）——按时间倒序。完整交互说明见 [README.md](README.md)。
 
+## v30.10.6
+
+**修复复习面板中用户卡片样式（「卡片式闪卡样式」等 CSS 片段）显示不全、只剩一点圆角的问题。**
+
+- 根因：官方 `.protyle-wysiwyg` 自带 `overflow-x: clip`，编辑器靠 24px 左内边距给卡片样式留出 4px 余量；插件复习面板把 `.protyle-wysiwyg` 的 `padding` 归零后，片段用 `margin-left: -4px` 抵消的 4px 彩色左边框正好落到裁剪线外，只剩圆角处一点颜色露出来
+- 修复：`.fqa-card-main .protyle-wysiwyg` 增加 `overflow-x: visible`，与 `padding: 0` 配套，卡片左侧色条与圆角在复习面板（分屏 / 页签 / 弹窗 / 手机端）中完整显示
+
 ## v30.10.5
 
 **修 V2 未归属卡在复习集里看不到的问题 + `variantData` 解析兜底。**
