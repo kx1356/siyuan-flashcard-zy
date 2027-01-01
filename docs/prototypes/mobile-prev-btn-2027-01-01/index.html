@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>手机端「上一步」两行化 + 顶部标签行移除 · 效果图</title>
+<style>
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: #EEF1F7; color: #1c1b1f;
+  font-family: "Microsoft YaHei", "Segoe UI", -apple-system, sans-serif;
+  padding: 26px 24px 34px;
+}
+.page { width: 860px; margin: 0 auto; }
+.page-head { margin: 0 0 20px 2px; }
+.page-head h1 { margin: 0 0 6px; font-size: 20px; font-weight: 700; }
+.page-head p { margin: 0; font-size: 13px; line-height: 1.7; color: #5a5f6b; }
+.page-head b { color: #2f5fbf; }
+
+.stage { display: flex; gap: 40px; justify-content: center; align-items: flex-start; }
+.col { width: 360px; }
+.cap { display: flex; align-items: center; gap: 8px; margin: 0 0 10px 4px; font-size: 14px; font-weight: 700; }
+.cap .tag { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; }
+.cap.now .tag { background: #E3E7EE; color: #6b7280; }
+.cap.new .tag { background: #DCE7FF; color: #2f5fbf; }
+.cap.new { color: #2f5fbf; }
+
+/* ================= 手机外壳 ================= */
+.phone {
+  width: 360px; height: 720px;
+  background: #fff;
+  border-radius: 22px;
+  border: 1px solid #d7dce6;
+  box-shadow: 0 10px 30px rgba(30, 42, 70, .10);
+  overflow: hidden;
+  display: flex; flex-direction: column;
+  position: relative;
+}
+.statusbar {
+  height: 24px; flex: 0 0 auto;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 14px;
+  font-size: 12px; font-weight: 700; color: #111;
+}
+.statusbar .r { display: flex; align-items: center; gap: 5px; font-size: 10px; font-weight: 700; }
+.batt { display: inline-flex; align-items: center; justify-content: center; width: 19px; height: 10px; border: 1.5px solid #111; border-radius: 2.5px; font-size: 7px; line-height: 1; }
+
+/* 顶栏：6 枚图标 */
+.head {
+  flex: 0 0 auto;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 12px 6px;
+  color: #2b2f36;
+}
+.head svg { width: 19px; height: 19px; }
+.head .danger { color: #e53935; }
+.head .ico { display: inline-flex; padding: 4px 6px; }
+
+/* 统计条 */
+.stats {
+  flex: 0 0 auto;
+  margin: 8px 4px 0;
+  padding: 9px 9px 8px;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(28,27,31,.10), 0 1px 6px rgba(28,27,31,.07);
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  position: relative;
+}
+.stats .line1 { font-size: 16px; line-height: 1.45; color: #1c1b1f; font-weight: 500; }
+.stats .line1 b { font-weight: 800; color: #4c6ef5; }
+.stats .sep { opacity: .35; font-size: 15px; margin: 0 5px; }
+.stats .path { font-size: 13.5px; line-height: 1.45; color: #8a8f9b; margin-top: 1px; }
+.stats .tags { display: flex; gap: 6px; margin-top: 4px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 4px;
+  height: 24px; padding: 0 9px;
+  border-radius: 99px;
+  border: 1px solid #b9c8f0;
+  background: #EFF3FF;
+  color: #3B5FC4;
+  font-size: 12px; font-weight: 600;
+  white-space: nowrap;
+}
+.chip svg { width: 12px; height: 12px; }
+.stats.no-tags .path { margin-bottom: 3px; }
+
+/* 内容卡 */
+.card {
+  flex: 1 1 auto; min-height: 0;
+  margin: 8px 4px 0;
+  padding: 12px 10px;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(28,27,31,.10), 0 1px 6px rgba(28,27,31,.07);
+  overflow: hidden;
+}
+.card h3 {
+  margin: 2px 0 8px; font-size: 16px; font-weight: 700; color: #4c6ef5;
+  display: flex; align-items: center; gap: 6px;
+}
+.card h3::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: #8a8f9b; }
+.card ul { margin: 0; padding-left: 12px; border-left: 1px solid #e4e7ee; list-style: none; }
+.card li { position: relative; font-size: 15px; line-height: 1.85; color: #2b2f36; margin: 0 0 8px; }
+.card li::before { content: ""; position: absolute; left: -21px; top: 12px; width: 5px; height: 5px; border-radius: 50%; background: #8a8f9b; }
+
+/* 底部 */
+.foot {
+  flex: 0 0 auto;
+  margin: 6px 4px 8px;
+  padding: 8px 9px 10px;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(28,27,31,.10), 0 1px 6px rgba(28,27,31,.07);
+  display: flex; flex-direction: column; gap: 6px;
+}
+.row { display: flex; gap: 4px; align-items: stretch; }
+.tbtn {
+  flex: 1 1 0; min-width: 0;
+  height: 52px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 8px;
+  background: #E5E7EB; color: #4B5058;
+  font-size: 12.5px; font-weight: 500; line-height: 1.2;
+  text-align: center;
+}
+.tbtn i { font-style: normal; display: block; }
+.tbtn.two { flex-direction: column; }
+.tbtn.two i:first-child { line-height: 1.15; }
+.tbtn.two i:last-child { display: block; }
+.tbtn.prev { flex: 0 0 auto; padding: 0 9px; border-radius: 28px 8px 8px 28px; white-space: nowrap; }
+.tbtn.prev.two { padding: 0 8px; }
+.tbtn.prev.two i:first-child { font-size: 15px; font-weight: 700; }
+.tbtn.prev.two i:last-child { font-size: 12.5px; margin-top: 1px; }
+.tbtn.skip { border-radius: 8px 28px 28px 8px; }
+
+.rbtn {
+  flex: 1 1 0; min-width: 0;
+  height: 52px;
+  display: flex; align-items: center; justify-content: center;
+  color: #fff; font-size: 14.5px; font-weight: 700; white-space: nowrap;
+  border-radius: 8px;
+}
+.rbtn.r1 { background: #e53935; border-radius: 28px 8px 8px 28px; }
+.rbtn.r2 { background: #fb8c00; }
+.rbtn.r3 { background: #4c6ef5; }
+.rbtn.r4 { background: #43a047; border-radius: 8px 28px 28px 8px; }
+
+/* 标注 */
+.badge {
+  position: absolute; z-index: 6;
+  width: 20px; height: 20px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 800; color: #fff; line-height: 1;
+  box-shadow: 0 2px 6px rgba(40,50,80,.28);
+}
+.badge.blue { background: #2f5fbf; }
+.badge.gray { background: #7b8494; }
+.ring {
+  position: absolute; z-index: 5; border: 2px dashed #2f5fbf; border-radius: 11px; pointer-events: none;
+}
+.ring.gray { border-color: #7b8494; }
+.chip.hl { position: relative; outline: 2px dashed #7b8494; outline-offset: 3px; }
+.chip.hl .badge { left: auto; right: -22px; top: -10px; }
+
+.notes { margin: 16px 2px 0; font-size: 13px; color: #5a5f6b; line-height: 1.8; }
+.notes li { margin: 0 0 4px; }
+.notes b { color: #2f5fbf; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="page-head">
+    <h1>手机端复习页 · 底部「上一步」改两行 + 顶部标签行移除</h1>
+    <p>左为现状（截图一致），右为改后效果。只动手机端全屏复习（<b>.fqa-mobile-review</b>），PC 端与「显示答案」行不受影响。</p>
+  </div>
+
+  <div class="stage">
+    <!-- ===================== 现在 ===================== -->
+    <div class="col">
+      <div class="cap now"><span class="tag">现在</span>原始截图</div>
+      <div class="phone">
+        <div class="statusbar">
+          <span>09:29</span>
+          <span class="r">0.30 KB/s &nbsp;5G&nbsp; <span style="letter-spacing:-1px">▂▄▆</span> <span class="batt">51</span></span>
+        </div>
+        <div class="head">
+          <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M9 5v14M15 5v14"/></svg></span>
+          <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5 3.5 9.5 8 14"/><path d="M4 9.5h9a6.5 6.5 0 0 1 0 13h-3"/></svg></span>
+          <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="8.2"/><path d="M12 7.5V12l3 2"/></svg></span>
+          <span class="ico danger"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M9.5 7V4.8h5V7M7 7l.8 12h8.4L17 7M10.3 10.5v5.5M13.7 10.5v5.5"/></svg></span>
+          <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5V8H16"/></svg></span>
+          <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></span>
+        </div>
+
+        <div class="stats">
+          <div class="line1">复习 <b>5</b> 次<span class="sep">·</span>遗忘 <b>0</b> 次<span class="sep">·</span>上次 <b>2026-12-26</b></div>
+          <div class="path">闪卡 &gt; 成功之道</div>
+          <div class="tags">
+            <span class="chip hl"><svg viewBox="0 0 24 24"><rect x="3.4" y="6" width="17.2" height="12" rx="2.6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3.4 10.2h17.2" fill="none" stroke="currentColor" stroke-width="2"/></svg>成功之道<span class="badge gray">2</span></span>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>单点突破</h3>
+          <ul>
+            <li>改掉“一学、一练一大片”的习惯，抓住重点，各个击破。单点突破的本质不是「偷懒」，而是「先看清系统的结构，再选一个最划算的点下重注」。</li>
+            <li>死磕一招到6级。6 级代表你触碰该领域的“道”（底层规律）。一旦悟道，你就从“执行者”变成了“架构师”，拥有了跨领域的“降维打击”能力。</li>
+            <li>技艺学得多，反而不能养活自己，就是因为不能专一。就像挖了好多口井，却都挖不到泉水，都是不专一的过错。不求同时做多件事，选定一个</li>
+          </ul>
+        </div>
+
+        <div class="foot">
+          <div class="row">
+            <div class="tbtn prev one">← 上一步</div>
+            <div class="tbtn two"><i>明天</i><i>再学</i></div>
+            <div class="tbtn two"><i>放到</i><i>最后</i></div>
+            <div class="tbtn one">标签</div>
+            <div class="tbtn one">点评</div>
+            <div class="tbtn skip two"><i>本轮</i><i>跳过</i></div>
+          </div>
+          <div class="row">
+            <div class="rbtn r1">5 分钟</div>
+            <div class="rbtn r2">10 分钟</div>
+            <div class="rbtn r3">1 天</div>
+            <div class="rbtn r4">2 天</div>
+          </div>
+        </div>
+
+        <!-- 标注 -->
+        <div class="ring gray" style="left: 13px; bottom: 74px; width: 75px; height: 56px;"></div>
+        <div class="badge gray" style="left: 82px; bottom: 126px;">1</div>
+      </div>
+    </div>
+
+    <!-- ===================== 改后 ===================== -->
+    <div class="col">
+      <div class="cap new"><span class="tag">改后</span>提议方案</div>
+      <div class="phone">
+        <div class="statusbar">
+          <span>09:29</span>
+          <span class="r">0.30 KB/s &nbsp;5G&nbsp; <span style="letter-spacing:-1px">▂▄▆</span> <span class="batt">51</span></span>
+        </div>
+        <div class="head">
+          <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M9 5v14M15 5v14"/></svg></span>
+          <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5 3.5 9.5 8 14"/><path d="M4 9.5h9a6.5 6.5 0 0 1 0 13h-3"/></svg></span>
+          <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="8.2"/><path d="M12 7.5V12l3 2"/></svg></span>
+          <span class="ico danger"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M9.5 7V4.8h5V7M7 7l.8 12h8.4L17 7M10.3 10.5v5.5M13.7 10.5v5.5"/></svg></span>
+          <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5V8H16"/></svg></span>
+          <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></span>
+        </div>
+
+        <div class="stats no-tags">
+          <div class="line1">复习 <b>5</b> 次<span class="sep">·</span>遗忘 <b>0</b> 次<span class="sep">·</span>上次 <b>2026-12-26</b></div>
+          <div class="path">闪卡 &gt; 成功之道</div>
+          <div class="badge blue" style="right: 10px; bottom: 6px;">2</div>
+        </div>
+
+        <div class="card">
+          <h3>单点突破</h3>
+          <ul>
+            <li>改掉“一学、一练一大片”的习惯，抓住重点，各个击破。单点突破的本质不是「偷懒」，而是「先看清系统的结构，再选一个最划算的点下重注」。</li>
+            <li>死磕一招到6级。6 级代表你触碰该领域的“道”（底层规律）。一旦悟道，你就从“执行者”变成了“架构师”，拥有了跨领域的“降维打击”能力。</li>
+            <li>技艺学得多，反而不能养活自己，就是因为不能专一。就像挖了好多口井，却都挖不到泉水，都是不专一的过错。不求同时做多件事，选定一个</li>
+          </ul>
+        </div>
+
+        <div class="foot">
+          <div class="row">
+            <div class="tbtn prev two"><i>←</i><i>上一步</i></div>
+            <div class="tbtn two"><i>明天</i><i>再学</i></div>
+            <div class="tbtn two"><i>放到</i><i>最后</i></div>
+            <div class="tbtn one">标签</div>
+            <div class="tbtn one">点评</div>
+            <div class="tbtn skip two"><i>本轮</i><i>跳过</i></div>
+          </div>
+          <div class="row">
+            <div class="rbtn r1">5 分钟</div>
+            <div class="rbtn r2">10 分钟</div>
+            <div class="rbtn r3">1 天</div>
+            <div class="rbtn r4">2 天</div>
+          </div>
+        </div>
+
+        <!-- 标注 -->
+        <div class="ring" style="left: 13px; bottom: 74px; width: 55px; height: 56px;"></div>
+        <div class="badge blue" style="left: 61px; bottom: 126px;">1</div>
+      </div>
+    </div>
+  </div>
+
+  <ul class="notes">
+    <li><b>① 上一步按钮：</b>横排一行「← 上一步」拆成两行 —— 第一行「←」、第二行「上一步」；其余 5 枚按钮不动。按钮仍高 52px、左大圆角（28px / 8px）不变，宽度从约 70px 收到约 56px，省出来的宽度自动分给中间 4 枚等分按钮。</li>
+    <li><b>② 顶部标签行：</b>手机端统计条里第三行的「成功之道」标签胶囊不再显示，只保留「复习 / 遗忘 / 上次」与「闪卡 &gt; 成功之道」路径行；统计条变矮约 28px，下面卡片多出同样高度。</li>
+    <li>范围：只改手机端全屏复习（<b>.fqa-mobile-review</b>）；PC 端顶栏标签、以及「显示答案」那一行的「← 上一步」保持原样。若要 PC 端也隐藏标签请说一声。</li>
+  </ul>
+</div>
+</body>
+</html>

@@ -515,7 +515,7 @@ module.exports = {
                                     '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M4 5.5A1.5 1.5 0 0 1 5.5 4h5.1c.4 0 .78.16 1.06.44l8.1 8.1c.6.6.6 1.55 0 2.15l-5.07 5.07a1.52 1.52 0 0 1-2.15 0l-8.1-8.1A1.5 1.5 0 0 1 4 10.6V5.5z"/><circle cx="8.1" cy="8.1" r="1.35" fill="currentColor"/></svg>' +
                                     '<span>标签</span>' +
                                 '</button>' +
-                                '<button class="fqa-mini fqa-mini-nav fqa-btn-prev fqa-m-only" data-type="-2" title="撤销上一步">← 上一步</button>' +
+                                '<button class="fqa-mini fqa-mini-nav fqa-btn-prev fqa-m-only" data-type="-2" title="撤销上一步"><span class="fqa-tl"><span class="fqa-prev-arrow">←</span><span class="fqa-tl2">上一步</span></span></button>' +
                                 '<button class="fqa-mini fqa-mini-nav fqa-btn-skip fqa-m-only" title="本轮不再出现，不评分"><span class="fqa-tl">本轮<span class="fqa-tl2">跳过</span></span></button>' +
                                 '<button class="fqa-mini fqa-tool-note" title="记下你对这张卡的想法">' +
                                     '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M4.5 19.5h4L19 9a2.12 2.12 0 0 0-3-3L5.5 16.5v3z"/><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" d="M14.6 6.4l3 3"/></svg>' +
@@ -1723,6 +1723,21 @@ module.exports = {
      * 明天再学 / 标签 / 点评仅 V2 卡出现；完成页（card = null）工具行与「显示答案」收起，
      * 换成「← 撤销上一步 / 结束」一组。
      */
+    /** 设置「上一步」按钮文案。手机端工具行那一枚（.fqa-m-only）拆成两行：箭头在上、文字在下，
+     *  其余「上一步」按钮（PC 各处、手机端显示答案行 / 完成页）仍单行。 */
+    _setPrevLabel: function (btn, label) {
+        if (!btn) return;
+        if (btn.classList && btn.classList.contains("fqa-m-only")) {
+            var m = /^(\S+)\s+(.+)$/.exec(label || "");
+            var arrow = m ? m[1] : "←";
+            var rest = m ? m[2] : (label || "上一步");
+            btn.innerHTML = '<span class="fqa-tl"><span class="fqa-prev-arrow">' + arrow +
+                '</span><span class="fqa-tl2">' + rest + '</span></span>';
+            return;
+        }
+        btn.textContent = label;
+    },
+
     _syncToolButtons: function (card, dlg) {
         if (!dlg || !dlg.querySelectorAll) return;
         var isCard = !!card;
@@ -3857,7 +3872,7 @@ module.exports = {
         if (waitRow) waitRow.classList.add("fn__none");
         this._syncToolButtons(null, dlg);   // 完成页：工具行收起，换成「撤销上一步 / 结束」一组
         dlg.querySelectorAll(".fqa-btn-prev").forEach(function(btn) {
-            btn.textContent = "← 撤销上一步";
+            self._setPrevLabel(btn, "← 撤销上一步");
             if (self._history && self._history.length) { btn.removeAttribute("disabled"); }
             else { btn.setAttribute("disabled", "disabled"); }
         });
@@ -4537,7 +4552,7 @@ module.exports = {
         var finBtnA = dlg.querySelector(".fqa-btn-finish");
         if (finBtnA) { finBtnA.classList.add("fn__none"); }
         dlg.querySelectorAll(".fqa-btn-prev").forEach(function(btn) {
-            btn.textContent = "← 上一步";
+            self._setPrevLabel(btn, "← 上一步");
             if (self._history && self._history.length) { btn.removeAttribute("disabled"); }
             else { btn.setAttribute("disabled", "disabled"); }
         });
@@ -4617,7 +4632,7 @@ module.exports = {
         var finBtnB = dlg.querySelector(".fqa-btn-finish");
         if (finBtnB) { finBtnB.classList.add("fn__none"); }
         dlg.querySelectorAll(".fqa-btn-prev").forEach(function (btn) {
-            btn.textContent = "← 上一步";
+            self._setPrevLabel(btn, "← 上一步");
             if (self._history && self._history.length) { btn.removeAttribute("disabled"); }
             else { btn.setAttribute("disabled", "disabled"); }
         });

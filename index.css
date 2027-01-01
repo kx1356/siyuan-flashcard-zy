@@ -1684,7 +1684,21 @@ html[data-theme-mode="dark"] .fqa-card.is-frame.is-pinned,
 .fqa-mobile-review .fqa-actions-after .fqa-tool-row > .fqa-tool-bury:not(:has(.fqa-tl))::before { content: "明天\A 再学"; }
 .fqa-mobile-review .fqa-actions-after .fqa-tool-row > .fqa-btn-later:not(:has(.fqa-tl))::before { content: "放到\A 最后"; }
 .fqa-mobile-review .fqa-actions-after .fqa-tool-row > .fqa-btn-skip.fqa-m-only:not(:has(.fqa-tl))::before { content: "本轮\A 跳过"; }
-.fqa-mobile-review .fqa-actions-after .fqa-tool-row > .fqa-btn-prev.fqa-m-only { border-radius: 28px 8px 8px 28px; padding: 0 9px; white-space: nowrap; }
+/* 手机端「上一步」（v30.10.7）：箭头与文字分两行（← 在上 / 上一步 在下），与其余两行按钮对齐；
+   高度 52px 与左大圆角不变，宽度收到约 55px，省出的宽度由中间 4 枚等分按钮自动分走。 */
+.fqa-mobile-review .fqa-actions-after .fqa-tool-row > .fqa-btn-prev.fqa-m-only { border-radius: 28px 8px 8px 28px; padding: 0 7px; white-space: nowrap; }
+.fqa-mobile-review .fqa-actions-after .fqa-tool-row > .fqa-btn-prev.fqa-m-only .fqa-prev-arrow { display: block; font-size: 15px; font-weight: 700; line-height: 1.1; }
+.fqa-mobile-review .fqa-actions-after .fqa-tool-row > .fqa-btn-prev.fqa-m-only .fqa-tl2 { margin-top: 1px; }
+/* 兜底（同 bury/later/skip）：脚本仍是旧缓存、按钮里没有 .fqa-tl 时，用伪元素强制两行 */
+.fqa-mobile-review .fqa-actions-after .fqa-tool-row > .fqa-btn-prev.fqa-m-only:not(:has(.fqa-tl)) { font-size: 0; }
+.fqa-mobile-review .fqa-actions-after .fqa-tool-row > .fqa-btn-prev.fqa-m-only:not(:has(.fqa-tl))::before {
+    content: "←\A 上一步";
+    display: block;
+    font-size: var(--fqa-tl-fs, 12.5px);
+    line-height: 1.2;
+    white-space: pre;
+    text-align: center;
+}
 .fqa-mobile-review .fqa-actions-after .fqa-tool-row > .fqa-btn-skip.fqa-m-only { border-radius: 8px 28px 28px 8px; }
 .fqa-mobile-review .fqa-actions-after .fqa-tool-row > .fqa-mini:hover { border-radius: 20px; }
 .fqa-mobile-review .fqa-actions-after .fqa-tool-row > .fqa-mini:not(.fqa-m-only) { flex: 1 1 0; min-width: 0; }
@@ -2235,8 +2249,9 @@ html[data-theme-mode="dark"] .fqa-review-progress .fqa-prog-dv,
     max-width: 100%;
     margin-top: 4px;
 }
-/* 手机端保持原样：标签仍画在统计条第三行 */
-.fqa-mobile-review .fqa-stats__tags { display: flex; }
+/* 手机端（v30.10.7）：统计条第三行的标签胶囊不再显示，只留「统计行 + 路径行」两行；
+   PC 顶栏 .fqa-review-tags 的标签不受影响。 */
+.fqa-mobile-review .fqa-stats__tags { display: none; }
 .fqa-stats__tags:empty { display: none !important; }
 .fqa-tag-chip {
     display: inline-flex;
