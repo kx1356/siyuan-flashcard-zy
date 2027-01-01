@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>手机端复习页 · 去掉闪卡内容外层白色容器 · 效果图</title>
+<style>
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: #EEF1F7; color: #1c1b1f;
+  font-family: "Microsoft YaHei", "Segoe UI", -apple-system, sans-serif;
+  padding: 26px 24px 34px;
+}
+.page { width: 880px; margin: 0 auto; }
+.page-head { margin: 0 0 18px 2px; }
+.page-head h1 { margin: 0 0 6px; font-size: 20px; font-weight: 700; }
+.page-head p { margin: 0; font-size: 13px; line-height: 1.7; color: #5a5f6b; }
+.page-head b { color: #2f5fbf; }
+
+.stage { display: flex; gap: 40px; justify-content: center; align-items: flex-start; }
+.col { width: 360px; }
+.cap { display: flex; align-items: center; gap: 8px; margin: 0 0 10px 4px; font-size: 14px; font-weight: 700; }
+.cap .tag { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; }
+.cap.now .tag { background: #E3E7EE; color: #6b7280; }
+.cap.new { color: #2f5fbf; }
+.cap.new .tag { background: #DCE7FF; color: #2f5fbf; }
+
+/* ================= 手机外壳 ================= */
+.phone {
+  width: 360px; height: 800px;
+  background: #fff;
+  border-radius: 22px;
+  border: 1px solid #d7dce6;
+  box-shadow: 0 10px 30px rgba(30, 42, 70, .10);
+  overflow: hidden;
+  display: flex; flex-direction: column;
+  position: relative;
+}
+.statusbar {
+  height: 26px; flex: 0 0 auto;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 14px;
+  font-size: 11px; font-weight: 700; color: #111;
+  background: #fff;
+}
+.statusbar .r { display: flex; align-items: center; gap: 5px; font-size: 10px; font-weight: 700; }
+.batt { display: inline-flex; align-items: center; justify-content: center; width: 19px; height: 10px; border: 1.5px solid #111; border-radius: 2.5px; font-size: 7px; line-height: 1; }
+
+/* 顶栏：6 枚图标 */
+.head {
+  flex: 0 0 auto; background: #fff;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 14px 8px;
+  color: #2b2f36;
+}
+.head svg { width: 19px; height: 19px; }
+.head .danger { color: #e53935; }
+.head .ico { display: inline-flex; padding: 4px 5px; }
+
+/* 正文区：浅灰底 #f3f5fb */
+.body {
+  flex: 1 1 auto; min-height: 0;
+  background: #f3f5fb;
+  display: flex; flex-direction: column;
+  position: relative;
+}
+
+/* 统计条 */
+.stats {
+  flex: 0 0 auto;
+  margin: 10px 4px 0;
+  padding: 10px 9px 8px;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(28,27,31,.10), 0 1px 6px rgba(28,27,31,.07);
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+}
+.stats .line1 { font-size: 16px; line-height: 1.45; color: #1c1b1f; font-weight: 500; }
+.stats .line1 b { font-weight: 800; color: #4c6ef5; }
+.stats .sep { opacity: .35; font-size: 15px; margin: 0 4px; }
+.stats .path { font-size: 14px; line-height: 1.45; color: #8a8f9b; }
+.stats .tags { display: flex; gap: 6px; margin-top: 4px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 4px;
+  height: 25px; padding: 0 10px;
+  border-radius: 99px;
+  border: 1px solid #b9c8f0;
+  background: #EFF3FF;
+  color: #3B5FC4;
+  font-size: 12.5px; font-weight: 600;
+  white-space: nowrap;
+}
+.chip svg { width: 12px; height: 12px; }
+
+/* 悬浮闪电按钮 */
+.bolt {
+  position: absolute; right: 8px; top: 66px; z-index: 6;
+  width: 46px; height: 46px; border-radius: 15px;
+  background: #2f6fe0; color: #fff;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 5px 12px rgba(47,111,224,.38);
+}
+.bolt svg { width: 20px; height: 20px; }
+
+/* ---------- 中间：闪卡内容区 ---------- */
+/* 现在：插件白色容器（白底 + 16 圆角 + 阴影 + 内边距） */
+.mid {
+  flex: 1 1 auto; min-height: 0;
+  display: flex; flex-direction: column;
+  position: relative;
+}
+.mid.now {
+  margin: 10px 4px 0;
+  padding: 20px 6px 16px 5px;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(28,27,31,.10), 0 1px 6px rgba(28,27,31,.07);
+}
+/* 改后：容器透明/无阴影/无圆角，只剩滚动区，紫边卡片直接落在浅灰底上 */
+.mid.after {
+  margin: 10px 4px 0;
+  padding: 8px 0 4px;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+}
+
+/* 紫边卡片（来自用户「卡片式闪卡样式」CSS 片段，插件不改它） */
+.snippet {
+  flex: 1 1 auto; min-height: 0; overflow: hidden;
+  background: #fff;
+  border: 1px solid #e6e8ee;
+  border-left: 4px solid #815AF9;
+  border-radius: 13px;
+  padding: 14px 13px 12px;
+  box-shadow: 0 1px 3px rgba(28,27,31,.10);
+}
+.mid.after .snippet { margin: 0 4px; }
+.snippet h3 {
+  margin: 0 0 10px; font-size: 17.5px; line-height: 1.5; font-weight: 800;
+  color: #1c1b1f; letter-spacing: .1px;
+}
+.snippet p { margin: 0; font-size: 17.5px; line-height: 1.72; color: #1c1b1f; }
+.snippet p b { font-weight: 800; }
+
+/* 底部操作区 */
+.foot {
+  flex: 0 0 auto;
+  margin: 10px 4px 12px;
+  padding: 12px 9px 12px;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(28,27,31,.10), 0 1px 6px rgba(28,27,31,.07);
+  display: flex; flex-direction: column; gap: 8px;
+}
+.row { display: flex; gap: 4px; align-items: stretch; }
+.tbtn {
+  flex: 1 1 0; min-width: 0;
+  height: 52px;
+  display: flex; align-items: center; justify-content: center; flex-direction: column;
+  border-radius: 8px;
+  background: #E5E7EB; color: #4B5058;
+  font-size: 12.5px; font-weight: 500; line-height: 1.2;
+  text-align: center;
+}
+.tbtn.prev { flex: 0 0 auto; padding: 0 9px; border-radius: 28px 8px 8px 28px; white-space: nowrap; background: #F4F6F8; color: #9aa1ab; }
+.tbtn.skip { border-radius: 8px 28px 28px 8px; }
+.tbtn.first { border-radius: 28px 8px 8px 28px; }
+.tbtn:first-child { border-radius: 28px 8px 8px 28px; }
+.tbtn:last-child { border-radius: 8px 28px 28px 8px; }
+
+.rbtn {
+  flex: 1 1 0; min-width: 0;
+  height: 52px;
+  display: flex; align-items: center; justify-content: center;
+  color: #fff; font-size: 14.5px; font-weight: 700; white-space: nowrap;
+  border-radius: 8px;
+}
+.rbtn.r1 { background: #F91A27; border-radius: 28px 8px 8px 28px; }
+.rbtn.r2 { background: #FF8400; }
+.rbtn.r3 { background: #346CC1; }
+.rbtn.r4 { background: #00A238; border-radius: 8px 28px 28px 8px; }
+
+/* 标注 */
+.badge {
+  position: absolute; z-index: 8;
+  width: 21px; height: 21px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 800; color: #fff; line-height: 1;
+  box-shadow: 0 2px 6px rgba(40,50,80,.28);
+}
+.badge.red { background: #d94a3d; }
+.badge.blue { background: #2f5fbf; }
+.mid.now { outline: 2px dashed #d94a3d; outline-offset: 2px; }
+.mid.now .snippet { outline: 2px dashed #2f5fbf; outline-offset: 1px; }
+.badge.b1 { left: 0; top: -11px; }
+.badge.b2 { right: 0; top: -11px; }
+
+.notes { margin: 18px 2px 0; font-size: 13px; color: #5a5f6b; line-height: 1.85; }
+.notes li { margin: 0 0 5px; }
+.notes b { color: #2f5fbf; }
+.notes .red { color: #d94a3d; font-weight: 700; }
+.legend { display: inline-flex; gap: 6px; align-items: center; margin-right: 14px; font-weight: 700; font-size: 13px; }
+.legend i { display: inline-block; width: 16px; height: 11px; border-radius: 3px; border: 2px dashed #d94a3d; }
+.legend i.blue { border-color: #2f5fbf; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="page-head">
+    <h1>手机端复习页 · 去掉中间闪卡内容的白色容器</h1>
+    <p>左为现状（与截图一致），右为改后效果。只动手机端全屏复习（<b>.fqa-mobile-review</b>）中间那块内容区，顶部统计条与底部操作区不变。</p>
+  </div>
+
+  <div class="stage">
+    <!-- ===================== 现在 ===================== -->
+    <div class="col">
+      <div class="cap now"><span class="tag">现在</span>原始截图（两层容器）</div>
+      <div class="phone">
+        <div class="statusbar">
+          <span>10:32</span>
+          <span class="r">16.7 KB/s &nbsp;5G&nbsp; <span style="letter-spacing:-1px">▂▄▆</span> <span class="batt">38</span></span>
+        </div>
+        <div class="head">
+          <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M9 5v14M15 5v14"/></svg></span>
+          <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5 3.5 9.5 8 14"/><path d="M4 9.5h9a6.5 6.5 0 0 1 0 13h-3"/></svg></span>
+          <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="8.2"/><path d="M12 7.5V12l3 2"/></svg></span>
+          <span class="ico danger"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M9.5 7V4.8h5V7M7 7l.8 12h8.4L17 7M10.3 10.5v5.5M13.7 10.5v5.5"/></svg></span>
+          <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5V8H16"/></svg></span>
+          <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></span>
+        </div>
+
+        <div class="body">
+          <div class="stats">
+            <div class="line1">复习 <b>0</b> 次<span class="sep">·</span>遗忘 <b>0</b> 次<span class="sep">·</span>上次 <b>--</b></div>
+            <div class="path">闪卡 &gt; 什么最容易内化成本能?</div>
+            <div class="tags">
+              <span class="chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3.4" y="6" width="17.2" height="12" rx="2.6"/><path d="M3.4 10.2h17.2"/></svg>习惯</span>
+              <span class="chip"><svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 3.6l2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8z"/></svg>星标</span>
+            </div>
+          </div>
+
+          <div class="bolt"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.2 2.5 5 13.4h5.6L9.6 21.5 19 10.2h-5.9z"/></svg></div>
+
+          <div class="mid now">
+            <span class="badge red b1">1</span>
+            <div class="snippet">
+              <span class="badge blue b2">2</span>
+              <h3>2. 一个常见的失败模式：自我表扬感觉“假”，信号会被衰减</h3>
+              <p>如果夸奖与自我认知冲突（“我这种人怎么可能值得表扬”），前额叶会抑制边缘系统的奖赏响应——研究里叫 self-affirmation 的衰减。对策正是你说的<b>具体化</b>：夸“我刚才在暴跌里关掉了软件”是在陈述一个<b>不可否认的事实</b>，绕过了“我配不配”的争论。这一点值得在文里点明，因为它解释了为什么“具体”不只是为了清晰，而是为了让奖赏信号能通过审核。</p>
+            </div>
+          </div>
+
+          <div class="foot">
+            <div class="row">
+              <div class="tbtn prev">← 上一步</div>
+              <div class="tbtn">明天<br>再学</div>
+              <div class="tbtn">放到<br>最后</div>
+              <div class="tbtn">标签</div>
+              <div class="tbtn">点评</div>
+              <div class="tbtn skip">本轮<br>跳过</div>
+            </div>
+            <div class="row">
+              <div class="rbtn r1">1 分钟</div>
+              <div class="rbtn r2">5 分钟</div>
+              <div class="rbtn r3">10 分钟</div>
+              <div class="rbtn r4">16 天</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================== 改后 ===================== -->
+    <div class="col">
+      <div class="cap new"><span class="tag">改后</span>去掉外层白色容器</div>
+      <div class="phone">
+        <div class="statusbar">
+          <span>10:32</span>
+          <span class="r">16.7 KB/s &nbsp;5G&nbsp; <span style="letter-spacing:-1px">▂▄▆</span> <span class="batt">38</span></span>
+        </div>
+        <div class="head">
+          <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M9 5v14M15 5v14"/></svg></span>
+          <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5 3.5 9.5 8 14"/><path d="M4 9.5h9a6.5 6.5 0 0 1 0 13h-3"/></svg></span>
+          <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="8.2"/><path d="M12 7.5V12l3 2"/></svg></span>
+          <span class="ico danger"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M9.5 7V4.8h5V7M7 7l.8 12h8.4L17 7M10.3 10.5v5.5M13.7 10.5v5.5"/></svg></span>
+          <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5V8H16"/></svg></span>
+          <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></span>
+        </div>
+
+        <div class="body">
+          <div class="stats">
+            <div class="line1">复习 <b>0</b> 次<span class="sep">·</span>遗忘 <b>0</b> 次<span class="sep">·</span>上次 <b>--</b></div>
+            <div class="path">闪卡 &gt; 什么最容易内化成本能?</div>
+            <div class="tags">
+              <span class="chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3.4" y="6" width="17.2" height="12" rx="2.6"/><path d="M3.4 10.2h17.2"/></svg>习惯</span>
+              <span class="chip"><svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 3.6l2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8z"/></svg>星标</span>
+            </div>
+          </div>
+
+          <div class="bolt"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.2 2.5 5 13.4h5.6L9.6 21.5 19 10.2h-5.9z"/></svg></div>
+
+          <div class="mid after">
+            <div class="snippet">
+              <h3>2. 一个常见的失败模式：自我表扬感觉“假”，信号会被衰减</h3>
+              <p>如果夸奖与自我认知冲突（“我这种人怎么可能值得表扬”），前额叶会抑制边缘系统的奖赏响应——研究里叫 self-affirmation 的衰减。对策正是你说的<b>具体化</b>：夸“我刚才在暴跌里关掉了软件”是在陈述一个<b>不可否认的事实</b>，绕过了“我配不配”的争论。这一点值得在文里点明，因为它解释了为什么“具体”不只是为了清晰，而是为了让奖赏信号能通过审核。</p>
+            </div>
+          </div>
+
+          <div class="foot">
+            <div class="row">
+              <div class="tbtn prev">← 上一步</div>
+              <div class="tbtn">明天<br>再学</div>
+              <div class="tbtn">放到<br>最后</div>
+              <div class="tbtn">标签</div>
+              <div class="tbtn">点评</div>
+              <div class="tbtn skip">本轮<br>跳过</div>
+            </div>
+            <div class="row">
+              <div class="rbtn r1">1 分钟</div>
+              <div class="rbtn r2">5 分钟</div>
+              <div class="rbtn r3">10 分钟</div>
+              <div class="rbtn r4">16 天</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="notes">
+    <div style="margin:0 0 6px 2px"><span class="legend"><i></i>① 去掉这层</span><span class="legend"><i class="blue"></i>② 保留不动</span></div>
+    <ul style="margin:0; padding-left:18px;">
+    <li><b>① 去掉的容器：</b>插件包在闪卡内容外面的白色圆角容器（<b>.card__block</b>：白底 + 16px 圆角 + 阴影 + 22px 内边距）。去掉后它变成透明，只保留滚动区，页面浅灰底（#f3f5fb）直接露出来。</li>
+    <li><b>② 保留的卡片：</b>你现在看到的紫边白底卡片是「卡片式闪卡样式」CSS 片段画在内容块上的，不是插件的容器，原样不动。</li>
+    <li>只改手机端全屏复习（<b>.fqa-mobile-review</b>）；顶部统计条、底部工具/评分区，以及 PC 端的页签 / 分屏 / 弹窗都不变。</li>
+    <li>未套用卡片样式片段的普通卡：保留原来的白色容器（白底 + 圆角 + 阴影）不变；只有内容块自己已带卡片样式（左侧色条 + 白底卡面）时才会去掉外层容器。由渲染后按计算样式逐张卡判定。</li>
+    </ul>
+  </div>
+</div>
+</body>
+</html>

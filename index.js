@@ -4086,6 +4086,7 @@ module.exports = {
         this._removeCloze(blockEl);
         blockEl.classList.remove("fqa-inline-mark-on");
         blockEl.innerHTML = '<div class="fqa-empty-card fqa-card-loading">加载中…</div>';
+        this._syncCardShell(blockEl);
     },
 
     /** 当前复习宿主是否为自研固定定位面板（移动端全屏 / PC 兜底，z-index 1002）。
@@ -6905,9 +6906,11 @@ module.exports = {
             // 显示答案时 _reveal() 统一摘除。CSS 规则以 custom-riff-decks 属性锚定制卡块，
             // 只遮制卡块自身的答案，不误遮嵌套的非制卡块（规则见 index.css「答案隐藏」段）。
             this._applyCloze(blockEl);
+            this._syncCardShell(blockEl);
 
         } else {
             blockEl.innerHTML = '<div class="fqa-empty-card">无法加载卡片内容</div>';
+            this._syncCardShell(blockEl);
         }
 
         dlg.querySelector(".fqa-actions-before").classList.remove("fn__none");
@@ -6961,7 +6964,10 @@ module.exports = {
         var blockEl = dlg.querySelector(".card__block");
 
         if (!built) {
-            if (blockEl) { blockEl.innerHTML = '<div class="fqa-empty-card">无法加载卡片内容</div>'; }
+            if (blockEl) {
+                blockEl.innerHTML = '<div class="fqa-empty-card">无法加载卡片内容</div>';
+                this._syncCardShell(blockEl);
+            }
             this._renderStats(card);
             return;
         }
@@ -7000,6 +7006,7 @@ module.exports = {
         this._applyCloze(blockEl);
         this._answerCtl = ANSWER.mount(blockEl, built, card, function (el) { self._paintCard(el); });
         await this._paintCard(blockEl);
+        this._syncCardShell(blockEl);
         this._syncRevealLabel(dlg);
 
         dlg.querySelector(".fqa-actions-before").classList.remove("fn__none");
@@ -7146,6 +7153,38 @@ module.exports = {
         });
     },
 
+    /** 手机端外层容器开关（v30.10.8）：卡面内容块自己已带卡片样式时（如用户「卡片式闪卡样式」
+     *  CSS 片段给制卡块画了左侧色条 + 白底圆角卡面），给 .card__block 挂 .fqa-bare，
+     *  index.css 据此去掉手机端外层白容器（白底 / 圆角 / 阴影），只留滚动区；
+     *  没套卡片样式的普通卡不挂该 class，保留原来的白底容器。只对手机端 CSS（.fqa-mobile-review）生效。
+     *  判定：最外层内容块里存在「左边框 ≥ 3px 且背景不透明」的块（片段的两个特征）；
+     *  引述块只有左边框没底色、代码块只有底色没粗左边框，都不会误判。 */
+    _syncCardShell: function (blockEl) {
+        if (!blockEl || !blockEl.classList) return;
+        var on = false;
+        try {
+            var wys = blockEl.querySelector(".protyle-wysiwyg");
+            if (wys && typeof window !== "undefined" && window.getComputedStyle) {
+                var nodes = wys.querySelectorAll("[data-node-id]");
+                for (var i = 0; i < nodes.length && !on; i++) {
+                    var n = nodes[i];
+                    // 只看最外层内容块（跳过列表项 / 超级块 / 引述块里的嵌套子块）
+                    var nested = false;
+                    for (var a = n.parentElement; a && a !== wys; a = a.parentElement) {
+                        if (a.hasAttribute && a.hasAttribute("data-node-id")) { nested = true; break; }
+                    }
+                    if (nested) continue;
+                    var cs = window.getComputedStyle(n);
+                    var bw = parseFloat(cs.borderLeftWidth) || 0;
+                    var bg = cs.backgroundColor || "";
+                    var opaque = !!bg && bg !== "transparent" && bg !== "rgba(0, 0, 0, 0)";
+                    if (bw >= 3 && opaque) { on = true; }
+                }
+            }
+        } catch (e) { on = false; }
+        blockEl.classList.toggle("fqa-bare", on);
+    },
+
 
     _resetAnswerFace: function (dlg) {
         this._answerCtl = null;
@@ -7191,6 +7230,7 @@ module.exports = {
                 if (wys) wys.appendChild(back);
                 track(back);
             }
+            this._syncCardShell(blockEl);
         }
         dlg.querySelector(".fqa-actions-before").classList.add("fn__none");
         dlg.querySelector(".fqa-actions-after").classList.remove("fn__none");

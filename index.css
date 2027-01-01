@@ -2158,6 +2158,16 @@ html[data-theme-mode="dark"] .fqa-review-progress .fqa-prog-dv,
     margin-left: 4px;    /* 原 12px，左右边距缩 65% */
     margin-right: 4px;
 }
+/* v30.10.8：手机端——闪卡内容自己已带卡片样式时（如「卡片式闪卡样式」CSS 片段给块画了
+   左侧色条 + 白底圆角卡面），给 .card__block 挂 .fqa-bare（review.js 的 _syncCardShell 判定），
+   去掉外层白色容器（白底 / 圆角 / 阴影），只留滚动区，避免「白框套白卡」；
+   没套卡片样式的普通卡不挂该 class，保持原来的白底容器。只作用于手机端，PC 端不变。 */
+.fqa-mobile-review .fqa-card-main .card__block.fqa-bare {
+    padding: 10px 4px 6px;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+}
 
 /* PC 端闪卡内容字号（18px），与编辑器观感一致 */
 .fqa-card-main .protyle-wysiwyg {
