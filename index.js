@@ -7161,6 +7161,10 @@ module.exports = {
      *  引述块只有左边框没底色、代码块只有底色没粗左边框，都不会误判。 */
     _syncCardShell: function (blockEl) {
         if (!blockEl || !blockEl.classList) return;
+        // 加载中 / 空卡占位：保持上一张卡的容器状态（v30.10.9）。
+        // 占位里没有内容块可判，若照常算成「未套卡片样式」会摘掉 .fqa-bare，
+        // 手机端就会先闪一下白底容器、内容出来后白框又消失。
+        if (blockEl.querySelector && blockEl.querySelector(".fqa-empty-card")) return;
         var on = false;
         try {
             var wys = blockEl.querySelector(".protyle-wysiwyg");
